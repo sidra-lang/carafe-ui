@@ -5,8 +5,8 @@ version = 2
 name = "carafe"
 url = "github.com/sidra-lang/carafe"
 version = "0.2.0"
-rev = "742cbb66d3c40755aa54af9aa2170899bf6d96ad"
-sha256 = "92408f82a7085823a28bf37f57886335995cde7803d999868f399bd68aa2c035"
+rev = "1923079192dc5ee78968695ceaafbdec98ddbd1b"
+sha256 = "1c834fb775f59fe8340e80ca45fdf8d4b446e2af3c1097e0761819a0518b2272"
 
 [[pkg]]
 name = "markdown"

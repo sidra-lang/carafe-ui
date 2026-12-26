@@ -88,18 +88,30 @@ jobs:
           cd ..
           rm -rf dist
           mkdir -p dist
-          cp gallery/web/index.html dist/index.html
-          cp gallery/build/gallery.wasm dist/gallery.wasm
-          cp gallery/build/gallery.mjs dist/gallery.mjs
-          if [ -f gallery/build/gallery.d.ts ]; then cp gallery/build/gallery.d.ts dist/gallery.d.ts; fi
-          if [ -f gallery/build/carafe.js ]; then
-            cp gallery/build/carafe.js dist/carafe.js
-          else
+          if [ ! -f gallery/build/carafe.js ]; then
             CARAFE_REV="$(grep -E '^carafe\s*=' gallery/sidra.toml | sed -E 's/.*rev\s*=\s*"([^"]+)".*/\1/')"
-            curl -fsSL "https://raw.githubusercontent.com/sidra-lang/carafe/${CARAFE_REV}/host/web/carafe.js" -o dist/carafe.js
+            curl -fsSL "https://raw.githubusercontent.com/sidra-lang/carafe/${CARAFE_REV}/host/web/carafe.js" -o gallery/build/carafe.js
           fi
+          SHORT_SHA="$(git rev-parse --short=7 HEAD)"
+          WASM_HASH="$(sha256sum gallery/build/gallery.wasm | cut -c1-8)"
+          JS_HASH="$(sha256sum gallery/build/carafe.js | cut -c1-8)"
+          WASM_NAME="gallery.${WASM_HASH}.wasm"
+          JS_NAME="carafe.${JS_HASH}.js"
+          cp gallery/build/gallery.wasm "dist/${WASM_NAME}"
+          cp gallery/build/carafe.js "dist/${JS_NAME}"
+          sed "s/gallery\.wasm/${WASM_NAME}/g" gallery/build/gallery.mjs > gallery/build/gallery.hashed.mjs
+          MJS_HASH="$(sha256sum gallery/build/gallery.hashed.mjs | cut -c1-8)"
+          MJS_NAME="gallery.${MJS_HASH}.mjs"
+          cp gallery/build/gallery.hashed.mjs "dist/${MJS_NAME}"
+          if [ -f gallery/build/gallery.d.ts ]; then cp gallery/build/gallery.d.ts dist/gallery.d.ts; fi
+          sed \
+            -e "s|\./carafe\.js|./${JS_NAME}|g" \
+            -e "s|\./gallery\.mjs|./${MJS_NAME}|g" \
+            -e "s|\./gallery\.wasm|./${WASM_NAME}|g" \
+            -e "s|<meta name=\"color-scheme\"|<meta name=\"carafe-build\" content=\"${SHORT_SHA}\" />\n  <meta name=\"color-scheme\"|" \
+            gallery/web/index.html > dist/index.html
           touch dist/.nojekyll
-          python3 -c 'import gzip, pathlib; b = pathlib.Path("dist/gallery.wasm").read_bytes(); print(f"gallery.wasm: raw={len(b):,} B, gzip9={len(gzip.compress(b, 9)):,} B")'
+          python3 -c "import gzip, pathlib; b = pathlib.Path('dist/${WASM_NAME}').read_bytes(); print(f'${WASM_NAME}: raw={len(b):,} B, gzip9={len(gzip.compress(b, 9)):,} B')"
           ls -lh dist
 
       - name: Upload Pages artifact

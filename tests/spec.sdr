@@ -22,7 +22,7 @@ use carafe.text.{
     TextSpan, SpanPlain, SpanBold, SpanItalic, SpanBoldItalic, SpanStrike, SpanCode, SpanLink,
     spanPlain, spanItalic
 }
-use carafe.paint.{painterFinish, opQuad, opText, opLine, opImage, opIcon, opLayerMeta, opLayerDef, iconFlagStroke, iconFlagFill, frameVisualHash}
+use carafe.paint.{painterFinish, opQuad, opText, opLine, opImage, opIcon, opScrollClip, opLayerMeta, opLayerDef, iconFlagStroke, iconFlagFill, frameVisualHash}
 use carafe.tree.{
     TreeNode, nodeAlive, nodeBg, nodeBorders, nodeChildCount, nodeEditState, nodeGen,
     nodeHasRichText, nodeHasText, nodeIdOf, nodeLayoutRect, nodePad, nodeRadius,
@@ -400,7 +400,8 @@ def testVectorIcons(): Void = {
             fi <- @fi + 13;
             ii <- @ii + 2
         } else if (op == opLayerMeta()) { ii <- @ii + 4 }
-        else if (op == opLayerDef()) { fi <- @fi + 20; ii <- @ii + 6 };
+        else if (op == opLayerDef()) { fi <- @fi + 20; ii <- @ii + 6 }
+        else if (op == opScrollClip()) { fi <- @fi + 4 };
         oi <- @oi + 1
     };
     assert(@iconCount >= 3);
@@ -613,7 +614,8 @@ def testMarkdownParserAndRenderer(): Void = {
             cFi <- @cFi + 13
         } else if (op == opImage()) { cFi <- @cFi + 14; cIi <- @cIi + 1 }
         else if (op == opLayerMeta()) { cIi <- @cIi + 4 }
-        else if (op == opLayerDef()) { cFi <- @cFi + 20; cIi <- @cIi + 6 };
+        else if (op == opLayerDef()) { cFi <- @cFi + 20; cIi <- @cIi + 6 }
+        else if (op == opScrollClip()) { cFi <- @cFi + 4 };
         cOi <- @cOi + 1
     };
     assert(@foundCustomCodeInk);

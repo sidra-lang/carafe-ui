@@ -13,10 +13,10 @@ use std.list.{listLen, listNth, listAppend}
 use std.vec.{Vec, vecNew, vecPush, vecGet, vecLen, vecToList}
 use std.show.{Show}
 use carafe.{
-    Signal, signal, get, peek, set, setEq, update, (:=), (~=),
+    Signal, signal, get, peek, set, setEq, update, batch, (:=), (~=),
     Color, hex, rgba, transparent,
     Runtime,
-    runtimeCreateDsl, runtimeStepFrame, runtimeSetReducedMotion, runtimeAnimStepMs, runtimeResetAnimClock,
+    runtimeCreateDsl, runtimeStepFrame, runtimeSetReducedMotion, runtimeAnimStepMs, runtimeIsAnimating, runtimeResetAnimClock,
     runtimeSaveHmr, runtimeRestoreHmr, runtimeDispose,
     runtimePointerMove, runtimePointerDrag, runtimePointerDown, runtimePointerUp,
     runtimeTouchStart, runtimeTouchMove, runtimeTouchEnd, runtimeTouchCancel,
@@ -623,8 +623,10 @@ def notify(st: GalleryState, msg: String): Void = {
 
 def toggleDark(st: GalleryState): Void = {
     let next = !(peek(st.darkMode));
-    st.darkMode := next;
-    setDarkTheme(next)
+    batch(() -> {
+        setDarkTheme(next);
+        st.darkMode := next
+    })
 }
 
 def toggleHC(): Void = {
@@ -819,16 +821,14 @@ def workbenchCard(
 
     let codeWell = if (hasCode) {
         row([
-            switchView(st.darkMode, dark ->
-                richText(highlightCode("sidra", snippet, syntaxPaletteForTheme(useTheme())))
-                    |> growW(1.0)
-                    |> minWidth(0.0)
-                    |> wrap
-                    |> mono
-                    |> selectable
-                    |> size(11.5)
-                    |> lineHeight(1.6)
-            ) |> growW(1.0) |> minWidth(0.0),
+            richText(() -> highlightCode("sidra", snippet, syntaxPaletteForTheme(useTheme())))
+                |> growW(1.0)
+                |> minWidth(0.0)
+                |> wrap
+                |> mono
+                |> selectable
+                |> size(11.5)
+                |> lineHeight(1.6),
         ])
             |> fillW
             |> padXY(if (isMobile) 14.0 else 16.0, 12.0)
@@ -2805,6 +2805,11 @@ pub def carafe_scroll_set_y(nodeId: Int32, y: Float): Void = match @appRt {
 pub def carafe_anim_step_ms(): Float = match @appRt {
     Some(rt) -> runtimeAnimStepMs(rt),
     None -> 0.0,
+}
+
+pub def carafe_is_animating(): Bool = match @appRt {
+    Some(rt) -> runtimeIsAnimating(rt),
+    None -> false,
 }
 
 pub def carafe_reset_anim_clock(): Void = match @appRt {

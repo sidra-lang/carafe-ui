@@ -1609,7 +1609,6 @@ instance IntoView DrawerSpec {
                                         let panelBase0 = dslCol([panelInner])
                                             |> alignStretch
                                             |> bg(() -> (useTheme()).colors.canvas)
-                                            |> shadows(() -> (useTheme()).floating.panelShadows)
                                             |> clip
                                             |> pointerEvents(() -> sp.openFn())
                                             |> onClick(() -> ())
