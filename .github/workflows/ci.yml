@@ -53,6 +53,15 @@ jobs:
       - name: Add Sidra to PATH
         run: echo "$HOME/.sidra/bin" >> "$GITHUB_PATH"
 
+      - name: Verify gallery/ carafe pin matches root sidra.toml
+        run: |
+          ROOT_REV="$(grep -E '^carafe\s*=' sidra.toml | sed -E 's/.*rev\s*=\s*"([^"]+)".*/\1/')"
+          GALLERY_REV="$(grep -E '^carafe\s*=' gallery/sidra.toml | sed -E 's/.*rev\s*=\s*"([^"]+)".*/\1/')"
+          test -n "$ROOT_REV" && test "$ROOT_REV" = "$GALLERY_REV" || {
+            echo "carafe rev mismatch: root=$ROOT_REV gallery=$GALLERY_REV" >&2
+            exit 1
+          }
+
       - name: Typecheck, Z3 verify, docs, headless tests & WasmGC build
         run: |
           sidra check
