@@ -2313,7 +2313,7 @@ def renderIcons(st: GalleryState, isMobile: Bool, stageW: Float): View / {Build,
                                         emit(
                                             col([
                                                 dslIcon(spec, px) |> ink(T.ink),
-                                                text(name) |> fillW |> maxLines(1) |> size(10.0) |> ink(T.inkSubtle),
+                                                text(name) |> maxLines(1) |> size(10.0) |> ink(T.inkSubtle),
                                             ])
                                                 |> growW(1.0)
                                                 |> minWidth(0.0)
