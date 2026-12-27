@@ -89,7 +89,7 @@ pub use carafe_ui.chart.{
 pub use carafe_ui.form.{
     Choice, Form, FormVal, tabs, choicePicker, form, choiceTag, choiceNames, hmrChoice,
     FormFieldSpec, formField, formFieldLabel, formFieldRequired, formFieldHelper, formFieldHelperDyn, formFieldError, formFieldErrorDyn, formFieldTestId,
-    PasswordFieldSpec, passwordField, passwordFieldDyn, passwordShowToggle, passwordRevealed, passwordFieldStyle, passwordSubmitOnEnter, passwordOnSubmit, passwordFocus, passwordInputTestId, passwordToggleTestId, passwordClampCursorChars, passwordSyncMaskedWithCursor, passwordSyncMasked,
+    PasswordFieldSpec, passwordField, passwordFieldDyn, passwordShowToggle, passwordRevealed, passwordRevealedSignal, passwordFieldStyle, passwordSubmitOnEnter, passwordEnterKeyHint, passwordOnSubmit, passwordFocus, passwordClearOnCleanup, passwordHeight, passwordFontSize, passwordInputTestId, passwordToggleTestId, passwordClampCursorChars, passwordSyncMaskedWithCursor, passwordSyncMasked,
     OTPInputSpec, otpInput, otpLength, otpInvalid, otpMask, otpOnComplete, otpTestId,
     otpClampFocus, otpAdvanceFocus, otpRetreatFocus, otpBackspaceFocus, otpPasteNextFocus, otpFilterDigits, otpApplyPaste
 }
@@ -122,17 +122,17 @@ pub use carafe_ui.ui.{
     BtnVariant, BtnPrimary, BtnSubtle, BtnGhost, BtnDanger,
     ControlSize, SizeSm, SizeMd, SizeLg,
     PressState, PressSpec, pressable, minHit,
-    ButtonSpec, button, buttonDyn, btnIcon,
-    IconBtnSpec, iconButton, iconButtonDyn, iconActive,
-    TextFieldSpec, textField, textFieldDyn, searchField,
-    multiline, autoGrow, fieldStyle, fieldMono, fieldSubmitOnEnter, fieldEnterKeyHint, fieldOnSubmit, fieldFocus, clearable, onClear, leadingIcon, fieldInputTestId, fieldClearTestId, fieldMinH, fieldMaxH,
+    ButtonSpec, button, buttonDyn, btnIcon, btnMetrics, btnWeight, btnBorderless, btnColors,
+    IconBtnSpec, iconButton, iconButtonDyn, iconActive, iconBtnDim, iconBtnRadius, iconBtnIconSize, iconBtnMinHit, iconBtnInk,
+    TextFieldSpec, textField, textFieldDyn, searchField, bareTextInput,
+    multiline, autoGrow, fieldStyle, fieldMono, fieldSubmitOnEnter, fieldEnterKeyHint, fieldOnSubmit, fieldFocus, clearable, onClear, leadingIcon, fieldInputTestId, fieldClearTestId, fieldMinH, fieldMaxH, fieldHeight, fieldFontSize,
     ListRowSpec, listRow, listRowDyn, subtitle, subtitleDyn, metaText, metaTextDyn, rowBadge, rowBadgeDyn, leading, trailing, rowDivider, rowSelected, rowPress,
     TabItem, tabItem, tabItemDyn, tabItemCount, tabItemWith, TabRenderState, headlessTabs, headlessTabsOn,
     SegmentedTabsSpec, segmentedTabs, segmentedTabsOn, tabStyle, tabFit, tabEqualWidth, tabCompact,
     section, sectionDyn,
     EmptyStateSpec, emptyState, emptyStateDyn, emptySubtitle, emptySubtitleDyn, emptyIcon, emptyAction,
     BadgeTone, BadgeNeutral, BadgeAccent, BadgeSuccess, BadgeWarning, BadgeDanger,
-    BadgeSpec, badge, badgeDyn, badgeAccent, badgeSuccess, badgeWarning, badgeDanger, badgeDot, badgeBorderless,
+    BadgeSpec, badge, badgeDyn, badgeAccent, badgeSuccess, badgeWarning, badgeDanger, badgeDot, badgeBorderless, badgeColors, badgeDotColor, badgeRadius,
     AsyncState, AsyncLoading, AsyncError, AsyncEmpty, AsyncReady, asyncListState, asyncSwitch, asyncSwitchLive, asyncView,
     disclosure, heading, mutedText, selectableText, divider, card,
     checkbox, toggle, toggleOn, stepperInt, stepperFloat, segmented, kbd, splitPane
@@ -154,18 +154,19 @@ pub use carafe_ui.feedback.{
     ProgressTone, ProgressAccent, ProgressNeutral, ProgressSuccess, ProgressWarning, ProgressDanger,
     ProgressSpec, progress, progressVal, progressIndeterminate,
     progressMax, progressTone, progressLinear, progressRing, progressIndeterminateWhen,
-    progressShowLabel, progressLabel, progressTrackHeight, progressRingPx, progressStroke, progressTestId,
+    progressShowLabel, progressLabel, progressTrackHeight, progressRingPx, progressStroke, progressTrackColorFn, progressFillColorFn, progressMinRatio, progressInstant, progressNoTrackBg, progressTestId,
     SpinnerSpec, spinner, spinnerColor, spinnerStroke, spinnerLabel, spinnerTestId,
     SkeletonShape, SkeletonBlock, SkeletonLine, SkeletonCircle,
-    SkeletonSpec, skeleton, skeletonLine, skeletonCircle, skeletonFillW, skeletonRadius, skeletonAnimated, skeletonTestId, skeletonLines,
+    SkeletonSpec, skeleton, skeletonLine, skeletonCircle, skeletonFillW, skeletonRadius, skeletonColorFn, skeletonAnimated, skeletonTestId, skeletonLines, skeletonPulseGroup,
     AlertTone, AlertInfo, AlertSuccess, AlertWarning, AlertDanger,
     AlertSpec, alert, alertDyn, banner,
-    alertTone, alertInfo, alertSuccess, alertWarning, alertDanger, alertCompact,
+    alertTone, alertInfo, alertSuccess, alertWarning, alertDanger, alertCompact, alertDotIcon, alertSelectableBody, alertMonoBody, alertCustomColors,
     alertDescription, alertDescriptionDyn, alertIcon, alertHideIcon,
     alertAction, alertActionView, alertDismissible, alertOpen, alertTestId
 }
 pub use carafe_ui.overlay.{
-    installCarafeThemeBridge, themeFloatingSurface, defaultToastView, defaultToastSurface, themedToastHost,
+    installCarafeThemeBridge, themeFloatingSurface, toastViewStyled, defaultToastView, defaultToastSurface, themedToastHost,
+    confirmCardView, menuItemsView,
     tooltipPlaceBelowInt, tooltipTopInt, menuScrollMaxHeightInt,
     DialogSpec, dialog, dialogOn, alertDialog, alertDialogOn,
     dialogDescription, dialogDescriptionDyn, dialogBody,
@@ -213,15 +214,19 @@ pub use carafe_ui.command_palette.{
     paletteScopeBar, paletteLoading, paletteError, paletteEmptyView, paletteAutoFocus
 }
 pub use carafe_ui.syntax.{
+    HlLang, LangSidra, LangRust, LangJsTs, LangPython, LangGo, LangC, LangSwift, LangShell, LangJson, LangToml, LangYaml, LangSql, LangHtml, LangCss, LangDiff, LangPlain,
+    HlTok, HtPlain, HtComment, HtKeyword, HtType, HtFn, HtString, HtNumber, HtOp, HtProp, HtDiffAdd, HtDiffDel,
+    normalizeHighlightLang, highlightTokens, tokensToSpansWith, tokensToSyntaxSpans,
     SyntaxPalette, syntaxPaletteForTheme, syntaxClampSlice, syntaxLineCount, normalizeSyntaxLang, highlightCode,
-    copyButtonStyled, copyButton, copyChip, copyButtonDyn, renderCodeBlockStyled,
+    copyButtonStyled, copyChipEx, copyButton, copyChip, copyButtonDyn, renderFramelessCodeBlock, renderCodeBlockStyled,
     CodeBlockSpec, codeBlock, codeBlockTitle, codeBlockCopyable, codeBlockLineNumbers, codeBlockHighlight,
     codeBlockMaxH, codeBlockTestId, codeBlockCopyTestId
 }
 pub use carafe_ui.diff.{
     DiffLineKind, DiffContext, DiffAdd, DiffDel, DiffHunk, DiffHeader, DiffLine, DiffFile,
     diffAdvanceLineNos, diffClampFoldLines, diffLineStats, parseUnifiedDiffLines, parseUnifiedDiff,
-    DiffViewSpec, diffView, diffViewFiles, diffFoldAfter, diffDefaultExpanded, diffShowLineNumbers, diffShowCopy, diffTestId
+    DiffViewSpec, diffView, diffViewFiles, diffFoldAfter, diffDefaultExpanded, diffShowLineNumbers, diffShowCopy, diffTestId,
+    renderFramelessDiff
 }
 pub use carafe_ui.composer.{
     ComposerSpec, composer, composerPlaceholder, composerPlaceholderDyn,
@@ -242,7 +247,7 @@ pub use carafe_ui.structure.{
     CollapsibleSpec, collapsible, collapsibleOn, collapsibleSpec, collapsibleBordered, collapsibleTestId,
     AvatarSize, AvatarSm, AvatarMd, AvatarLg,
     avatarOverflowCount, avatarVisibleCount, avatarExtractInitials,
-    AvatarSpec, avatar, avatarInitials, avatarIcon, avatarSize, avatarSm, avatarMd, avatarLg, avatarBg, avatarInk, avatarTestId,
+    AvatarSpec, avatar, avatarInitials, avatarIcon, avatarSize, avatarSm, avatarMd, avatarLg, avatarSizePx, avatarFontSize, avatarRadius, avatarBg, avatarInk, avatarBgFn, avatarInkFn, avatarBorderless, avatarTestId,
     AvatarGroupSpec, avatarGroup, avatarGroupMax, avatarGroupSize, avatarGroupGap, avatarGroupTestId,
     TagTone, TagNeutral, TagAccent, TagSuccess, TagWarning, TagDanger,
     TagSpec, tag, tagDyn, chip, chipDyn, tagTone, tagAccent, tagSuccess, tagWarning, tagDanger, tagIcon, tagClosable, tagSelected, tagOnClick, tagDisabled, tagTestId,

@@ -122,81 +122,95 @@ pub def themeFloatingSurface(v: View): View =
       |> radius(() -> (useTheme()).floating.panelRadius)
       |> shadows(() -> (useTheme()).floating.panelShadows)
 
-/// Default theme-driven floating toast pill view (pure L1 DSL).
-pub def defaultToastView(item: ToastItem, dismiss: () -> Void): View / {Build, Env} = {
+/// Configurable theme-driven floating toast pill view (pure L1 DSL):
+/// viewport-clamped width, up to 2 wrapped lines, status indicator dot, optional action button,
+/// and non-blocking `pointerEvents(hasAction)`.
+pub def toastViewStyled(
+    item: ToastItem,
+    dismiss: () -> Void,
+    toastTid: String,
+    actionTid: String
+): View / {Build, Env} = {
     let isDanger = item.toastTone == ToastDanger;
-    let isSuccess = item.toastTone == ToastSuccess;
     let hasAction = strLen(item.toastActionLabel) > 0;
-    dslRow([
-        if (isDanger || isSuccess) {
-            dslEmptyBox()
-                |> width(6.0)
-                |> height(6.0)
-                |> radius(3.0)
-                |> bg(() -> {
+    let vpW = maxFloat(260.0, treeViewportW(Build.tree()));
+    let maxChipW = maxFloat(220.0, vpW - 24.0);
+    let maxTextW = if (hasAction) maxFloat(116.0, maxChipW - 122.0) else maxFloat(160.0, maxChipW - 48.0);
+    let dot = dslEmptyBox()
+        |> width(6.0)
+        |> height(6.0)
+        |> radius(3.0)
+        |> bg(() -> {
+            let th = useTheme();
+            if (isDanger) th.colors.danger else th.colors.success
+        });
+    let msg = dslText(item.toastMessage)
+        |> maxWidth(maxTextW)
+        |> maxLines(2)
+        |> wrap
+        |> size(() -> (useTheme()).metrics.fontSm)
+        |> weight(500)
+        |> ink(() -> {
+            let th = useTheme();
+            if (isDanger) th.surfaces.dangerInk else th.surfaces.primaryInk
+        })
+        |> testId("kit-toast-message");
+    let act = if (hasAction) {
+        let b0 = dslRow([
+            dslText(item.toastActionLabel)
+                |> maxLines(1)
+                |> size(() -> (useTheme()).metrics.fontSm)
+                |> weight(600)
+                |> ink(() -> {
                     let th = useTheme();
-                    if (isDanger) th.colors.danger else th.colors.success
-                })
-        } else dslEmpty(),
-        dslText(item.toastMessage)
-            |> maxLines(1)
-            |> size(() -> (useTheme()).metrics.fontSm)
-            |> weight(500)
-            |> ink(() -> {
+                    if (isDanger) th.surfaces.dangerInk
+                    else if (th.colors.isDark) carafe.color.hex(0x255CC4)
+                    else carafe.color.hex(0x8BB8FF)
+                }),
+        ])
+            |> height(() -> (useTheme()).metrics.controlSmH)
+            |> padXY(9.0, 0.0)
+            |> alignMid
+            |> justifyMid
+            |> hoverBg(() -> {
                 let th = useTheme();
-                if (isDanger) th.colors.danger else th.surfaces.primaryInk
+                if (isDanger) th.surfaces.dangerBorder else withAlpha(th.surfaces.primaryInk, 28)
             })
-            |> testId("kit-toast-message"),
-        if (hasAction) {
-            dslRow([
-                dslText(item.toastActionLabel)
-                    |> maxLines(1)
-                    |> size(() -> (useTheme()).metrics.fontSm)
-                    |> weight(600)
-                    |> ink(() -> {
-                        let th = useTheme();
-                        if (isDanger) th.colors.danger else th.colors.accent
-                    }),
-            ])
-                |> height(() -> (useTheme()).metrics.controlSmH)
-                |> padXY(10.0, 0.0)
-                |> alignMid
-                |> justifyMid
-                |> hoverBg(() -> {
-                    let th = useTheme();
-                    if (isDanger) th.surfaces.dangerBorder else withAlpha(th.surfaces.primaryInk, 28)
-                })
-                |> activeBg(() -> {
-                    let th = useTheme();
-                    if (isDanger) th.surfaces.dangerBorder else withAlpha(th.surfaces.primaryInk, 44)
-                })
-                |> radius(() -> (useTheme()).metrics.radiusSm)
-                |> cursor(CursorPointer)
-                |> onClick(() -> {
-                    dismiss();
-                    match item.toastOnAction {
-                        Some(cb) -> cb(),
-                        None -> (),
-                    }
-                })
-                |> testId("kit-toast-action")
-        } else dslEmpty(),
-    ])
-        |> minWidth(if (hasAction) 0.0 else 120.0)
-        |> minHeight(() -> (useTheme()).metrics.controlMdH + 2.0)
-        |> padTRBL(4.0, if (hasAction) 6.0 else 16.0, 4.0, 16.0)
-        |> gap(10.0)
+            |> activeBg(() -> {
+                let th = useTheme();
+                if (isDanger) th.surfaces.dangerBorder else withAlpha(th.surfaces.primaryInk, 44)
+            })
+            |> radius(6.0)
+            |> cursor(CursorPointer)
+            |> onClick(() -> {
+                dismiss();
+                match item.toastOnAction {
+                    Some(cb) -> cb(),
+                    None -> (),
+                }
+            });
+        if (strLen(actionTid) > 0) b0 |> testId(actionTid) else b0
+    } else dslEmpty();
+    let pill = dslRow([dot, msg, act])
+        |> minHeight(32.0)
+        |> maxWidth(maxChipW)
+        |> padTRBL(6.0, if (hasAction) 6.0 else 13.0, 6.0, if (hasAction) 12.0 else 13.0)
+        |> gap(if (hasAction) 8.0 else 7.0)
         |> alignMid
-        |> justifyMid
         |> bg(() -> {
             let th = useTheme();
             if (isDanger) th.surfaces.dangerSoft else th.surfaces.primary
         })
         |> border(if (isDanger) 1.0 else 0.0, () -> (useTheme()).surfaces.dangerBorder)
-        |> radius(() -> (useTheme()).metrics.radiusMd)
+        |> radius(() -> if (hasAction) (useTheme()).metrics.radiusMd else (useTheme()).metrics.radiusSm)
         |> shadows(() -> (useTheme()).floating.panelShadows)
-        |> testId("kit-toast")
+        |> pointerEvents(hasAction);
+    if (strLen(toastTid) > 0) pill |> testId(toastTid) else pill
 }
+
+/// Default theme-driven floating toast pill view (pure L1 DSL).
+pub def defaultToastView(item: ToastItem, dismiss: () -> Void): View / {Build, Env} =
+    toastViewStyled(item, dismiss, "kit-toast", "kit-toast-action")
 
 /// Default theme-driven floating toast pill helper (legacy `Void` builder adapter).
 pub def defaultToastSurface(item: ToastItem, dismiss: () -> Void): Void = {
@@ -753,6 +767,150 @@ pub def menuNavigate(items: List MenuItem, cur: Int, key: String): Option Int =
         idx -> menuEnabledAt(items, idx),
         key
     )
+
+/// Reusable confirmation card body (pure L1 DSL) shared by modals and anchored popovers.
+pub def confirmCardView(
+    titleFn: () -> String,
+    msgFn: () -> String,
+    cancelLblFn: () -> String,
+    onCancel: () -> Void,
+    cancelTid: String,
+    confirmLblFn: () -> String,
+    onConfirm: () -> Void,
+    confirmDanger: Bool,
+    confirmTid: String
+): View / {Build, Env} = {
+    let cancel0 = intoView(carafe_ui.ui.buttonDyn(cancelLblFn, onCancel) |> ghost);
+    let cancelBtn = if (strLen(cancelTid) > 0) cancel0 |> testId(cancelTid) else cancel0;
+    let ok0 = if (confirmDanger) {
+        intoView(carafe_ui.ui.buttonDyn(confirmLblFn, onConfirm) |> danger)
+    } else {
+        intoView(carafe_ui.ui.buttonDyn(confirmLblFn, onConfirm) |> primary)
+    };
+    let okBtn = if (strLen(confirmTid) > 0) ok0 |> testId(confirmTid) else ok0;
+    let titleView = carafe.dsl.when(() -> strLen(titleFn()) > 0, () ->
+        dslText(titleFn)
+            |> fillW
+            |> wrap
+            |> size(15.5)
+            |> weight(600)
+            |> ink(T.ink)
+    );
+    let msgView = carafe.dsl.when(() -> strLen(msgFn()) > 0, () ->
+        dslText(msgFn)
+            |> fillW
+            |> wrap
+            |> size(13.0)
+            |> lineHeight(1.48)
+            |> ink(T.inkMuted)
+    );
+    dslCol([
+        titleView,
+        msgView,
+        dslRow([carafe.dsl.spacer(), cancelBtn, okBtn])
+            |> fillW
+            |> gap(8.0)
+            |> alignMid
+            |> justifyEnd
+            |> padTRBL(4.0, 0.0, 0.0, 0.0),
+    ])
+        |> fillW
+        |> gap(10.0)
+        |> alignStretch
+        |> ariaRole("alertdialog")
+}
+
+/// Reusable pure-L1-DSL vertical list renderer for `List MenuItem` inside custom popovers or sheets.
+pub def menuItemsView(
+    items: List MenuItem,
+    close: () -> Void,
+    closeOnSelect: Bool
+): View / {Build, Env} = {
+    let rows = buildList(() -> {
+        for item in items {
+            match item {
+                MenuDivider -> emit(
+                    dslCol([dslEmptyBox() |> fillW |> height(1.0) |> bg(T.lineSubtle)])
+                        |> fillW |> padXY(8.0, 4.0)
+                ),
+                MenuLabel(lbl) -> emit(
+                    dslRow([
+                        dslText(lbl) |> maxLines(1) |> size(T.fontXs) |> weight(600) |> ink(T.inkSubtle),
+                    ]) |> fillW |> padXY(10.0, 4.0) |> alignMid
+                ),
+                MenuAction { menuLabel, menuIconSpec, menuShortcutText, menuIsDisabled, menuIsDanger, menuItemTestId, menuOnSelect } -> {
+                    let fgTok = tok(th ->
+                        if (menuIsDisabled) th.colors.inkSubtle
+                        else if (menuIsDanger) th.surfaces.dangerInk
+                        else th.colors.ink
+                    );
+                    let icTok = tok(th ->
+                        if (menuIsDisabled) th.colors.inkSubtle
+                        else if (menuIsDanger) th.surfaces.dangerInk
+                        else th.colors.inkMuted
+                    );
+                    let r0 = dslRow([
+                        match menuIconSpec {
+                            Some(ic) -> icon(ic) |> iconSize(14.5) |> ink(icTok),
+                            None -> dslEmpty(),
+                        },
+                        dslText(menuLabel)
+                            |> growW(1.0) |> minWidth(0.0) |> maxLines(1)
+                            |> size(T.fontSm) |> weight(500) |> ink(fgTok),
+                        if (strLen(menuShortcutText) > 0)
+                            dslText(menuShortcutText) |> maxLines(1) |> size(T.fontXs) |> ink(T.inkSubtle)
+                        else dslEmpty(),
+                    ])
+                        |> fillW |> height(T.menuItemH) |> padXY(10.0, 0.0) |> gap(9.0) |> alignMid
+                        |> radius(8.0);
+                    let r1 = if (menuIsDisabled) {
+                        r0 |> opacity(0.55)
+                    } else {
+                        r0
+                            |> hoverBg(tok(th -> if (menuIsDanger) th.surfaces.dangerSoft else th.colors.surfaceHover))
+                            |> activeBg(tok(th -> if (menuIsDanger) th.surfaces.dangerBorder else th.colors.surfaceActive))
+                            |> cursor(CursorPointer)
+                            |> onClick(() -> {
+                                if (closeOnSelect) { close() };
+                                menuOnSelect()
+                            })
+                    };
+                    let r2 = r1 |> ariaRole("menuitem");
+                    emit(if (strLen(menuItemTestId) > 0) r2 |> testId(menuItemTestId) else r2)
+                },
+                MenuCheckbox { menuLabel, menuIconSpec: _, menuShortcutText: _, menuIsDisabled, menuChecked, menuItemTestId, menuOnToggle } -> {
+                    let fgTok = tok(th -> if (menuIsDisabled) th.colors.inkSubtle else th.colors.ink);
+                    let r0 = dslRow([
+                        dslText(menuLabel) |> growW(1.0) |> minWidth(0.0) |> maxLines(1) |> size(T.fontSm) |> weight(500) |> ink(fgTok),
+                        carafe.dsl.when(menuChecked, () -> icon(iconCheck()) |> iconSize(13.0) |> ink(T.ink)),
+                    ])
+                        |> fillW |> height(T.menuItemH) |> padXY(10.0, 0.0) |> gap(9.0) |> alignMid |> radius(8.0);
+                    let r1 = if (menuIsDisabled) r0 |> opacity(0.55)
+                        else r0 |> hoverBg(T.surfaceHover) |> activeBg(T.surfaceActive) |> cursor(CursorPointer) |> onClick(menuOnToggle);
+                    let r2 = r1 |> ariaRole("menuitemcheckbox") |> ariaChecked(menuChecked);
+                    emit(if (strLen(menuItemTestId) > 0) r2 |> testId(menuItemTestId) else r2)
+                },
+                MenuRadio { menuLabel, menuIconSpec: _, menuShortcutText: _, menuIsDisabled, menuSelected, menuItemTestId, menuOnSelect } -> {
+                    let fgTok = tok(th -> if (menuIsDisabled) th.colors.inkSubtle else th.colors.ink);
+                    let r0 = dslRow([
+                        dslText(menuLabel) |> growW(1.0) |> minWidth(0.0) |> maxLines(1) |> size(T.fontSm) |> weight(500) |> ink(fgTok),
+                        carafe.dsl.when(menuSelected, () -> icon(iconCheck()) |> iconSize(13.0) |> ink(T.ink)),
+                    ])
+                        |> fillW |> height(T.menuItemH) |> padXY(10.0, 0.0) |> gap(9.0) |> alignMid |> radius(8.0);
+                    let r1 = if (menuIsDisabled) r0 |> opacity(0.55)
+                        else r0 |> hoverBg(T.surfaceHover) |> activeBg(T.surfaceActive) |> cursor(CursorPointer) |> onClick(() -> {
+                            if (closeOnSelect) { close() };
+                            menuOnSelect()
+                        });
+                    let r2 = r1 |> ariaRole("menuitemradio") |> ariaSelected(menuSelected);
+                    emit(if (strLen(menuItemTestId) > 0) r2 |> testId(menuItemTestId) else r2)
+                },
+                _ -> (),
+            }
+        }
+    });
+    dslCol(rows) |> fillW |> gap(1.0) |> alignStretch |> ariaRole("menu")
+}
 
 // Shared Interactive Menu Panel Renderer (DSL)
 

@@ -22,9 +22,9 @@ use carafe.tree.{TreeNode, nodeEnsureOwner, nodeOpacity, nodeIsLayer, setNodeOpa
 use carafe.view.{
     View, withNode,
     fillW, fillH, growW, width, height, minHeight, padXY, padTRBL, gap,
-    alignMid, alignStretch, justifyMid, clip,
+    alignMid, alignStretch, justifyMid, clip, pointerEvents,
     opacity, bg, border, borderTRBL, radius,
-    size, lineHeight, weight, tabularNums, wrap, maxLines, ink,
+    size, lineHeight, weight, mono, tabularNums, wrap, maxLines, selectable, ink,
     ariaLabel, testId
 }
 use carafe.dsl.{Build, empty, emptyBox, col, row, text, when, buildList, emit}
@@ -196,6 +196,11 @@ pub data ProgressSpec {
     customTrackH: Option Float,
     customRingPx: Option Float,
     customStroke: Option Float,
+    customTrackColorFn: Option (() -> Color),
+    customFillColorFn: Option (() -> Color),
+    minVisRatio: Float,
+    instantUpdates: Bool,
+    noTrackBg: Bool,
     tid: String,
 }
 
@@ -212,6 +217,11 @@ pub def progress(valueFn: () -> Float): ProgressSpec = ProgressSpec {
     customTrackH: None,
     customRingPx: None,
     customStroke: None,
+    customTrackColorFn: None,
+    customFillColorFn: None,
+    minVisRatio: 0.0,
+    instantUpdates: false,
+    noTrackBg: false,
     tid: "",
 }
 
@@ -232,6 +242,11 @@ pub def progressLabel(s: String): ProgressSpec -> ProgressSpec = sp -> ProgressS
 pub def progressTrackHeight(h: Float): ProgressSpec -> ProgressSpec = sp -> ProgressSpec { ..sp, customTrackH: Some(h) }
 pub def progressRingPx(px: Float): ProgressSpec -> ProgressSpec = sp -> ProgressSpec { ..sp, customRingPx: Some(px) }
 pub def progressStroke(sw: Float): ProgressSpec -> ProgressSpec = sp -> ProgressSpec { ..sp, customStroke: Some(sw) }
+pub def progressTrackColorFn(f: () -> Color): ProgressSpec -> ProgressSpec = sp -> ProgressSpec { ..sp, customTrackColorFn: Some(f) }
+pub def progressFillColorFn(f: () -> Color): ProgressSpec -> ProgressSpec = sp -> ProgressSpec { ..sp, customFillColorFn: Some(f) }
+pub def progressMinRatio(r: Float): ProgressSpec -> ProgressSpec = sp -> ProgressSpec { ..sp, minVisRatio: clampFloat(0.0, 1.0, r) }
+pub def progressInstant(flag: Bool): ProgressSpec -> ProgressSpec = sp -> ProgressSpec { ..sp, instantUpdates: flag }
+pub def progressNoTrackBg(sp: ProgressSpec): ProgressSpec = ProgressSpec { ..sp, noTrackBg: true }
 pub def progressTestId(tid: String): ProgressSpec -> ProgressSpec = sp -> ProgressSpec { ..sp, tid: tid }
 
 instance SizeTarget ProgressSpec {
@@ -275,8 +290,12 @@ instance IntoView ProgressSpec {
             easeOut(220.0)
         );
         let curRatio = () ->
-            if (isFeedbackReducedMotion()) progressClampRatio((sp.valueFn)(), sp.maxVal)
+            if (sp.instantUpdates || isFeedbackReducedMotion()) progressClampRatio((sp.valueFn)(), sp.maxVal)
             else clampFloat(0.0, 1.0, getAnim(smoothRatio));
+        let effVisRatio = () -> {
+            let r = curRatio();
+            if (sp.minVisRatio > 0.0 && r < sp.minVisRatio) sp.minVisRatio else r
+        };
         let pctLabel = () ->
             if ((sp.indeterminateFn)()) "…"
             else intToStr(progressRatioToPercent(progressClampRatio((sp.valueFn)(), sp.maxVal))) + "%";
@@ -287,9 +306,14 @@ instance IntoView ProgressSpec {
                 let track0 = dslCanvas((p: Painter, inner: Rect) -> {
                     let curTh = useTheme();
                     let rad = minFloat(inner.h * 0.5, 999.0);
-                    let trackCol = if (curTh.isDark) withAlpha(curTh.colors.ink, 34) else withAlpha(curTh.colors.ink, 24);
-                    drawQuad(p, inner, trackCol, transparent(), edgesZero(), rad);
-                    let fg = progressFillColor(curTh, sp.tone);
+                    if (!(sp.noTrackBg)) {
+                        let trackCol = match sp.customTrackColorFn {
+                            Some(f) -> f(),
+                            None -> if (curTh.isDark) withAlpha(curTh.colors.ink, 34) else withAlpha(curTh.colors.ink, 24),
+                        };
+                        drawQuad(p, inner, trackCol, transparent(), edgesZero(), rad)
+                    };
+                    let fg = match sp.customFillColorFn { Some(f) -> f(), None -> progressFillColor(curTh, sp.tone) };
                     if ((sp.indeterminateFn)()) {
                         let tw = maxFloat(0.0, inner.w);
                         let twInt = floatToInt(tw);
@@ -310,13 +334,13 @@ instance IntoView ProgressSpec {
                             )
                         }
                     } else {
-                        let r = curRatio();
+                        let r = effVisRatio();
                         let fw = inner.w * r;
                         if (fw > 0.5) {
                             drawQuad(p, rect(inner.x, inner.y, fw, inner.h), fg, transparent(), edgesZero(), rad)
                         }
                     }
-                }) |> fillW |> height(th) |> clip;
+                }) |> fillW |> height(th) |> clip |> pointerEvents(false);
                 let track = withNode(track0, (n: TreeNode) -> {
                     withOwner(nodeEnsureOwner(n), () -> {
                         bindLive(() -> {
@@ -324,7 +348,7 @@ instance IntoView ProgressSpec {
                             let rm = isFeedbackReducedMotion();
                             let cur = curRatio();
                             let tgt = progressClampRatio((sp.valueFn)(), sp.maxVal);
-                            let moving = !(rm) && (ind || abs(cur - tgt) > 0.0005);
+                            let moving = !(rm) && (ind || (!(sp.instantUpdates) && abs(cur - tgt) > 0.0005));
                             (cur, ind, moving, if (ind && !(rm)) getAnim(phase) else 0.0, (useTheme()).isDark)
                         }, ((_, _, moving, _, _)) -> {
                             syncFeedbackLayer(track0, n, moving);
@@ -355,21 +379,23 @@ instance IntoView ProgressSpec {
                     let cy = inner.y + inner.h * 0.5;
                     let rad = maxFloat(1.0, minFloat(inner.w, inner.h) * 0.5 - sw * 0.5 - 0.5);
                     let twoPi = pi() * 2.0;
-                    // Distinct hairline track on both Light Paper and Dark Obsidian themes.
-                    let trackCol = if (curTh.isDark) withAlpha(curTh.colors.ink, 36) else withAlpha(curTh.colors.ink, 28);
+                    let trackCol = match sp.customTrackColorFn {
+                        Some(f) -> f(),
+                        None -> if (curTh.isDark) withAlpha(curTh.colors.ink, 36) else withAlpha(curTh.colors.ink, 28),
+                    };
                     drawThinArc(p, cx, cy, rad, 0.0, twoPi, sw, trackCol, 36);
-                    let fg = progressFillColor(curTh, sp.tone);
+                    let fg = match sp.customFillColorFn { Some(f) -> f(), None -> progressFillColor(curTh, sp.tone) };
                     if ((sp.indeterminateFn)()) {
                         let start = if (isFeedbackReducedMotion()) 0.0 - pi() * 0.5 else getAnim(phase) * twoPi - pi() * 0.5;
                         drawThinArc(p, cx, cy, rad, start, twoPi * 0.30, sw, fg, 18)
                     } else {
-                        let r = curRatio();
+                        let r = effVisRatio();
                         if (r > 0.001) {
                             let segs = if (r > 0.66) 36 else if (r > 0.33) 24 else 16;
                             drawThinArc(p, cx, cy, rad, 0.0 - pi() * 0.5, twoPi * r, sw, fg, segs)
                         }
                     }
-                }) |> width(d) |> height(d);
+                }) |> width(d) |> height(d) |> pointerEvents(false);
                 let ring = withNode(ring0, (n: TreeNode) -> {
                     withOwner(nodeEnsureOwner(n), () -> {
                         bindLive(() -> {
@@ -377,7 +403,7 @@ instance IntoView ProgressSpec {
                             let rm = isFeedbackReducedMotion();
                             let cur = curRatio();
                             let tgt = progressClampRatio((sp.valueFn)(), sp.maxVal);
-                            let moving = !(rm) && (ind || abs(cur - tgt) > 0.0005);
+                            let moving = !(rm) && (ind || (!(sp.instantUpdates) && abs(cur - tgt) > 0.0005));
                             (cur, ind, moving, if (ind && !(rm)) getAnim(phase) else 0.0, (useTheme()).isDark)
                         }, ((_, _, moving, _, _)) -> {
                             syncFeedbackLayer(ring0, n, moving);
@@ -493,6 +519,7 @@ pub data SkeletonSpec {
     h: Float,
     isFillW: Bool,
     customRadius: Option Float,
+    customColorFn: Option (() -> Color),
     animated: Bool,
     tid: String,
 }
@@ -504,6 +531,7 @@ pub def skeleton(w: Float, h: Float): SkeletonSpec = SkeletonSpec {
     h: maxFloat(0.0, h),
     isFillW: false,
     customRadius: None,
+    customColorFn: None,
     animated: true,
     tid: "",
 }
@@ -515,6 +543,7 @@ pub def skeletonLine(w: Float): SkeletonSpec = SkeletonSpec {
     h: 12.0,
     isFillW: false,
     customRadius: None,
+    customColorFn: None,
     animated: true,
     tid: "",
 }
@@ -528,6 +557,7 @@ pub def skeletonCircle(diameter: Float): SkeletonSpec = {
         h: d,
         isFillW: false,
         customRadius: Some(d * 0.5),
+        customColorFn: None,
         animated: true,
         tid: "",
     }
@@ -535,6 +565,7 @@ pub def skeletonCircle(diameter: Float): SkeletonSpec = {
 
 pub def skeletonFillW(sp: SkeletonSpec): SkeletonSpec = SkeletonSpec { ..sp, isFillW: true }
 pub def skeletonRadius(r: Float): SkeletonSpec -> SkeletonSpec = sp -> SkeletonSpec { ..sp, customRadius: Some(maxFloat(0.0, r)) }
+pub def skeletonColorFn(f: () -> Color): SkeletonSpec -> SkeletonSpec = sp -> SkeletonSpec { ..sp, customColorFn: Some(f) }
 pub def skeletonAnimated(flag: Bool): SkeletonSpec -> SkeletonSpec = sp -> SkeletonSpec { ..sp, animated: flag }
 pub def skeletonTestId(tid: String): SkeletonSpec -> SkeletonSpec = sp -> SkeletonSpec { ..sp, tid: tid }
 
@@ -555,7 +586,8 @@ instance IntoView SkeletonSpec {
                 SkeletonBlock -> th.metrics.radiusSm,
             },
         });
-        let base = emptyBox() |> height(sp.h) |> bg(T.surfaceSubtle) |> radius(radTok);
+        let bgTok = tok(th -> match sp.customColorFn { Some(f) -> f(), None -> th.colors.surfaceAlt });
+        let base = emptyBox() |> height(sp.h) |> bg(bgTok) |> radius(radTok);
         let sized = if (sp.isFillW) base |> fillW else base |> width(sp.w);
         let pulsed = if (sp.animated) {
             sized |> pulseOpacityMod(
@@ -565,6 +597,24 @@ instance IntoView SkeletonSpec {
         } else sized;
         if (strLen(sp.tid) > 0) pulsed |> testId(sp.tid) else pulsed
     }
+}
+
+/// Wrap any multi-block skeleton composition in a single shared GPU opacity pulse layer
+/// (pair with `skeletonAnimated(false)` on child blocks for 1-layer compositing).
+pub def skeletonPulseGroup(render: () -> View / {Build, Env}): View / {Build, Env} = {
+    let pulse = animLoopFps(
+        () -> !(isFeedbackReducedMotion()),
+        900.0,
+        LoopPingPong,
+        Linear,
+        30.0
+    );
+    col([render()])
+        |> fillW |> alignStretch
+        |> pulseOpacityMod(
+            () -> !(isFeedbackReducedMotion()),
+            () -> if (isFeedbackReducedMotion()) 0.82 else 0.48 + 0.46 * clampFloat(0.0, 1.0, getAnim(pulse))
+        )
 }
 
 /// Convenience multi-line text `skeletonLines` stack (last line intentionally shorter for natural rhythm).
@@ -623,7 +673,12 @@ pub data AlertSpec {
     isBanner: Bool,
     isCompact: Bool,
     showIcon: Bool,
+    dotIcon: Bool,
+    selectableBody: Bool,
+    monoBody: Bool,
     customIcon: Option IconSpec,
+    customAccentFn: Option (() -> Color),
+    customBgFn: Option (() -> Color),
     actionLabelOpt: Option String,
     actionFnOpt: Option (() -> Void),
     actionViewOpt: Option (() -> View / {Build, Env}),
@@ -643,7 +698,12 @@ pub def alertDyn(titleFn: () -> String): AlertSpec = AlertSpec {
     isBanner: false,
     isCompact: false,
     showIcon: true,
+    dotIcon: false,
+    selectableBody: false,
+    monoBody: false,
     customIcon: None,
+    customAccentFn: None,
+    customBgFn: None,
     actionLabelOpt: None,
     actionFnOpt: None,
     actionViewOpt: None,
@@ -663,6 +723,11 @@ pub def alertWarning(sp: AlertSpec): AlertSpec = AlertSpec { ..sp, tone: AlertWa
 pub def alertDanger(sp: AlertSpec): AlertSpec = AlertSpec { ..sp, tone: AlertDanger }
 /// Compact single-row inline strip layout (semantic-tone title + inline trailing action).
 pub def alertCompact(sp: AlertSpec): AlertSpec = AlertSpec { ..sp, isCompact: true }
+pub def alertDotIcon(sp: AlertSpec): AlertSpec = AlertSpec { ..sp, showIcon: false, dotIcon: true }
+pub def alertSelectableBody(sp: AlertSpec): AlertSpec = AlertSpec { ..sp, selectableBody: true }
+pub def alertMonoBody(sp: AlertSpec): AlertSpec = AlertSpec { ..sp, monoBody: true }
+pub def alertCustomColors(accentFn: () -> Color, bgFn: () -> Color): AlertSpec -> AlertSpec = sp ->
+    AlertSpec { ..sp, customAccentFn: Some(accentFn), customBgFn: Some(bgFn) }
 pub def alertDescription(s: String): AlertSpec -> AlertSpec = sp -> AlertSpec { ..sp, descFn: () -> s }
 pub def alertDescriptionDyn(fn: () -> String): AlertSpec -> AlertSpec = sp -> AlertSpec { ..sp, descFn: fn }
 pub def alertIcon(ic: IconSpec): AlertSpec -> AlertSpec = sp -> AlertSpec { ..sp, showIcon: true, customIcon: Some(ic) }
@@ -711,9 +776,9 @@ def alertBorderColor(th: Theme, tone: AlertTone): Color = match tone {
 
 instance IntoView AlertSpec {
     def intoView(sp: AlertSpec): View / {Build, Env} = {
-        let accentTok = tok(th -> alertAccentColor(th, sp.tone));
-        let bgTok = tok(th -> alertBgColor(th, sp.tone));
-        let borderTok = tok(th -> if (sp.isBanner) alertBorderColor(th, sp.tone) else alertAccentColor(th, sp.tone));
+        let accentTok = tok(th -> match sp.customAccentFn { Some(f) -> f(), None -> alertAccentColor(th, sp.tone) });
+        let bgTok = tok(th -> match sp.customBgFn { Some(f) -> f(), None -> alertBgColor(th, sp.tone) });
+        let borderTok = tok(th -> match sp.customAccentFn { Some(f) -> f(), None -> if (sp.isBanner) alertBorderColor(th, sp.tone) else alertAccentColor(th, sp.tone) });
         let buildStrip = () -> {
             let icView = if (sp.showIcon) {
                 let spec = match sp.customIcon { Some(c) -> c, None -> alertDefaultIcon(sp.tone) };
@@ -776,19 +841,30 @@ instance IntoView AlertSpec {
                     |> gap(10.0)
                     |> alignMid
             } else {
+                let titleView = if (sp.dotIcon) {
+                    row([
+                        emptyBox() |> width(5.5) |> height(5.5) |> radius(2.75) |> bg(accentTok),
+                        text(sp.titleFn) |> size(T.fontXs) |> weight(600) |> ink(accentTok),
+                    ]) |> gap(6.0) |> alignMid
+                } else {
+                    text(sp.titleFn) |> fillW |> wrap |> size(T.fontMd) |> weight(600) |> ink(T.ink)
+                };
+                let descView = when(() -> strLen(sp.descFn()) > 0, () -> {
+                    let d0 = text(sp.descFn) |> fillW |> wrap |> size(T.fontSm) |> lineHeight(T.lineHeight) |> ink(if (sp.dotIcon) accentTok else T.inkMuted);
+                    let d1 = if (sp.selectableBody) d0 |> selectable else d0;
+                    if (sp.monoBody) d1 |> mono else d1
+                });
                 row([
                     icView,
                     col([
-                        text(sp.titleFn) |> fillW |> wrap |> size(T.fontMd) |> weight(600) |> ink(T.ink),
-                        when(() -> strLen(sp.descFn()) > 0, () ->
-                            text(sp.descFn) |> fillW |> wrap |> size(T.fontSm) |> lineHeight(T.lineHeight) |> ink(T.inkMuted)
-                        ),
+                        titleView,
+                        descView,
                         actView,
-                    ]) |> growW(1.0) |> gap(3.0) |> alignStretch,
+                    ]) |> growW(1.0) |> gap(if (sp.dotIcon) 5.0 else 3.0) |> alignStretch,
                     dismissView,
                 ])
                     |> growW(1.0)
-                    |> padXY(if (sp.isBanner) 16.0 else 14.0, if (sp.isBanner) 10.0 else 12.0)
+                    |> padXY(if (sp.isBanner) 16.0 else 14.0, if (sp.isBanner) 10.0 else if (sp.dotIcon) 11.0 else 12.0)
                     |> gap(10.0)
                     |> alignMid
             };

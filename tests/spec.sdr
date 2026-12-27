@@ -37,6 +37,7 @@ use carafe.view.{
     bg, radius, size, ink, layer, selectable, presentOverlay, testId
 }
 use carafe.app.{runtimeDispose, runtimeBlur, runtimeTouchStart, runtimeTouchMove, runtimeTouchEnd}
+use carafe.overlay.{ToastItem, ToastSuccess}
 use carafe.list.fixedVirtualListSpec
 use carafe.tester.{
     testerNew, testerNewDsl, testerStep, testerFrame, testerFindTag, testerBounds, testerAriaLabel,
@@ -57,7 +58,7 @@ use carafe_ui.theme.{
     themeScaleForSizeClass, themeScaleForWidth,
     theme, setDarkTheme, themeScale, setThemeScale,
     withThemeScale, withTabStyle, withRowStyle, withFieldStyle, withButtonBorder, withFloating,
-    provideTheme, provideThemeEnv, withTheme, domainTok, T
+    provideTheme, provideThemeEnv, withTheme, useTheme, domainTok, T
 }
 use carafe_ui.icon.{
     IconSpec, iconPath, iconFilled, iconFillStroke, withStrokeWidth, withViewBox,
@@ -143,13 +144,16 @@ use carafe_ui.overlay.{
     DrawerLeft, DrawerRight, DrawerBottom, drawer, drawerWidth, drawerHeight, drawerTestId, drawerScrimTestId
 }
 use carafe_ui.syntax.{
+    HlLang, LangSidra, LangRust, LangJsTs, LangPlain,
+    HlTok, HtPlain, HtKeyword, HtComment, HtString, HtNumber,
+    normalizeHighlightLang, highlightTokens, tokensToSpansWith, tokensToSyntaxSpans,
     syntaxPaletteForTheme, syntaxClampSlice, syntaxLineCount, normalizeSyntaxLang, highlightCode,
-    copyChip, codeBlock, codeBlockTitle, codeBlockLineNumbers, codeBlockTestId
+    copyChip, copyChipEx, renderFramelessCodeBlock, codeBlock, codeBlockTitle, codeBlockLineNumbers, codeBlockTestId
 }
 use carafe_ui.diff.{
     DiffContext, DiffAdd, DiffDel, DiffHunk, DiffHeader,
     diffAdvanceLineNos, diffClampFoldLines, diffLineStats, parseUnifiedDiff, parseUnifiedDiffLines,
-    diffView, diffFoldAfter, diffTestId
+    diffView, diffFoldAfter, diffTestId, renderFramelessDiff
 }
 use carafe_ui.composer.{
     composer, composerPlaceholder, composerHeader, composerFooterLeft, composerMinH, composerMaxH, composerTestId
@@ -2867,6 +2871,148 @@ def testChartNarrowTouchDrag(): Void = {
     printLn("[PASS] carafe_ui.chart.narrow_touch_drag (390pt live innerRect 1:1 left/mid/right scrub & edge clamp)")
 }
 
+def testWave2LoomPrimitives(): Void = {
+    // 1. 16-language tokenizer + LRU cache + tokensToSyntaxSpans
+    assert(normalizeHighlightLang("sidra no_run") == LangSidra);
+    assert(normalizeHighlightLang("rs") == LangRust);
+    assert(normalizeHighlightLang("tsx") == LangJsTs);
+    assert(normalizeHighlightLang("unknown") == LangPlain);
+    let toks = highlightTokens("sidra", "pub def add(a: Int): Int = a + 1 // ok");
+    assert(listLen(toks) > 4);
+    let toks2 = highlightTokens("sidra", "pub def add(a: Int): Int = a + 1 // ok");
+    assert(listLen(toks2) == listLen(toks));
+    let sp = syntaxPaletteForTheme(defaultThemeLight());
+    let spans = tokensToSyntaxSpans(toks, sp);
+    assert(listLen(spans) == listLen(toks));
+
+    // 2. Frameless code block, copyChipEx, toastViewStyled, confirmCardView, menuItemsView,
+    //    bareTextInput, passwordFieldDyn(revealedSig + clearOnCleanup), badgeColors, alertCustomColors,
+    //    progressInstant/MinRatio, skeletonPulseGroup, avatarSizePx/Borderless, renderFramelessDiff
+    let copiedSig = signal(false);
+    let copiedCount = cell 0;
+    let textSig = signal("hello");
+    let secSig = signal("s3cr3t");
+    let revSig = signal(false);
+    let menuClicks = cell 0;
+    let confirmed = cell 0;
+    let diffLines = parseUnifiedDiffLines("@@ -1,2 +1,2 @@\n-old\n+new\n ctx");
+    let t = testerNewDsl(520.0, 620.0, () ->
+        carafe.dsl.col([
+            renderFramelessCodeBlock(
+                "sidra", "def x(): Int = 1",
+                ts -> tokensToSyntaxSpans(ts, syntaxPaletteForTheme(useTheme())),
+                () -> (useTheme()).colors.ink,
+                () -> (useTheme()).colors.inkMuted,
+                () -> (useTheme()).colors.border,
+                () -> (useTheme()).surfaces.borderSubtle,
+                () -> (useTheme()).colors.success,
+                () -> (useTheme()).surfaces.successSoft,
+                () -> (useTheme()).colors.surfaceHover,
+                () -> (useTheme()).colors.surfaceActive,
+                () -> (useTheme()).colors.selection,
+                () -> 12.5,
+                () -> 1.5,
+                () -> "Copy",
+                () -> "Copied"
+            ),
+            copyChipEx(
+                copiedSig, () -> "Copy", () -> "Copied", 24.0, 8.0, 12.0,
+                () -> (useTheme()).colors.inkMuted, () -> (useTheme()).colors.success,
+                () -> (useTheme()).surfaces.successSoft, () -> (useTheme()).colors.surfaceHover,
+                () -> (useTheme()).colors.surfaceActive, None, 0.0, "w2-copy-chip",
+                () -> { copiedCount <- @copiedCount + 1 }
+            ),
+            carafe_ui.ui.bareTextInput(carafe_ui.ui.textFieldDyn(textSig, () -> "Type") |> carafe_ui.ui.fieldInputTestId("w2-bare-inp")),
+            intoView(
+                carafe_ui.form.passwordFieldDyn(secSig, () -> "Secret")
+                    |> carafe_ui.form.passwordRevealedSignal(revSig)
+                    |> carafe_ui.form.passwordShowToggle(false)
+                    |> carafe_ui.form.passwordFieldStyle(FieldPlain)
+                    |> carafe_ui.form.passwordClearOnCleanup(true)
+                    |> carafe_ui.form.passwordInputTestId("w2-pwd-inp")
+            ),
+            intoView(
+                carafe_ui.ui.badgeDyn(() -> "Ready")
+                    |> carafe_ui.ui.badgeBorderless
+                    |> carafe_ui.ui.badgeColors(() -> (useTheme()).colors.success, () -> (useTheme()).surfaces.successSoft)
+                    |> carafe_ui.ui.badgeDotColor(() -> (useTheme()).colors.success)
+                    |> carafe_ui.ui.badgeRadius(7.0)
+            ) |> testId("w2-badge"),
+            intoView(
+                carafe_ui.feedback.alertDyn(() -> "Notice")
+                    |> carafe_ui.feedback.alertDescription("Selectable body")
+                    |> carafe_ui.feedback.alertDotIcon
+                    |> carafe_ui.feedback.alertSelectableBody
+                    |> carafe_ui.feedback.alertCustomColors(() -> (useTheme()).colors.accent, () -> (useTheme()).colors.accentSoft)
+                    |> carafe_ui.feedback.alertTestId("w2-callout")
+            ),
+            intoView(
+                carafe_ui.feedback.progress(() -> 0.5)
+                    |> carafe_ui.feedback.progressMax(1.0)
+                    |> carafe_ui.feedback.progressInstant(true)
+                    |> carafe_ui.feedback.progressMinRatio(0.06)
+                    |> carafe_ui.feedback.progressTrackHeight(2.0)
+                    |> carafe_ui.feedback.progressTestId("w2-prog")
+            ),
+            carafe_ui.feedback.skeletonPulseGroup(() ->
+                intoView(carafe_ui.feedback.skeleton(120.0, 12.0) |> carafe_ui.feedback.skeletonAnimated(false))
+            ) |> testId("w2-skel-group"),
+            intoView(
+                carafe_ui.structure.avatar("L")
+                    |> carafe_ui.structure.avatarSizePx(22.0)
+                    |> carafe_ui.structure.avatarFontSize(10.5)
+                    |> carafe_ui.structure.avatarRadius(6.0)
+                    |> carafe_ui.structure.avatarBorderless
+                    |> carafe_ui.structure.avatarTestId("w2-avatar")
+            ),
+            carafe_ui.overlay.menuItemsView([
+                menuItem("Run", () -> { menuClicks <- @menuClicks + 1 }) |> menuTestId("w2-mi-run"),
+                menuDivider(),
+            ], () -> (), true),
+            carafe_ui.overlay.confirmCardView(
+                () -> "Delete?", () -> "Cannot undo.",
+                () -> "Cancel", () -> (), "w2-cf-cancel",
+                () -> "Delete", () -> { confirmed <- @confirmed + 1 }, true, "w2-cf-ok"
+            ),
+            carafe_ui.overlay.toastViewStyled(
+                ToastItem {
+                    toastId: 1, toastMessage: "Saved", toastTone: ToastSuccess,
+                    toastActionLabel: "Undo", toastOnAction: None,
+                },
+                () -> (),
+                "w2-toast",
+                "w2-toast-act"
+            ),
+            renderFramelessDiff(
+                () -> "DIFF", "L1-2", 1, 1, diffLines, "-old\n+new", 24,
+                () -> "Copy", () -> "Copied", n -> "Show " + intToStr(n), () -> "Less",
+                "w2-diff-body", "w2-diff-copy", "w2-diff-toggle"
+            ),
+        ]) |> fill |> pad(12.0) |> gap(6.0)
+    );
+    let _ = testerStep(t);
+    assert(match testerFindTag(t, "md-code") { Some(_) -> true, None -> false });
+    assert(match testerFindTag(t, "w2-bare-inp") { Some(_) -> true, None -> false });
+    assert(match testerFindTag(t, "w2-pwd-inp") { Some(_) -> true, None -> false });
+    assert(match testerFindTag(t, "w2-badge") { Some(_) -> true, None -> false });
+    assert(match testerFindTag(t, "w2-callout") { Some(_) -> true, None -> false });
+    assert(match testerFindTag(t, "w2-prog") { Some(_) -> true, None -> false });
+    assert(match testerFindTag(t, "w2-skel-group") { Some(_) -> true, None -> false });
+    assert(match testerFindTag(t, "w2-avatar") { Some(_) -> true, None -> false });
+    assert(match testerFindTag(t, "w2-toast") { Some(_) -> true, None -> false });
+    assert(match testerFindTag(t, "w2-diff-body") { Some(_) -> true, None -> false });
+    assert(testerClickTag(t, "w2-copy-chip"));
+    let _ = testerStep(t);
+    assert(@copiedCount == 1 && get(copiedSig));
+    assert(testerClickTag(t, "w2-mi-run"));
+    let _ = testerStep(t);
+    assert(@menuClicks == 1);
+    assert(testerClickTag(t, "w2-cf-ok"));
+    let _ = testerStep(t);
+    assert(@confirmed == 1);
+    printLn("[PASS] carafe_ui.wave2_loom_primitives (16-lang syntax, frameless code/diff, copyChipEx, bareTextInput, passwordField, badgeColors, alertDot, progressInstant, skeletonPulseGroup, avatar, menuItemsView, confirmCardView, toastViewStyled)")
+}
+
 def main(): Void = {
     testGenericTabsAndForm();
     testVectorIcons();
@@ -2893,5 +3039,6 @@ def main(): Void = {
     testWave1LoomReady();
     testRovingInitialIndexAndSelectHighlight();
     testCompactAndDynamicVariants();
+    testWave2LoomPrimitives();
     printLn("ALL carafe_ui tests passed.")
 }

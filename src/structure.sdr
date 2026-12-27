@@ -394,8 +394,14 @@ pub data AvatarSpec {
     initialsOverride: String,
     iconSpecOpt: Option IconSpec,
     avSize: AvatarSize,
+    customPx: Option Float,
+    customFontPx: Option Float,
+    customRad: Option Float,
     bgOverride: Option Color,
     inkOverride: Option Color,
+    bgFnOverride: Option (() -> Color),
+    inkFnOverride: Option (() -> Color),
+    borderless: Bool,
     tid: String,
 }
 
@@ -405,8 +411,14 @@ pub def avatar(name: String): AvatarSpec = AvatarSpec {
     initialsOverride: "",
     iconSpecOpt: None,
     avSize: AvatarMd,
+    customPx: None,
+    customFontPx: None,
+    customRad: None,
     bgOverride: None,
     inkOverride: None,
+    bgFnOverride: None,
+    inkFnOverride: None,
+    borderless: false,
     tid: "",
 }
 
@@ -416,22 +428,41 @@ pub def avatarSize(sz: AvatarSize): AvatarSpec -> AvatarSpec = sp -> AvatarSpec 
 pub def avatarSm(sp: AvatarSpec): AvatarSpec = AvatarSpec { ..sp, avSize: AvatarSm }
 pub def avatarMd(sp: AvatarSpec): AvatarSpec = AvatarSpec { ..sp, avSize: AvatarMd }
 pub def avatarLg(sp: AvatarSpec): AvatarSpec = AvatarSpec { ..sp, avSize: AvatarLg }
+pub def avatarSizePx(px: Float): AvatarSpec -> AvatarSpec = sp -> AvatarSpec { ..sp, customPx: Some(maxFloat(12.0, px)) }
+pub def avatarFontSize(fs: Float): AvatarSpec -> AvatarSpec = sp -> AvatarSpec { ..sp, customFontPx: Some(maxFloat(8.0, fs)) }
+pub def avatarRadius(r: Float): AvatarSpec -> AvatarSpec = sp -> AvatarSpec { ..sp, customRad: Some(maxFloat(0.0, r)) }
 pub def avatarBg(c: Color): AvatarSpec -> AvatarSpec = sp -> AvatarSpec { ..sp, bgOverride: Some(c) }
 pub def avatarInk(c: Color): AvatarSpec -> AvatarSpec = sp -> AvatarSpec { ..sp, inkOverride: Some(c) }
+pub def avatarBgFn(f: () -> Color): AvatarSpec -> AvatarSpec = sp -> AvatarSpec { ..sp, bgFnOverride: Some(f) }
+pub def avatarInkFn(f: () -> Color): AvatarSpec -> AvatarSpec = sp -> AvatarSpec { ..sp, inkFnOverride: Some(f) }
+pub def avatarBorderless(sp: AvatarSpec): AvatarSpec = AvatarSpec { ..sp, borderless: true }
 pub def avatarTestId(tid: String): AvatarSpec -> AvatarSpec = sp -> AvatarSpec { ..sp, tid: tid }
 
 instance IntoView AvatarSpec {
     def intoView(sp: AvatarSpec): View / {Build, Env} = {
-        let px = avatarPx(sp.avSize);
+        let px = match sp.customPx { Some(p) -> p, None -> avatarPx(sp.avSize) };
+        let fPx = match sp.customFontPx { Some(f) -> f, None -> avatarFontPx(sp.avSize) };
+        let rad = match sp.customRad { Some(r) -> r, None -> px * 0.5 };
+        let inkTok = tok(th -> match sp.inkFnOverride {
+            Some(f) -> f(),
+            None -> match sp.inkOverride { Some(c) -> c, None -> th.colors.ink },
+        });
+        let bgTok = tok(th -> match sp.bgFnOverride {
+            Some(f) -> f(),
+            None -> match sp.bgOverride { Some(c) -> c, None -> th.colors.surfaceAlt },
+        });
         let content = match sp.iconSpecOpt {
-            Some(ic) -> icon(ic) |> iconSize(px * 0.5) |> ink(tok(th -> match sp.inkOverride { Some(c) -> c, None -> th.colors.inkMuted })),
+            Some(ic) -> icon(ic) |> iconSize(px * 0.5) |> ink(tok(th -> match sp.inkFnOverride {
+                Some(f) -> f(),
+                None -> match sp.inkOverride { Some(c) -> c, None -> th.colors.inkMuted },
+            })),
             None -> {
                 let txt = if (strLen(sp.initialsOverride) > 0) sp.initialsOverride else avatarExtractInitials(sp.label);
                 text(txt)
                     |> maxLines(1)
-                    |> size(avatarFontPx(sp.avSize))
+                    |> size(fPx)
                     |> weight(600)
-                    |> ink(tok(th -> match sp.inkOverride { Some(c) -> c, None -> th.colors.ink }))
+                    |> ink(inkTok)
             },
         };
         let v0 = row([content])
@@ -439,12 +470,12 @@ instance IntoView AvatarSpec {
             |> height(px)
             |> alignMid
             |> justifyMid
-            |> bg(tok(th -> match sp.bgOverride { Some(c) -> c, None -> th.colors.surfaceAlt }))
-            |> border(1.0, T.line)
-            |> radius(px * 0.5)
+            |> bg(bgTok)
+            |> radius(rad)
             |> clip
             |> ariaLabel(if (strLen(sp.label) > 0) sp.label else "Avatar");
-        if (strLen(sp.tid) > 0) v0 |> testId(sp.tid) else v0
+        let v1 = if (sp.borderless) v0 else v0 |> border(1.0, T.line);
+        if (strLen(sp.tid) > 0) v1 |> testId(sp.tid) else v1
     }
 }
 

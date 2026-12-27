@@ -16,19 +16,20 @@ use carafe.color.{Color, hex, transparent, withAlpha}
 use carafe.anim.{Instant, easeOut}
 use carafe.reactive.Env
 use carafe.signal.{Signal, signal, get, peek, setEq, (:=)}
+use carafe.async.copyText
 use carafe.motion.{transitionSpec, collapsibleReveal}
-use carafe.dsl.{Build, empty, emptyBox, spacer, col, row, scrollBoxX, text, when, buildList, emit}
+use carafe.dsl.{Build, empty, emptyBox, spacer, col, row, scrollBoxX, text, when, switchView, buildList, emit}
 use carafe.view.{
     View,
     fillW, growW, width, minWidth, height, padXY, padTRBL, gap,
     alignStart, alignMid, alignStretch, justifyMid, clip,
     bg, hoverBg, border, borderTRBL, radius,
-    size, lineHeight, weight, mono, tabularNums, maxLines, selectable, ink,
+    size, lineHeight, weight, mono, noWrap, tabularNums, maxLines, selectable, ink,
     cursor, onClick, testId
 }
 use carafe_ui.theme.{T, Theme, useTheme, themeReducedMotion, tok}
 use carafe_ui.icon.{icon, iconSize, iconChevronDown, iconChevronRight, iconFileCode}
-use carafe_ui.syntax.copyButtonStyled
+use carafe_ui.syntax.{copyButtonStyled, copyChipEx}
 use carafe_ui.ui.{IntoView}
 
 // ============================================================================
@@ -571,4 +572,125 @@ instance IntoView DiffViewSpec {
             |> alignStretch
             |> testId(sp.tid)
     }
+}
+
+/// Frameless flat unified diff block (pure L1 DSL):
+/// zero gray card wrapper, open canvas + soft rose/mint line tints + crisp horizontal scroll +
+/// optional preview fold toggle + copy chip.
+pub def renderFramelessDiff(
+    titleFn: () -> String,
+    lineRange: String,
+    added: Int,
+    removed: Int,
+    lines: List DiffLine,
+    rawDiffText: String,
+    maxPreview: Int,
+    copyLblFn: () -> String,
+    copiedLblFn: () -> String,
+    showAllLblFn: Int -> String,
+    showLessLblFn: () -> String,
+    bodyTid: String,
+    copyTid: String,
+    toggleTid: String
+): View / {Build, Env} = {
+    let copied = signal(false);
+    let totalLines = listLen(lines);
+    let isLong = maxPreview > 0 && totalLines > maxPreview;
+    let expanded = signal(false);
+    let previewLines = if (isLong) takeDiffLines(lines, maxPreview) else lines;
+
+    let renderDiffLines = (lns: List DiffLine) -> {
+        let rows = buildList(() -> {
+            for dl in lns {
+                let isAdd = dl.kind == DiffAdd;
+                let isDel = dl.kind == DiffDel;
+                let isHunk = dl.kind == DiffHunk;
+                let isHdr = dl.kind == DiffHeader;
+                let lineTxt = if (strLen(dl.content) == 0) " " else dl.content;
+                let lineV0 = text(lineTxt)
+                    |> mono
+                    |> noWrap
+                    |> size(12.0)
+                    |> lineHeight(1.45)
+                    |> ink(tok(th ->
+                        if (isAdd) th.colors.success
+                        else if (isDel) th.colors.danger
+                        else if (isHunk) th.colors.inkSubtle
+                        else if (isHdr) th.colors.ink
+                        else th.colors.inkMuted
+                    ));
+                let lineV = if (isHdr) lineV0 |> weight(500) else lineV0;
+                emit(
+                    row([lineV])
+                        |> fillW
+                        |> padTRBL(if (isHunk) 4.0 else 1.0, 8.0, if (isHunk) 2.0 else 1.0, 8.0)
+                        |> bg(tok(th ->
+                            if (isAdd) th.surfaces.successSoft
+                            else if (isDel) th.surfaces.dangerSoft
+                            else transparent()
+                        ))
+                )
+            }
+        });
+        let sc = scrollBoxX([col(rows) |> alignStretch])
+            |> fillW
+            |> padXY(0.0, 4.0)
+            |> borderTRBL(1.0, 0.0, 1.0, 0.0, T.lineSubtle);
+        if (strLen(bodyTid) > 0) sc |> testId(bodyTid) else sc
+    };
+
+    let header = row([
+        text(titleFn) |> size(10.5) |> weight(600) |> ink(T.inkSubtle),
+        if (strLen(lineRange) > 0)
+            text(lineRange) |> size(T.fontXs) |> tabularNums |> ink(T.inkSubtle)
+        else empty(),
+        if (added > 0)
+            text("+" + intToStr(added)) |> size(T.fontXs) |> weight(500) |> tabularNums |> ink(T.success)
+        else empty(),
+        if (removed > 0)
+            text("-" + intToStr(removed)) |> size(T.fontXs) |> weight(500) |> tabularNums |> ink(T.danger)
+        else empty(),
+        spacer(),
+        copyChipEx(
+            copied,
+            copyLblFn,
+            copiedLblFn,
+            22.0,
+            8.0,
+            11.5,
+            () -> (useTheme()).colors.inkMuted,
+            () -> (useTheme()).colors.success,
+            () -> (useTheme()).surfaces.successSoft,
+            () -> (useTheme()).colors.surfaceAlt,
+            () -> (useTheme()).colors.surfaceHover,
+            None,
+            0.0,
+            copyTid,
+            () -> copyText(rawDiffText)
+        ),
+    ]) |> fillW |> height(24.0) |> gap(8.0) |> alignMid;
+
+    let bodyAndToggle = if (!isLong) {
+        renderDiffLines(lines)
+    } else {
+        let tog0 = row([
+            text(() -> if (get(expanded)) showLessLblFn() else showAllLblFn(totalLines))
+                |> size(T.fontXs) |> weight(500) |> ink(T.inkMuted),
+            icon(() -> if (get(expanded)) iconChevronDown() else iconChevronRight())
+                |> iconSize(11.5) |> ink(T.inkSubtle),
+        ])
+            |> padXY(4.0, 4.0) |> gap(5.0) |> alignMid
+            |> hoverBg(T.surfaceSubtle) |> radius(5.0)
+            |> cursor(CursorPointer)
+            |> onClick(() -> expanded := !(peek(expanded)));
+        let tog = if (strLen(toggleTid) > 0) tog0 |> testId(toggleTid) else tog0;
+        col([
+            switchView(expanded, (isFull: Bool) ->
+                renderDiffLines(if (isFull) lines else previewLines)
+            ) |> fillW,
+            tog,
+        ]) |> fillW |> gap(3.0) |> alignStretch
+    };
+
+    col([header, bodyAndToggle]) |> fillW |> gap(3.0) |> alignStretch
 }

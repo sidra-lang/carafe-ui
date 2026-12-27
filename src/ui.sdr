@@ -24,7 +24,7 @@ use carafe.text.{editNew, editSetPreedit}
 use carafe.tree.{TreeNode, nodeEditState, nodeEnsureOwner, nodeIsLayer, nodeMinH, nodeMinW, nodeMultiline, nodeOpacity, nodePad, nodePlaceholder, setNodeBg, setNodeBorderColor, setNodeBorders, setNodeCaretColor, setNodeCaretScrollPending, setNodeCursor, setNodeEditState, setNodeEnterKeyHint, setNodeFocusBorderColor, setNodeFocusable, setNodeInert, setNodeIntrinsicValid, setNodeIsTextInput, setNodeMinH, setNodeMinW, setNodeMultiline, setNodeOnEditChange, setNodeOnEditSubmit, setNodeOpacity, setNodePad, setNodePlaceholder, setNodePlaceholderColor, setNodePointerEvents, setNodeRadius, setNodeSelectionColor, setNodeSubmitOnEnter, setNodeTextColor, setTreeCaretToolbarVisible, setTreeDesktopSelMenuVisible, setTreeFocusedId, setTreeImeStateGen, setTreePendingFocusIme, treeFocusedId, treeImeStateGen, markNodeLayoutDirty, markNodePaintDirty, markLayerTransformDirty}
 use carafe.view.{
     View, FocusController, focusController, bindFocus, focusInput, focusInputEnd,
-    withNode,
+    withNode, minHitTarget,
     fill, fillW, fillH, growW, width, height, minWidth, minHeight, maxWidth, maxHeight, pad, padXY, padTRBL, gap,
     alignStart, alignMid, alignStretch, justifyMid, clip,
     opacity, offsetX, bg, hoverBg, activeBg, border, borderTRBL, focusBorder, focusWithin, radius,
@@ -403,6 +403,15 @@ pub data ButtonSpec {
     disabledFn: () -> Bool,
     loadingFn: () -> Bool,
     ariaLbl: String,
+    customH: Option Float,
+    customPadX: Option Float,
+    customFs: Option Float,
+    customWeight: Option Int,
+    borderless: Bool,
+    customFgFn: Option (() -> Color),
+    customBgFn: Option (() -> Color),
+    customHoverFn: Option (() -> Color),
+    customActiveFn: Option (() -> Color),
 }
 
 /// Construct a modern Token-driven `button` (`button("Save", onSave) |> primary |> sm |> intoView`).
@@ -415,6 +424,15 @@ pub def button(label: String, onPress: () -> Void): ButtonSpec = ButtonSpec {
     disabledFn: () -> false,
     loadingFn: () -> false,
     ariaLbl: "",
+    customH: None,
+    customPadX: None,
+    customFs: None,
+    customWeight: None,
+    borderless: false,
+    customFgFn: None,
+    customBgFn: None,
+    customHoverFn: None,
+    customActiveFn: None,
 }
 
 /// Construct a modern `button` with a reactive label callback.
@@ -427,9 +445,34 @@ pub def buttonDyn(label: () -> String, onPress: () -> Void): ButtonSpec = Button
     disabledFn: () -> false,
     loadingFn: () -> false,
     ariaLbl: "",
+    customH: None,
+    customPadX: None,
+    customFs: None,
+    customWeight: None,
+    borderless: false,
+    customFgFn: None,
+    customBgFn: None,
+    customHoverFn: None,
+    customActiveFn: None,
 }
 
 pub def btnIcon(spec: IconSpec): ButtonSpec -> ButtonSpec = sp -> ButtonSpec { ..sp, leadIcon: Some(spec) }
+pub def btnMetrics(h: Float, padX: Float, fs: Float): ButtonSpec -> ButtonSpec = sp ->
+    ButtonSpec { ..sp, customH: Some(h), customPadX: Some(padX), customFs: Some(fs) }
+pub def btnWeight(w: Int): ButtonSpec -> ButtonSpec = sp -> ButtonSpec { ..sp, customWeight: Some(w) }
+pub def btnBorderless(sp: ButtonSpec): ButtonSpec = ButtonSpec { ..sp, borderless: true }
+pub def btnColors(
+    fgFn: () -> Color,
+    bgFn: () -> Color,
+    hoverFn: () -> Color,
+    activeFn: () -> Color
+): ButtonSpec -> ButtonSpec = sp -> ButtonSpec {
+    ..sp,
+    customFgFn: Some(fgFn),
+    customBgFn: Some(bgFn),
+    customHoverFn: Some(hoverFn),
+    customActiveFn: Some(activeFn),
+}
 
 instance VariantTarget ButtonSpec {
     def withVariant(sp: ButtonSpec, v: BtnVariant): ButtonSpec = ButtonSpec { ..sp, variant: v }
@@ -453,16 +496,18 @@ instance AriaTarget ButtonSpec {
 
 instance IntoView ButtonSpec {
     def intoView(sp: ButtonSpec): View / {Build, Env} = {
-        let fgTok = tok(th -> if (sp.disabledFn()) (if (th.isDark) withAlpha(th.colors.inkSubtle, 190) else withAlpha(th.colors.inkSubtle, 200)) else btnFgOf(th, sp.variant));
-        let bgTok = tok(th -> if (sp.disabledFn()) (match sp.variant { BtnGhost -> transparent(), _ -> if (th.isDark) th.colors.surfaceAlt else th.colors.surfaceHover }) else btnBgOf(th, sp.variant));
-        let borderWTok = tok(th -> match sp.variant { BtnGhost -> 0.0, _ -> th.style.buttonBorderWidth });
-        let borderTok = tok(th -> if (sp.disabledFn()) (match sp.variant { BtnGhost -> transparent(), _ -> th.surfaces.borderSubtle }) else btnBorderOf(th, sp.variant));
-        let hTok = tok(th -> btnHOf(th, sp.ctrlSize));
-        let fsTok = tok(th -> btnFontOf(th, sp.ctrlSize));
+        let fgTok = tok(th -> if (sp.disabledFn()) (if (th.isDark) withAlpha(th.colors.inkSubtle, 190) else withAlpha(th.colors.inkSubtle, 200)) else match sp.customFgFn { Some(f) -> f(), None -> btnFgOf(th, sp.variant) });
+        let bgTok = tok(th -> if (sp.disabledFn()) (match sp.variant { BtnGhost -> transparent(), _ -> if (th.isDark) th.colors.surfaceAlt else th.colors.surfaceHover }) else match sp.customBgFn { Some(f) -> f(), None -> btnBgOf(th, sp.variant) });
+        let hovTok = tok(th -> match sp.customHoverFn { Some(f) -> f(), None -> btnHoverOf(th, sp.variant) });
+        let actTok = tok(th -> match sp.customActiveFn { Some(f) -> f(), None -> btnActiveOf(th, sp.variant) });
+        let borderWTok = tok(th -> if (sp.borderless) 0.0 else match sp.variant { BtnGhost -> 0.0, _ -> th.style.buttonBorderWidth });
+        let borderTok = tok(th -> if (sp.borderless) transparent() else if (sp.disabledFn()) (match sp.variant { BtnGhost -> transparent(), _ -> th.surfaces.borderSubtle }) else btnBorderOf(th, sp.variant));
+        let hTok = tok(th -> match sp.customH { Some(h) -> h, None -> btnHOf(th, sp.ctrlSize) });
+        let fsTok = tok(th -> match sp.customFs { Some(fs) -> fs, None -> btnFontOf(th, sp.ctrlSize) });
         let radTok = tok(th -> btnRadiusOf(th, sp.ctrlSize));
-        let padXTok = tok(th -> btnPadXOf(th, sp.ctrlSize));
+        let padXTok = tok(th -> match sp.customPadX { Some(px) -> px, None -> btnPadXOf(th, sp.ctrlSize) });
         let icPxTok = tok(th -> btnIconPxOf(th, sp.ctrlSize));
-        let wgt = 500;
+        let wgt = match sp.customWeight { Some(w) -> w, None -> 500 };
         let ps = pressable(sp.onPressFn, pst -> {
             let btnRow = row([
                 when(sp.loadingFn, () -> loadingDots()),
@@ -473,17 +518,18 @@ instance IntoView ButtonSpec {
                 text(sp.labelFn) |> maxLines(1) |> size(fsTok) |> weight(wgt) |> ink(fgTok),
             ])
                 |> height(hTok)
-                |> padXY(11.0, 0.0)
+                |> padXY(match sp.customPadX { Some(px) -> px, None -> 11.0 }, 0.0)
                 |> gap(6.0)
                 |> alignMid
                 |> justifyMid
                 |> bg(bgTok)
-                |> hoverBg(tok(th -> if (pst.isInteractive()) btnHoverOf(th, sp.variant) else (if (sp.disabledFn()) (match sp.variant { BtnGhost -> transparent(), _ -> th.colors.surfaceAlt }) else btnBgOf(th, sp.variant))))
-                |> activeBg(tok(th -> if (pst.isInteractive()) btnActiveOf(th, sp.variant) else (if (sp.disabledFn()) (match sp.variant { BtnGhost -> transparent(), _ -> th.colors.surfaceAlt }) else btnBgOf(th, sp.variant))))
+                |> hoverBg(tok(th -> if (pst.isInteractive()) (match sp.customHoverFn { Some(f) -> f(), None -> btnHoverOf(th, sp.variant) }) else (if (sp.disabledFn()) (match sp.variant { BtnGhost -> transparent(), _ -> th.colors.surfaceAlt }) else match sp.customBgFn { Some(f) -> f(), None -> btnBgOf(th, sp.variant) })))
+                |> activeBg(tok(th -> if (pst.isInteractive()) (match sp.customActiveFn { Some(f) -> f(), None -> btnActiveOf(th, sp.variant) }) else (if (sp.disabledFn()) (match sp.variant { BtnGhost -> transparent(), _ -> th.colors.surfaceAlt }) else match sp.customBgFn { Some(f) -> f(), None -> btnBgOf(th, sp.variant) })))
                 |> border(borderWTok, borderTok)
                 |> focusBorder(T.focusBorder)
                 |> radius(radTok)
                 |> dimAlphaOpacity(() -> if (sp.loadingFn()) 0.78 else 1.0);
+            let _ = (hovTok, actTok);
             withNode(btnRow, (n: TreeNode) -> withOwner(nodeEnsureOwner(n), () -> {
                 bindLive(padXTok, px -> {
                     let nextPad = edgesTRBL(0.0, px, 0.0, px);
@@ -511,6 +557,11 @@ pub data IconBtnSpec {
     disabledFn: () -> Bool,
     activeFn: () -> Bool,
     ariaLbl: String,
+    customDim: Option Float,
+    customRadius: Option Float,
+    customIconPx: Option Float,
+    customMinHit: Option Float,
+    customInkFn: Option (() -> Color),
 }
 
 /// Construct a modern Token-driven `iconButton` (`iconButton(iconClose(), onClose) |> ghost |> ariaLabelOf("Close") |> intoView`).
@@ -522,6 +573,11 @@ pub def iconButton(spec: IconSpec, onPress: () -> Void): IconBtnSpec = IconBtnSp
     disabledFn: () -> false,
     activeFn: () -> false,
     ariaLbl: "",
+    customDim: None,
+    customRadius: None,
+    customIconPx: None,
+    customMinHit: None,
+    customInkFn: None,
 }
 
 /// Construct a modern Token-driven `iconButton` with a reactive `() -> IconSpec`.
@@ -533,9 +589,19 @@ pub def iconButtonDyn(specFn: () -> IconSpec, onPress: () -> Void): IconBtnSpec 
     disabledFn: () -> false,
     activeFn: () -> false,
     ariaLbl: "",
+    customDim: None,
+    customRadius: None,
+    customIconPx: None,
+    customMinHit: None,
+    customInkFn: None,
 }
 
 pub def iconActive(flag: () -> Bool): IconBtnSpec -> IconBtnSpec = sp -> IconBtnSpec { ..sp, activeFn: flag }
+pub def iconBtnDim(sz: Float): IconBtnSpec -> IconBtnSpec = sp -> IconBtnSpec { ..sp, customDim: Some(sz) }
+pub def iconBtnRadius(r: Float): IconBtnSpec -> IconBtnSpec = sp -> IconBtnSpec { ..sp, customRadius: Some(r) }
+pub def iconBtnIconSize(px: Float): IconBtnSpec -> IconBtnSpec = sp -> IconBtnSpec { ..sp, customIconPx: Some(px) }
+pub def iconBtnMinHit(px: Float): IconBtnSpec -> IconBtnSpec = sp -> IconBtnSpec { ..sp, customMinHit: Some(px) }
+pub def iconBtnInk(f: () -> Color): IconBtnSpec -> IconBtnSpec = sp -> IconBtnSpec { ..sp, customInkFn: Some(f) }
 
 instance VariantTarget IconBtnSpec {
     def withVariant(sp: IconBtnSpec, v: BtnVariant): IconBtnSpec = IconBtnSpec { ..sp, variant: v }
@@ -555,15 +621,15 @@ instance AriaTarget IconBtnSpec {
 
 instance IntoView IconBtnSpec {
     def intoView(sp: IconBtnSpec): View / {Build, Env} = {
-        let dimTok = tok(th -> iconBtnDimOf(th, sp.ctrlSize));
-        let icPxTok = tok(th -> iconBtnIconPxOf(th, sp.ctrlSize));
+        let dimTok = tok(th -> match sp.customDim { Some(d) -> d, None -> iconBtnDimOf(th, sp.ctrlSize) });
+        let icPxTok = tok(th -> match sp.customIconPx { Some(p) -> p, None -> iconBtnIconPxOf(th, sp.ctrlSize) });
         let bgTok = tok(th -> if (sp.activeFn()) th.surfaces.surfaceSelected else btnBgOf(th, sp.variant));
-        let fgTok = tok(th -> if (sp.activeFn() && sp.variant == BtnGhost) th.colors.ink else btnFgOf(th, sp.variant));
-        let radTok = tok(th -> btnRadiusOf(th, sp.ctrlSize));
+        let fgTok = tok(th -> match sp.customInkFn { Some(f) -> f(), None -> if (sp.activeFn() && sp.variant == BtnGhost) th.colors.ink else btnFgOf(th, sp.variant) });
+        let radTok = tok(th -> match sp.customRadius { Some(r) -> r, None -> btnRadiusOf(th, sp.ctrlSize) });
         let bwTok = tok(th -> match sp.variant { BtnGhost -> 0.0, _ -> th.style.buttonBorderWidth });
         let borderTok = tok(th -> btnBorderOf(th, sp.variant));
-        let ps = pressable(sp.onPressFn, pst ->
-            row([icon(sp.iconFn) |> iconSize(icPxTok) |> ink(fgTok)])
+        let ps = pressable(sp.onPressFn, pst -> {
+            let v0 = row([icon(sp.iconFn) |> iconSize(icPxTok) |> ink(fgTok)])
                 |> width(dimTok)
                 |> height(dimTok)
                 |> alignMid
@@ -574,8 +640,12 @@ instance IntoView IconBtnSpec {
                 |> border(bwTok, borderTok)
                 |> focusBorder(T.focusBorder)
                 |> radius(radTok)
-                |> dimOpacity(sp.disabledFn, 0.46)
-        ) |> disabled(sp.disabledFn) |> ariaLabelOf(sp.ariaLbl);
+                |> dimOpacity(sp.disabledFn, 0.46);
+            match sp.customMinHit {
+                Some(m) -> if (m > 0.0) v0 |> minHitTarget(m, m) else v0,
+                None -> v0,
+            }
+        }) |> disabled(sp.disabledFn) |> ariaLabelOf(sp.ariaLbl);
         intoView(ps)
     }
 }
@@ -592,6 +662,8 @@ pub data TextFieldSpec {
     isAutoGrow: Bool,
     minH: Float,
     maxH: Float,
+    customH: Option Float,
+    customFs: Option Float,
     styleOverride: Option FieldStyle,
     isMono: Bool,
     isSubmitOnEnter: Bool,
@@ -616,6 +688,8 @@ pub def textField(sig: Signal String, placeholder: String): TextFieldSpec = Text
     isAutoGrow: false,
     minH: 34.0,
     maxH: 180.0,
+    customH: None,
+    customFs: None,
     styleOverride: None,
     isMono: false,
     isSubmitOnEnter: false,
@@ -665,6 +739,8 @@ pub def fieldInputTestId(tid: String): TextFieldSpec -> TextFieldSpec = sp -> Te
 pub def fieldClearTestId(tid: String): TextFieldSpec -> TextFieldSpec = sp -> TextFieldSpec { ..sp, clearTid: tid }
 pub def fieldMinH(h: Float): TextFieldSpec -> TextFieldSpec = sp -> TextFieldSpec { ..sp, minH: h }
 pub def fieldMaxH(h: Float): TextFieldSpec -> TextFieldSpec = sp -> TextFieldSpec { ..sp, maxH: h }
+pub def fieldHeight(h: Float): TextFieldSpec -> TextFieldSpec = sp -> TextFieldSpec { ..sp, customH: Some(h) }
+pub def fieldFontSize(fs: Float): TextFieldSpec -> TextFieldSpec = sp -> TextFieldSpec { ..sp, customFs: Some(fs) }
 
 instance DisableTarget TextFieldSpec {
     def withDisabled(sp: TextFieldSpec, f: () -> Bool): TextFieldSpec = TextFieldSpec { ..sp, disabledFn: f }
@@ -752,13 +828,19 @@ def buildBareTextInput(sp: TextFieldSpec, fc: FocusController): View / {Build, E
         if (sp.isAutoGrow) {
             let m = inp |> minHeight(effMinH) |> maxWidth(100000.0);
             if (sp.maxH > 0.0) m |> maxHeight(sp.maxH) else m
-        } else inp |> height(effMinH)
+        } else inp |> height(match sp.customH { Some(h) -> h, None -> effMinH })
     } else {
-        inp |> height(tok(th -> maxFloat(22.0, th.metrics.fieldH - 4.0)))
+        inp |> height(tok(th -> match sp.customH { Some(h) -> h, None -> maxFloat(22.0, th.metrics.fieldH - 4.0) }))
     };
-    let styled = sized |> growW(1.0) |> minWidth(0.0) |> size(T.fontMd) |> ink(T.ink) |> bindFocus(fc);
+    let styled = sized |> growW(1.0) |> minWidth(0.0) |> size(tok(th -> match sp.customFs { Some(fs) -> fs, None -> th.metrics.fontMd })) |> ink(T.ink) |> bindFocus(fc);
     let monod = if (sp.isMono) styled |> mono else styled;
     if (strLen(sp.inputTid) > 0) monod |> testId(sp.inputTid) else monod
+}
+
+/// Return the direct borderless `TextInput` node (zero outer container wrapper) configured by `sp`.
+pub def bareTextInput(sp: TextFieldSpec): View / {Build, Env} = {
+    let fc = match sp.focusCtrl { Some(c) -> c, None -> focusController() };
+    buildBareTextInput(sp, fc)
 }
 
 instance IntoView TextFieldSpec {
@@ -1197,6 +1279,10 @@ pub data BadgeSpec {
     tone: BadgeTone,
     showDot: Bool,
     borderless: Bool,
+    customFgFn: Option (() -> Color),
+    customBgFn: Option (() -> Color),
+    customDotFn: Option (() -> Color),
+    customRadius: Option Float,
 }
 
 /// Construct a flat crisp Token-driven `badge` (`badge("New") |> badgeAccent |> intoView`).
@@ -1207,6 +1293,10 @@ pub def badgeDyn(labelFn: () -> String): BadgeSpec = BadgeSpec {
     tone: BadgeNeutral,
     showDot: false,
     borderless: false,
+    customFgFn: None,
+    customBgFn: None,
+    customDotFn: None,
+    customRadius: None,
 }
 pub def badgeAccent(sp: BadgeSpec): BadgeSpec = BadgeSpec { ..sp, tone: BadgeAccent }
 pub def badgeSuccess(sp: BadgeSpec): BadgeSpec = BadgeSpec { ..sp, tone: BadgeSuccess }
@@ -1214,22 +1304,34 @@ pub def badgeWarning(sp: BadgeSpec): BadgeSpec = BadgeSpec { ..sp, tone: BadgeWa
 pub def badgeDanger(sp: BadgeSpec): BadgeSpec = BadgeSpec { ..sp, tone: BadgeDanger }
 pub def badgeDot(sp: BadgeSpec): BadgeSpec = BadgeSpec { ..sp, showDot: true }
 pub def badgeBorderless(sp: BadgeSpec): BadgeSpec = BadgeSpec { ..sp, borderless: true }
+pub def badgeColors(fgFn: () -> Color, bgFn: () -> Color): BadgeSpec -> BadgeSpec = sp ->
+    BadgeSpec { ..sp, customFgFn: Some(fgFn), customBgFn: Some(bgFn) }
+pub def badgeDotColor(dotFn: () -> Color): BadgeSpec -> BadgeSpec = sp ->
+    BadgeSpec { ..sp, showDot: true, customDotFn: Some(dotFn) }
+pub def badgeRadius(r: Float): BadgeSpec -> BadgeSpec = sp ->
+    BadgeSpec { ..sp, customRadius: Some(r) }
 
 instance IntoView BadgeSpec {
     def intoView(sp: BadgeSpec): View / {Build, Env} = {
-        let fgTok = tok(th -> match sp.tone {
-            BadgeNeutral -> th.colors.inkMuted,
-            BadgeAccent -> th.colors.accent,
-            BadgeSuccess -> th.colors.success,
-            BadgeWarning -> th.surfaces.warning,
-            BadgeDanger -> th.colors.danger,
+        let fgTok = tok(th -> match sp.customFgFn {
+            Some(f) -> f(),
+            None -> match sp.tone {
+                BadgeNeutral -> th.colors.inkMuted,
+                BadgeAccent -> th.colors.accent,
+                BadgeSuccess -> th.colors.success,
+                BadgeWarning -> th.surfaces.warning,
+                BadgeDanger -> th.colors.danger,
+            },
         });
-        let bgTok = tok(th -> match sp.tone {
-            BadgeNeutral -> th.colors.surfaceAlt,
-            BadgeAccent -> th.colors.accentSoft,
-            BadgeSuccess -> th.surfaces.successSoft,
-            BadgeWarning -> th.surfaces.warningSoft,
-            BadgeDanger -> th.surfaces.dangerSoft,
+        let bgTok = tok(th -> match sp.customBgFn {
+            Some(f) -> f(),
+            None -> match sp.tone {
+                BadgeNeutral -> th.colors.surfaceAlt,
+                BadgeAccent -> th.colors.accentSoft,
+                BadgeSuccess -> th.surfaces.successSoft,
+                BadgeWarning -> th.surfaces.warningSoft,
+                BadgeDanger -> th.surfaces.dangerSoft,
+            },
         });
         let bTok = tok(th -> match sp.tone {
             BadgeNeutral -> th.colors.border,
@@ -1238,15 +1340,28 @@ instance IntoView BadgeSpec {
             BadgeWarning -> withAlpha(th.surfaces.warning, 56),
             BadgeDanger -> th.surfaces.dangerBorder,
         });
+        let dotBgTok = tok(th -> match sp.customDotFn {
+            Some(f) -> f(),
+            None -> match sp.customFgFn {
+                Some(f) -> f(),
+                None -> match sp.tone {
+                    BadgeNeutral -> th.colors.inkMuted,
+                    BadgeAccent -> th.colors.accent,
+                    BadgeSuccess -> th.colors.success,
+                    BadgeWarning -> th.surfaces.warning,
+                    BadgeDanger -> th.colors.danger,
+                },
+            },
+        });
         let dotView = if (sp.showDot) {
-            emptyBox() |> width(5.5) |> height(5.5) |> radius(2.75) |> bg(fgTok)
+            emptyBox() |> width(5.5) |> height(5.5) |> radius(2.75) |> bg(dotBgTok)
         } else empty();
         let b0 = row([
             dotView,
             text(sp.labelFn) |> maxLines(1) |> size(T.fontXs) |> weight(500) |> ink(fgTok),
         ])
-            |> padXY(8.0, 2.0) |> gap(5.0) |> alignMid
-            |> bg(bgTok) |> radius(T.radiusPill);
+            |> height(24.0) |> padXY(9.0, 0.0) |> gap(5.5) |> alignMid
+            |> bg(bgTok) |> radius(tok(th -> match sp.customRadius { Some(r) -> r, None -> th.metrics.radiusPill }));
         if (sp.borderless) b0 else b0 |> border(1.0, bTok)
     }
 }
