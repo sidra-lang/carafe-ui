@@ -36,7 +36,7 @@ use carafe.view.{
     fill, fillW, width, height, minWidth, pad, padXY, gap, alignMid, alignStretch, bindScroll,
     bg, radius, size, ink, layer, selectable, presentOverlay, testId
 }
-use carafe.app.{runtimeDispose, runtimeBlur}
+use carafe.app.{runtimeDispose, runtimeBlur, runtimeTouchStart, runtimeTouchMove, runtimeTouchEnd}
 use carafe.list.fixedVirtualListSpec
 use carafe.tester.{
     testerNew, testerNewDsl, testerStep, testerFrame, testerFindTag, testerBounds, testerAriaLabel,
@@ -2808,11 +2808,71 @@ def testCompactAndDynamicVariants(): Void = {
     printLn("[PASS] carafe_ui.compact_and_dynamic (tabFit/tabEqualWidth/tabCompact, switch a11y, badgeDyn, tagDyn, alertCompact)")
 }
 
+def testChartNarrowTouchDrag(): Void = {
+    setDarkTheme(false);
+    let t = testerNewDsl(390.0, 844.0, () ->
+        dslScrollBox([
+            dslCol([
+                lineChart(
+                    ["T0", "T1", "T2", "T3", "T4", "T5", "T6", "T7"],
+                    [ChartSeries { csName: "RPS", csValues: [11.0, 22.0, 33.0, 44.0, 55.0, 66.0, 77.0, 88.0], csTone: ToneBlue }],
+                    "",
+                    140.0
+                ) |> testId("ch-line-narrow"),
+            ]) |> fillW |> padXY(16.0, 16.0) |> gap(12.0) |> alignStretch,
+        ]) |> fill
+    );
+    let _ = testerStep(t);
+    let r = testerBounds(t, "ch-line-narrow");
+    // Plot area inside border(1) + padL(46) .. width - border(1) - padR(14)
+    let plotL = r.x + 1.0 + 46.0;
+    let plotR = r.x + r.w - 1.0 - 14.0;
+    let midY = r.y + r.h * 0.5;
+
+    // 1. Touch near right edge and nudge slightly right -> MUST hit last point (88), NOT middle (55)!
+    runtimeTouchStart(t.rt, plotR - 18.0, midY);
+    runtimeTouchMove(t.rt, plotR - 2.0, midY);
+    let _ = testerStep(t);
+    assert(testerHasDrawnText(t, "88"));
+    assert(!testerHasDrawnText(t, "55"));
+
+    // 2. Continue dragging all the way past right edge -> stays clamped at last point (88).
+    runtimeTouchMove(t.rt, r.x + r.w + 20.0, midY);
+    let _ = testerStep(t);
+    assert(testerHasDrawnText(t, "88"));
+
+    // 3. Drag to center -> hits middle point (55).
+    runtimeTouchMove(t.rt, (plotL + plotR) * 0.5, midY);
+    let _ = testerStep(t);
+    assert(testerHasDrawnText(t, "55"));
+
+    // 4. Drag all the way to left edge (and slightly past) -> hits first point (11).
+    runtimeTouchMove(t.rt, plotL, midY);
+    let _ = testerStep(t);
+    assert(testerHasDrawnText(t, "11"));
+    runtimeTouchMove(t.rt, r.x - 10.0, midY);
+    let _ = testerStep(t);
+    assert(testerHasDrawnText(t, "11"));
+    runtimeTouchEnd(t.rt, r.x - 10.0, midY);
+    let _ = testerStep(t);
+
+    // 5. Touch near left edge and drag smoothly to right edge -> hits last point (88).
+    runtimeTouchStart(t.rt, plotL + 10.0, midY);
+    runtimeTouchMove(t.rt, plotL + 40.0, midY);
+    runtimeTouchMove(t.rt, plotR - 1.0, midY);
+    let _ = testerStep(t);
+    assert(testerHasDrawnText(t, "88"));
+    runtimeTouchEnd(t.rt, plotR - 1.0, midY);
+    let _ = testerStep(t);
+    printLn("[PASS] carafe_ui.chart.narrow_touch_drag (390pt live innerRect 1:1 left/mid/right scrub & edge clamp)")
+}
+
 def main(): Void = {
     testGenericTabsAndForm();
     testVectorIcons();
     testMarkdownParserAndRenderer();
     testNativeGpuCharts();
+    testChartNarrowTouchDrag();
     testThemeAndModernUiKit();
     testExtraUiControls();
     testOverlayHelpersAndBridge();

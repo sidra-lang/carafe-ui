@@ -15,7 +15,7 @@ use carafe.geom.{
 }
 use carafe.color.{Color, hex, transparent, withAlpha}
 use carafe.signal.{Signal, signal, peek, (:=)}
-use carafe.tree.{TreeNode, treeGetGen, nodeScreenLayoutRect, markNodePaintDirty, promoteNodeLayer, demoteNodeLayer}
+use carafe.tree.{TreeNode, treeGetGen, nodeScreenInnerRect, markNodePaintDirty, promoteNodeLayer, demoteNodeLayer}
 use carafe.text.{FontSpec, FontSans, FontMono}
 use carafe.elevation.drawFloatingSurface
 use carafe.paint.{Painter, drawQuad, drawFillRect, drawLine, drawTextRun, drawIcon, iconFlagFill}
@@ -193,12 +193,12 @@ def arcSectorSvgPath(cx: Float, cy: Float, rOut: Float, rIn: Float, a0: Float, a
     }
 }
 
-def scrubChartAt(viewRef: Cell (Option View), screenX: Float, screenY: Float, onLocal: (Float, Float) -> Void): Void =
+def scrubChartAt(viewRef: Cell (Option View), screenX: Float, screenY: Float, onLocal: (Float, Float, Float, Float) -> Void): Void =
     match @viewRef {
         Some(cv) -> match treeGetGen(cv.tree, cv.id, cv.gen) {
             Some(cn) -> {
-                let r = nodeScreenLayoutRect(cv.tree, cn);
-                onLocal(screenX - r.x, screenY - r.y)
+                let r = nodeScreenInnerRect(cv.tree, cn);
+                onLocal(screenX - r.x, screenY - r.y, r.w, r.h)
             },
             None -> (),
         },
@@ -489,7 +489,6 @@ def renderCategoryChart(
 
     let hoverCat: Signal Int = signal(-1);
     let hoverY: Signal Float = signal(0.0);
-    let lastW: Cell Float = cell 320.0;
     let chartView: Cell (Option View) = cell None;
     let promoted: Cell Bool = cell false;
 
@@ -506,10 +505,10 @@ def renderCategoryChart(
         }
     };
 
-    let handleAt = (lx: Float, ly: Float) -> {
-        let plotW = maxFloat(40.0, @lastW - padL - padR);
+    let handleAt = (lx: Float, ly: Float, curW: Float, clampEdge: Bool) -> {
+        let plotW = maxFloat(40.0, curW - padL - padR);
         let relX = lx - padL;
-        if (relX >= -8.0 && relX <= plotW + 8.0) {
+        if (clampEdge || (relX >= -8.0 && relX <= plotW + 8.0)) {
             let idx = floatToInt((clampFloat(0.0, plotW, relX) / plotW) * intToFloat(nCats));
             let clamped = if (idx < 0) 0 else if (idx >= nCats) nCats - 1 else idx;
             setHover(clamped, ly)
@@ -520,7 +519,6 @@ def renderCategoryChart(
 
     let v = canvas((p: Painter, inner: Rect) -> {
         if (inner.w > 80.0 && inner.h > 60.0) {
-            lastW <- inner.w;
             let th = theme();
             let plotX = inner.x + padL;
             let plotY = inner.y + padT;
@@ -728,10 +726,19 @@ def renderCategoryChart(
         |> border(1.0, () -> theme().border)
         |> radius(8.0)
         |> onHover(entered -> if (!entered) { setHover(-1, 0.0) })
-        |> onPointerMove(handleAt)
+        |> onPointerMove((lx, ly) -> match @chartView {
+            Some(cv) -> match treeGetGen(cv.tree, cv.id, cv.gen) {
+                Some(cn) -> {
+                    let r = nodeScreenInnerRect(cv.tree, cn);
+                    handleAt(lx, ly, r.w, false)
+                },
+                None -> (),
+            },
+            None -> (),
+        })
         |> onDrag(
-            (sx, sy) -> scrubChartAt(chartView, sx, sy, handleAt),
-            (_sx, _sy, curX, curY) -> scrubChartAt(chartView, curX, curY, handleAt)
+            (sx, sy) -> scrubChartAt(chartView, sx, sy, (lx, ly, cw, _ch) -> handleAt(lx, ly, cw, true)),
+            (_sx, _sy, curX, curY) -> scrubChartAt(chartView, curX, curY, (lx, ly, cw, _ch) -> handleAt(lx, ly, cw, true))
         )
         |> onDragCancel(() -> setHover(-1, 0.0));
     chartView <- Some(v);
@@ -833,7 +840,6 @@ pub def donutChart(items: List ChartItem, centerLabel: String, isDonut: Bool, he
     let nItems = listLen(items);
     let h = maxFloat(156.0, maxFloat(heightPx, 24.0 + intToFloat(nItems) * 22.0 + 16.0));
     let hoverIdx: Signal Int = signal(-1);
-    let lastW: Cell Float = cell 360.0;
     let chartView: Cell (Option View) = cell None;
     let promoted: Cell Bool = cell false;
     let setHov = (ni: Int) -> {
@@ -847,10 +853,7 @@ pub def donutChart(items: List ChartItem, centerLabel: String, isDonut: Bool, he
         }
     };
 
-    let lastH: Cell Float = cell h;
-    let handleDonutAt = (lx: Float, ly: Float) -> {
-        let curW = @lastW;
-        let curH = @lastH;
+    let handleDonutAt = (lx: Float, ly: Float, curW: Float, curH: Float) -> {
         let r = minFloat(62.0, minFloat(curH * 0.40, curW * 0.22));
         let innerR = if (isDonut) r * 0.62 else 0.0;
         let cx = r + 22.0;
@@ -897,8 +900,6 @@ pub def donutChart(items: List ChartItem, centerLabel: String, isDonut: Bool, he
 
     let v = canvas((p: Painter, inner: Rect) -> {
         if (inner.w > 120.0 && inner.h > 80.0 && tot > 0.0) {
-            lastW <- inner.w;
-            lastH <- inner.h;
             let th = theme();
             let piVal = 3.141592653589793;
             let r = minFloat(62.0, minFloat(inner.h * 0.40, inner.w * 0.22));
@@ -1042,7 +1043,16 @@ pub def donutChart(items: List ChartItem, centerLabel: String, isDonut: Bool, he
         |> border(1.0, () -> theme().border)
         |> radius(8.0)
         |> onHover(entered -> if (!entered) { setHov(-1) })
-        |> onPointerMove(handleDonutAt)
+        |> onPointerMove((lx, ly) -> match @chartView {
+            Some(cv) -> match treeGetGen(cv.tree, cv.id, cv.gen) {
+                Some(cn) -> {
+                    let r = nodeScreenInnerRect(cv.tree, cn);
+                    handleDonutAt(lx, ly, r.w, r.h)
+                },
+                None -> (),
+            },
+            None -> (),
+        })
         |> onDrag(
             (sx, sy) -> scrubChartAt(chartView, sx, sy, handleDonutAt),
             (_sx, _sy, curX, curY) -> scrubChartAt(chartView, curX, curY, handleDonutAt)
@@ -1109,17 +1119,15 @@ pub def scatterChart(series: List ScatterSeries, xUnit: String, yUnit: String, h
     let totalH = maxFloat(156.0, minFloat(340.0, heightPx)) + 28.0;
 
     let hovPt: Signal (Option (String, Float, Float, Color)) = signal(None);
-    let lastRect: Cell Rect = cell rect(0.0, 0.0, 320.0, totalH);
     let chartView: Cell (Option View) = cell None;
     let promoted: Cell Bool = cell false;
     let markChart = () -> match @chartView {
         Some(cv) -> markNodePaintDirty(cv.tree, cv.id),
         None -> (),
     };
-    let handleScatterAt = (lx: Float, ly: Float) -> {
-        let r = @lastRect;
-        let plotW = maxFloat(40.0, r.w - padL - padR);
-        let plotH = maxFloat(40.0, r.h - padT - padB);
+    let handleScatterAt = (lx: Float, ly: Float, curW: Float, curH: Float) -> {
+        let plotW = maxFloat(40.0, curW - padL - padR);
+        let plotH = maxFloat(40.0, curH - padT - padB);
         let bestDist = cell 784.0;
         let best: Cell (Option (String, Float, Float, Color)) = cell None;
         let th = theme();
@@ -1169,7 +1177,6 @@ pub def scatterChart(series: List ScatterSeries, xUnit: String, yUnit: String, h
 
     let v = canvas((p: Painter, inner: Rect) -> {
         if (inner.w > 80.0 && inner.h > 60.0) {
-            lastRect <- inner;
             let th = theme();
             let plotX = inner.x + padL;
             let plotY = inner.y + padT;
@@ -1325,7 +1332,19 @@ pub def scatterChart(series: List ScatterSeries, xUnit: String, yUnit: String, h
         |> border(1.0, () -> theme().border)
         |> radius(8.0)
         |> onHover(entered -> if (!entered) { setChartLayerPromoted(chartView, promoted, false); hovPt := None; markChart() })
-        |> onPointerMove((lx, ly) -> { setChartLayerPromoted(chartView, promoted, true); handleScatterAt(lx, ly) })
+        |> onPointerMove((lx, ly) -> {
+            setChartLayerPromoted(chartView, promoted, true);
+            match @chartView {
+                Some(cv) -> match treeGetGen(cv.tree, cv.id, cv.gen) {
+                    Some(cn) -> {
+                        let r = nodeScreenInnerRect(cv.tree, cn);
+                        handleScatterAt(lx, ly, r.w, r.h)
+                    },
+                    None -> (),
+                },
+                None -> (),
+            }
+        })
         |> onDrag(
             (sx, sy) -> { setChartLayerPromoted(chartView, promoted, true); scrubChartAt(chartView, sx, sy, handleScatterAt) },
             (_sx, _sy, curX, curY) -> scrubChartAt(chartView, curX, curY, handleScatterAt)
