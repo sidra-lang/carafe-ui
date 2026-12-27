@@ -20,7 +20,8 @@ use carafe.signal.{Signal, Live, signal, get, peek, setEq, batch, withOwner, bin
 use carafe.anim.{Anim, Motion, Instant, CubicBezier, tween, easeOut, animValue, animSnap, getAnim, reducedMotion}
 use carafe.motion.{LayerMotion, TransitionSpec, collapsibleRevealWith, presence}
 use carafe.tree.{
-    TreeNode, treeGet, treeGetGen, nodeGen, nodeLayoutRect, nodeInnerRect,
+    TreeNode, treeGet, treeGetGen, treeRootPaintDirty, setTreeRootPaintDirty,
+    nodeGen, nodeLayoutRect, nodeInnerRect,
     nodeContentH, nodeScrollY, nodePinnedBottom, setNodePinnedBottom,
     setNodeSuppressAnchorOnce, nodeEnsureOwner, promoteNodeLayer, demoteNodeLayer
 }
@@ -30,7 +31,7 @@ use carafe.view.{
     fillW, width, height, padXY, padTRBL, gap,
     alignMid, justifyStart, justifyMid, alignStretch, clip,
     bg, hoverBg, activeBg, border, radius, shadows,
-    opacity, scale, offsetY,
+    opacity, scale, offsetY, layer,
     size, weight, tabularNums, maxLines, ink, cursor, onClick, ariaLabel, testId
 }
 use carafe_ui.theme.{T, useTheme, isTouchScale, themeReducedMotion, tok}
@@ -335,6 +336,7 @@ def dockMotionSpec(): TransitionSpec = {
 
 /// Compact circular floating `↓` pill shown when scrolled away from the bottom of a stream.
 /// Optionally shows an unread count badge when `unreadFn() > 0`.
+/// Runs in an isolated GPU compositor layer so appearing during wheel/flick scroll causes 0 Base repaints.
 pub def scrollLatestPillView(
     showFn: () -> Bool,
     unreadFn: () -> Int,
@@ -343,6 +345,8 @@ pub def scrollLatestPillView(
     tid: String
 ): View / {Build, Env} =
     presence(showFn, dockMotionSpec(), _p -> {
+        let t = Build.tree();
+        let wasRD = treeRootPaintDirty(t);
         let szTok = tok(th -> if (isTouchScale(th)) 36.0 else 32.0);
         let iconSz = if (isTouchScale(useTheme())) 15.0 else 14.0;
         let hasUnread = () -> unreadFn() > 0;
@@ -370,8 +374,10 @@ pub def scrollLatestPillView(
             |> cursor(CursorPointer)
             |> ariaLabel(ariaLblFn)
             |> onClick(onPress);
-        if (strLen(tid) > 0) base |> testId(tid) else base
-    })
+        let res = if (strLen(tid) > 0) base |> testId(tid) else base;
+        if (!wasRD) { setTreeRootPaintDirty(t, false) };
+        res
+    }) |> layer
 
 /// Pipeable builder spec for a bottom-right vertical floating scroll dock capsule:
 /// optional top action button (e.g. outline/directory) + animated bottom `↓` jump-to-latest button
@@ -430,9 +436,12 @@ pub def scrollDockTestId(tid: String): ScrollDockSpec -> ScrollDockSpec = sp -> 
 
 /// Render a floating bottom-right vertical capsule dock from a `ScrollDockSpec`.
 /// Freezes inner button visibility during exit so dual-button -> hidden fades as a single capsule without snapping.
+/// Runs in an isolated GPU compositor layer so appearing during wheel/flick scroll causes 0 Base repaints.
 pub def scrollDockView(sp: ScrollDockSpec): View / {Build, Env} = {
     let anyShow = () -> (sp.showTopFn)() || (sp.showLatestFn)();
     presence(anyShow, dockMotionSpec(), _p -> {
+        let t = Build.tree();
+        let wasRD = treeRootPaintDirty(t);
         let th0 = useTheme();
         let touch = isTouchScale(th0);
         let sz = if (touch) 36.0 else 32.0;
@@ -456,6 +465,8 @@ pub def scrollDockView(sp: ScrollDockSpec): View / {Build, Env} = {
         };
 
         let topSlot = when(effShowTop, () -> {
+            let t2 = Build.tree();
+            let wasRD2 = treeRootPaintDirty(t2);
             let btn0 = row([icon(sp.topIconSpec) |> iconSize(iconSz) |> ink(T.inkMuted)])
                 |> width(sz)
                 |> height(btnH)
@@ -468,13 +479,17 @@ pub def scrollDockView(sp: ScrollDockSpec): View / {Build, Env} = {
                 |> ariaLabel(sp.topAriaFn)
                 |> onClick(sp.onTopPress);
             let btn1 = if (strLen(sp.topTid) > 0) btn0 |> testId(sp.topTid) else btn0;
-            match sp.topAnchorOpt {
+            let res = match sp.topAnchorOpt {
                 Some(anc) -> btn1 |> bindAnchor(anc),
                 None -> btn1,
-            }
+            };
+            if (!wasRD2) { setTreeRootPaintDirty(t2, false) };
+            res
         });
 
         let latestSlot = presence(effShowLatest, dockMotionSpec(), lp -> {
+            let t3 = Build.tree();
+            let wasRD3 = treeRootPaintDirty(t3);
             let fullSlotH = () -> if (effShowTop()) btnH + 1.0 else btnH;
             let divLine = when(effShowTop, () ->
                 emptyBox()
@@ -506,12 +521,14 @@ pub def scrollDockView(sp: ScrollDockSpec): View / {Build, Env} = {
                 |> ariaLabel(sp.latestAriaFn)
                 |> onClick(sp.onLatestPress);
             let latestBtn = if (strLen(sp.latestTid) > 0) latestBtn0 |> testId(sp.latestTid) else latestBtn0;
-            col([divLine, latestBtn])
+            let res = col([divLine, latestBtn])
                 |> width(sz)
                 |> height(() -> fullSlotH() * getAnim(lp))
                 |> alignMid
                 |> justifyStart
-                |> clip
+                |> clip;
+            if (!wasRD3) { setTreeRootPaintDirty(t3, false) };
+            res
         });
 
         let capsule = col([topSlot, latestSlot])
@@ -519,6 +536,8 @@ pub def scrollDockView(sp: ScrollDockSpec): View / {Build, Env} = {
             |> alignMid
             |> themeFloatingPillSurface
             |> radius(sz * 0.5);
-        if (strLen(sp.dockTid) > 0) capsule |> testId(sp.dockTid) else capsule
-    })
+        let res = if (strLen(sp.dockTid) > 0) capsule |> testId(sp.dockTid) else capsule;
+        if (!wasRD) { setTreeRootPaintDirty(t, false) };
+        res
+    }) |> layer
 }
