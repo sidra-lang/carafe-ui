@@ -48,6 +48,8 @@ use carafe.tester.{
 use carafe.hmr.{hmrReset, hmrSaveSnapshot, hmrLoadSnapshot}
 use carafe.viewport.{Compact, Regular, Expanded}
 
+use carafe_ui.stream
+use carafe_ui.media
 use carafe_ui.theme.{
     Theme, ThemeScale, ScaleCompact, ScaleTouch,
     TabStyle, TabUnderline, TabPill, TabBoxed,
@@ -3013,6 +3015,165 @@ def testWave2LoomPrimitives(): Void = {
     printLn("[PASS] carafe_ui.wave2_loom_primitives (16-lang syntax, frameless code/diff, copyChipEx, bareTextInput, passwordField, badgeColors, alertDot, progressInstant, skeletonPulseGroup, avatar, menuItemsView, confirmCardView, toastViewStyled)")
 }
 
+def testWave3Primitives(): Void = {
+    // 1. Verified overlay, stream, syntax, media, and markdown kernels
+    assert(carafe_ui.overlay.popoverBodyMaxHeightInt(300, 10, 64) == 278);
+    assert(carafe_ui.overlay.popoverBodyMaxHeightInt(40, 10, 64) == 64);
+
+    assert(carafe_ui.stream.collapseScrollInterpInt(500, 200, 0) == 200);
+    assert(carafe_ui.stream.collapseScrollInterpInt(500, 200, 1000) == 500);
+    assert(carafe_ui.stream.collapseScrollInterpInt(500, 200, 500) == 350);
+    assert(!carafe_ui.stream.collapseScrollYieldsToUserInt(102, 100, 2));
+    assert(carafe_ui.stream.collapseScrollYieldsToUserInt(103, 100, 2));
+    assert(carafe_ui.stream.collapseScrollShouldRepinInt(1000, 200, 400, 395, 8));
+    assert(!carafe_ui.stream.collapseScrollShouldRepinInt(1000, 200, 400, 350, 8));
+
+    assert(carafe_ui.syntax.previewClampLimitInt(-5, 100) == 0);
+    assert(carafe_ui.syntax.previewClampLimitInt(42, 100) == 42);
+    assert(carafe_ui.syntax.previewClampLimitInt(999, 100) == 100);
+    assert(carafe_ui.syntax.countLogicalLines("") == 0);
+    assert(carafe_ui.syntax.countLogicalLines("a\nb\nc\n") == 3);
+    let prevRes = carafe_ui.syntax.truncateLinesPreview("line1\nline2\nline3\nline4", 2, 0);
+    assert(prevRes.truncated && prevRes.totalLines == 4 && prevRes.shownLines == 2 && prevRes.preview == "line1\nline2");
+
+    assert(carafe_ui.media.lightboxClampIndexInt(-1, 3) == 0);
+    assert(carafe_ui.media.lightboxClampIndexInt(5, 3) == 2);
+    assert(carafe_ui.media.lightboxStepIndexInt(0, -1, 3) == 2);
+    assert(carafe_ui.media.lightboxStepIndexInt(2, 1, 3) == 0);
+    assert(carafe_ui.media.formatLightboxZoomLabel(1.0) == "1×");
+    assert(carafe_ui.media.formatLightboxZoomLabel(1.5) == "1.5×");
+    assert(carafe_ui.media.galleryRowCountInt(5, 2) == 3);
+    assert(carafe_ui.markdown.svgFrameFitScalePermille(1200, 600, 600, 400, 750) == 666);
+
+    // 2. Interactive UI smoke test: anchoredPopoverManaged, accordionCrossfadeView,
+    //    scrollDockView, docBlockCollapsibleView, LightboxController + lightboxOverlayView,
+    //    imageGalleryGridView, and richMarkdownView
+    let beforeOpens = cell 0;
+    let popClosed = cell 0;
+    let accOpen = signal(false);
+    let sumH = cell 0.0;
+    let showDockTop = signal(true);
+    let showDockLatest = signal(true);
+    let unread = signal(3);
+    let latestClicks = cell 0;
+    let topClicks = cell 0;
+    let topAnchor = carafe.view.popoverAnchor();
+    let lbCtrl = carafe_ui.media.lightboxController();
+    let lbItems = [
+        carafe_ui.media.lightboxItem("data:image/png;base64,AAA", "Photo 1"),
+        carafe_ui.media.lightboxItem("data:image/png;base64,BBB", "Photo 2"),
+    ];
+    let mdLinkClicks = cell 0;
+    let mdExpands = cell 0;
+
+    let t = testerNewDsl(800.0, 600.0, () ->
+        dslCol([
+            carafe_ui.overlay.anchoredPopoverManaged(
+                carafe_ui.overlay.anchoredPopoverSpec()
+                    |> carafe_ui.overlay.anchoredWidth(200.0)
+                    |> carafe_ui.overlay.anchoredPanelTestId("w3-pop-panel")
+                    |> carafe_ui.overlay.anchoredScrimTestId("w3-pop-scrim")
+                    |> carafe_ui.overlay.anchoredOnBeforeOpen(() -> { beforeOpens <- @beforeOpens + 1 })
+                    |> carafe_ui.overlay.anchoredOnClose(() -> { popClosed <- @popClosed + 1 }),
+                (close, _bodyH) -> intoView(button("Close Pop", close)) |> testId("w3-pop-close-btn"),
+                trig -> intoView(button("Open Pop", trig.toggle))
+                    |> carafe_ui.overlay.bindPopoverTrigger(trig)
+                    |> testId("w3-pop-trigger")
+            ),
+            carafe_ui.stream.accordionCrossfadeView(
+                () -> get(accOpen),
+                carafe.anim.Instant,
+                carafe.anim.Instant,
+                sumH,
+                _ -> (),
+                () -> (),
+                () -> dslText("Collapsed summary") |> testId("w3-acc-summary"),
+                _p -> dslText("Expanded full details") |> testId("w3-acc-body")
+            ),
+            carafe_ui.stream.scrollDockView(
+                carafe_ui.stream.scrollDockSpec(() -> get(showDockLatest), () -> { latestClicks <- @latestClicks + 1 })
+                    |> carafe_ui.stream.scrollDockUnread(() -> get(unread))
+                    |> carafe_ui.stream.scrollDockLatestTestId("w3-dock-latest")
+                    |> carafe_ui.stream.scrollDockTopAction(topAnchor, iconMenu(), () -> get(showDockTop), () -> { topClicks <- @topClicks + 1 }, () -> "Outline", "w3-dock-top")
+                    |> carafe_ui.stream.scrollDockTestId("w3-dock")
+            ),
+            carafe_ui.syntax.docBlockCollapsibleView(
+                carafe_ui.syntax.docBlockSpec("output.log", "line1\nline2\nline3\nline4")
+                    |> carafe_ui.syntax.docBlockMaxLines(2)
+                    |> carafe_ui.syntax.docBlockToggleTestId("w3-doc-toggle")
+                    |> carafe_ui.syntax.docBlockCopyTestId("w3-doc-copy")
+            ),
+            carafe_ui.media.imageGalleryGridView(
+                lbItems,
+                400.0,
+                false,
+                idx -> carafe_ui.media.lightboxOpenGallery(lbCtrl, lbItems, idx),
+                "w3-gal"
+            ),
+            carafe_ui.media.lightboxOverlayView(
+                carafe_ui.media.lightboxOverlaySpec(lbCtrl)
+                    |> carafe_ui.media.lightboxViewport(() -> (800.0, 600.0))
+            ),
+            carafe_ui.markdown.richMarkdownView(
+                "Check [Spec](app://item/1)\n\n```svg\n<svg></svg>\n```",
+                carafe_ui.markdown.defaultOptions() |> carafe_ui.markdown.withCustomFence((lang: String) -> if (lang == "svg") Some("svg") else None),
+                () -> carafe_ui.markdown.mdStyleForTheme(useTheme()),
+                carafe_ui.markdown.defaultMdRichExtensions()
+                    |> carafe_ui.markdown.withRichSvgBlock(_ -> Some(carafe_ui.markdown.renderedSvgAsset("data:image/svg+xml,<svg/>", 120.0, 60.0)))
+                    |> carafe_ui.markdown.withRichExpandImage((_, _, _, _) -> { mdExpands <- @mdExpands + 1 })
+                    |> carafe_ui.markdown.withRichLinkClick(_ -> { mdLinkClicks <- @mdLinkClicks + 1; true })
+            ),
+        ]) |> fill |> pad(12.0) |> gap(8.0)
+    );
+    let _ = testerStep(t);
+
+    // Popover open & close
+    assert(testerClickTag(t, "w3-pop-trigger"));
+    let _ = testerStep(t);
+    assert(@beforeOpens == 1);
+    assert(match testerFindTag(t, "w3-pop-panel") { Some(_) -> true, None -> false });
+    assert(testerClickTag(t, "w3-pop-close-btn"));
+    let _ = testerStep(t);
+    assert(@popClosed == 1);
+
+    // Accordion expand
+    assert(match testerFindTag(t, "w3-acc-summary") { Some(_) -> true, None -> false });
+    accOpen := true;
+    let _ = testerStep(t);
+    assert(match testerFindTag(t, "w3-acc-body") { Some(_) -> true, None -> false });
+
+    // Scroll dock actions
+    assert(testerClickTag(t, "w3-dock-top"));
+    assert(testerClickTag(t, "w3-dock-latest"));
+    let _ = testerStep(t);
+    assert(@topClicks == 1 && @latestClicks == 1);
+
+    // Collapsible doc block toggle
+    assert(match testerFindTag(t, "w3-doc-toggle") { Some(_) -> true, None -> false });
+    assert(testerClickTag(t, "w3-doc-toggle"));
+    let _ = testerStep(t);
+
+    // Gallery -> Lightbox open, step, and close
+    assert(match testerFindTag(t, "w3-gal-grid") { Some(_) -> true, None -> false });
+    carafe_ui.media.lightboxOpenGallery(lbCtrl, lbItems, 0);
+    let _ = testerStep(t);
+    assert(carafe_ui.media.lightboxIsOpen(lbCtrl));
+    assert(match testerFindTag(t, "lightbox-viewport") { Some(_) -> true, None -> false });
+    carafe_ui.media.lightboxStep(lbCtrl, 1);
+    assert(peek(lbCtrl.index) == 1);
+    carafe_ui.media.lightboxClose(lbCtrl);
+    let _ = testerStep(t);
+    assert(!(carafe_ui.media.lightboxIsOpen(lbCtrl)));
+
+    // Rich Markdown SVG frame + expand click
+    assert(match testerFindTag(t, "inline-diagram-image") { Some(_) -> true, None -> false });
+    assert(testerClickTag(t, "inline-diagram-image"));
+    let _ = testerStep(t);
+    assert(@mdExpands == 1);
+
+    printLn("[PASS] carafe_ui.wave3_primitives (anchoredPopover, stream/accordionCrossfade/scrollDock, docBlockCollapsible, media/lightbox/gallery, richMarkdownView)")
+}
+
 def main(): Void = {
     testGenericTabsAndForm();
     testVectorIcons();
@@ -3040,5 +3201,6 @@ def main(): Void = {
     testRovingInitialIndexAndSelectHighlight();
     testCompactAndDynamicVariants();
     testWave2LoomPrimitives();
+    testWave3Primitives();
     printLn("ALL carafe_ui tests passed.")
 }

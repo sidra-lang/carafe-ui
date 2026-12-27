@@ -1,0 +1,524 @@
+// Carafe Components Layer 6 (`carafe_ui.stream`):
+// Bottom-anchored virtual stream primitives with SMT-verified scroll compensation kernels:
+//   - `StreamSlot a`: unified header / keyed row / footer slot union for single-scrollBox virtual lists
+//   - `CollapseScrollCompensator`: smooth bottom-anchored scroll compensation during accordion collapse
+//     with automatic yield on manual user scroll and bottom re-pinning on settle
+//   - `accordionCrossfadeView`: clipped, height-interpolated bidirectional GPU crossfade backed by
+//     `carafe.motion.collapsibleRevealWith`
+//   - `scrollLatestPill`, `scrollLatestPillUnread`, `scrollDock`: floating bottom-right capsule/pill
+//     for jump-to-bottom + unread count + optional top outline/action button with smooth GPU presence
+//
+// Zero host FFI; zero `carafe.flex`; zero L3 / CPS promotion; zero gradients.
+
+use std.option.{Option, Some, None}
+use std.control.{(|>)}
+use std.str.intToStr
+use carafe.geom.{CursorPointer, vec2, minFloat, maxFloat, clampFloat, absFloat}
+use carafe.color.{Color, transparent}
+use carafe.reactive.Env
+use carafe.signal.{Signal, Live, signal, get, peek, setEq, batch, withOwner, bindLive}
+use carafe.anim.{Anim, Motion, Instant, CubicBezier, tween, easeOut, animValue, animSnap, getAnim, reducedMotion}
+use carafe.motion.{LayerMotion, TransitionSpec, collapsibleRevealWith, presence}
+use carafe.tree.{
+    TreeNode, treeGet, treeGetGen, nodeGen, nodeLayoutRect, nodeInnerRect,
+    nodeContentH, nodeScrollY, nodePinnedBottom, setNodePinnedBottom,
+    setNodeSuppressAnchorOnce, nodeEnsureOwner, promoteNodeLayer, demoteNodeLayer
+}
+use carafe.dsl.{Build, empty, emptyBox, col, row, text, when}
+use carafe.view.{
+    View, ScrollController, PopoverAnchor, bindAnchor, scrollToY, withNode,
+    fillW, width, height, padXY, padTRBL, gap,
+    alignMid, justifyStart, justifyMid, alignStretch, clip,
+    bg, hoverBg, activeBg, border, radius, shadows,
+    opacity, scale, offsetY,
+    size, weight, tabularNums, maxLines, ink, cursor, onClick, ariaLabel, testId
+}
+use carafe_ui.theme.{T, useTheme, isTouchScale, themeReducedMotion, tok}
+use carafe_ui.icon.{IconSpec, icon, iconSize, iconArrowDown, iconMenu}
+use carafe_ui.overlay.themeFloatingPillSurface
+
+// ============================================================================
+// Pure Bottom-Anchored Collapse Compensation Kernels (`verified def`)
+// ============================================================================
+
+/// Integer-millesimal interpolation `targetY + (startY - targetY) * fracPermille / 1000`
+/// for smooth scroll compensation during accordion collapse (`fracPermille` in `[0, 1000]`).
+/// Guarantees non-negative output clamped strictly within `[min(startY, targetY), max(startY, targetY)]`.
+pub verified def collapseScrollInterpInt(startY: Int, targetY: Int, fracPermille: Int): Int
+    requires startY >= 0 && targetY >= 0 && startY <= 1000000 && targetY <= 1000000
+        && fracPermille >= 0 && fracPermille <= 1000
+    ensures y -> (
+        y >= 0
+        && (startY >= targetY ==> (y >= targetY && y <= startY))
+        && (startY <= targetY ==> (y >= startY && y <= targetY))
+        && (fracPermille == 0 ==> y == targetY)
+        && (fracPermille == 1000 ==> y == startY)
+    )
+= if (fracPermille == 0) targetY
+  else if (fracPermille == 1000) startY
+  else if (startY >= targetY) {
+      let span = startY - targetY;
+      let step = (span * fracPermille) / 1000;
+      let clamped = if (step < 0) 0 else if (step > span) span else step;
+      targetY + clamped
+  } else {
+      let span = targetY - startY;
+      let step = (span * (1000 - fracPermille)) / 1000;
+      let clamped = if (step < 0) 0 else if (step > span) span else step;
+      startY + clamped
+  }
+
+/// Detect whether the user manually scrolled away from the collapse compensator's expected Y
+/// by more than `tolerance` pixels (`abs(actualY - expectedY) > tolerance`).
+pub verified def collapseScrollYieldsToUserInt(actualY: Int, expectedY: Int, tolerance: Int): Bool
+    requires actualY >= 0 && expectedY >= 0 && tolerance >= 0
+        && actualY <= 100000000 && expectedY <= 100000000 && tolerance <= 1000000
+    ensures yielded -> (
+        (actualY >= expectedY ==> (yielded <==> (actualY - expectedY > tolerance)))
+        && (actualY < expectedY ==> (yielded <==> (expectedY - actualY > tolerance)))
+    )
+= if (actualY >= expectedY) (actualY - expectedY > tolerance)
+  else (expectedY - actualY > tolerance)
+
+/// Determine whether a bottom-anchored stream should re-pin to the bottom after removing `removedH`
+/// vertical pixels from an accordion collapse (`estFinalMaxY - scrollY <= threshold`).
+pub verified def collapseScrollShouldRepinInt(
+    contentH: Int,
+    removedH: Int,
+    viewportH: Int,
+    scrollY: Int,
+    threshold: Int
+): Bool
+    requires contentH >= 0 && removedH >= 0 && viewportH >= 0 && scrollY >= 0 && threshold >= 0
+        && contentH <= 100000000 && removedH <= 100000000 && viewportH <= 100000000
+        && scrollY <= 100000000 && threshold <= 1000000
+    ensures repin -> {
+        let afterContent = if (contentH > removedH) contentH - removedH else 0;
+        let estMaxY = if (afterContent > viewportH) afterContent - viewportH else 0;
+        (estMaxY <= scrollY ==> repin)
+        && (estMaxY > scrollY ==> (repin <==> (estMaxY - scrollY <= threshold)))
+    }
+= {
+    let afterContent = if (contentH > removedH) contentH - removedH else 0;
+    let estMaxY = if (afterContent > viewportH) afterContent - viewportH else 0;
+    if (estMaxY <= scrollY) true else (estMaxY - scrollY <= threshold)
+}
+
+def toClampedInt(v: Float, maxV: Int): Int =
+    if (v <= 0.0) 0
+    else {
+        let i = floatToInt(v + 0.5);
+        if (i < 0) 0 else if (i > maxV) maxV else i
+    }
+
+// ============================================================================
+// Unified Virtual Stream Slot Union
+// ============================================================================
+
+/// Slot union unifying optional stream header/footer chrome with virtualized keyed rows
+/// inside a single `carafe.list.virtualList` scroll container (zero nested scrollBoxes).
+pub data StreamSlot a {
+    SlotHeader,
+    SlotRow(a),
+    SlotFooter,
+} : Eq
+
+// ============================================================================
+// Bottom-Anchored Collapse Scroll Compensator
+// ============================================================================
+
+/// Active scroll interpolation plan while a collapsible stream row animates closed.
+pub data CollapseScrollPlan {
+    startY: Float,
+    targetY: Float,
+    lastY: Float,
+} : Eq
+
+/// Stateful scroll compensator for collapsing rows inside a bottom-anchored stream.
+/// Suppresses unwanted anchor jumps during collapse, yields immediately if the user
+/// scrolls manually (`> tolerancePx`), and re-pins to bottom when settled near the end.
+pub data CollapseScrollCompensator {
+    scrollCtrl: ScrollController,
+    getScrollView: () -> Option View,
+    onPinChange: Bool -> Void,
+    onNotAtBottomRepin: () -> Void,
+    tolerancePx: Float,
+    repinThresholdPx: Float,
+    plan: Cell (Option CollapseScrollPlan),
+}
+
+/// Construct a `CollapseScrollCompensator` bound to a stream's `ScrollController` and scroll view getter.
+pub def collapseScrollCompensator(
+    scrollCtrl: ScrollController,
+    getScrollView: () -> Option View,
+    onPinChange: Bool -> Void,
+    onNotAtBottomRepin: () -> Void
+): CollapseScrollCompensator = CollapseScrollCompensator {
+    scrollCtrl: scrollCtrl,
+    getScrollView: getScrollView,
+    onPinChange: onPinChange,
+    onNotAtBottomRepin: onNotAtBottomRepin,
+    tolerancePx: 2.5,
+    repinThresholdPx: 8.0,
+    plan: cell None,
+}
+
+/// Arm a collapse scroll compensation glide from `startY` to `targetY`.
+pub def collapseScrollBegin(comp: CollapseScrollCompensator, startY: Float, targetY: Float): Void = {
+    let sy = maxFloat(0.0, startY);
+    let ty = maxFloat(0.0, targetY);
+    comp.plan <- Some(CollapseScrollPlan { startY: sy, targetY: ty, lastY: sy })
+}
+
+/// Clear any active collapse scroll compensation plan.
+pub def collapseScrollClear(comp: CollapseScrollCompensator): Void = {
+    comp.plan <- None
+}
+
+/// Advance the collapse scroll compensation at remaining-height fraction `frac` (`1.0 -> 0.0`).
+/// Immediately cancels if the user manually scrolled away from the expected offset.
+pub def collapseScrollTick(comp: CollapseScrollCompensator, frac: Float): Void = match @(comp.plan) {
+    Some(pl) -> match (comp.getScrollView)() {
+        Some(scv) -> match treeGet(scv.tree, scv.id) {
+            Some(sn) -> {
+                let curMaxY = maxFloat(0.0, nodeContentH(sn) - (nodeInnerRect(sn)).h);
+                let expectedY = clampFloat(0.0, curMaxY, pl.lastY);
+                let actualY = nodeScrollY(sn);
+                if (absFloat(actualY - expectedY) > comp.tolerancePx) {
+                    comp.plan <- None
+                } else {
+                    let f = clampFloat(0.0, 1.0, frac);
+                    let nextY = pl.targetY + (pl.startY - pl.targetY) * f;
+                    batch(() -> {
+                        setNodeSuppressAnchorOnce(sn, true);
+                        scrollToY(comp.scrollCtrl, nextY);
+                        if (nodePinnedBottom(sn)) { setNodePinnedBottom(sn, false) };
+                        (comp.onPinChange)(false)
+                    });
+                    comp.plan <- Some(CollapseScrollPlan { ..pl, lastY: nodeScrollY(sn) })
+                }
+            },
+            None -> comp.plan <- None,
+        },
+        None -> comp.plan <- None,
+    },
+    None -> (),
+}
+
+/// Settle collapse scroll compensation once the row finishes collapsing, removing `removedH`
+/// height and re-pinning to the bottom when the remaining scroll slack is within `repinThresholdPx`.
+pub def collapseScrollFinish(comp: CollapseScrollCompensator, removedH: Float): Void = {
+    match @(comp.plan) {
+        Some(pl) -> {
+            comp.plan <- None;
+            match (comp.getScrollView)() {
+                Some(scv) -> match treeGet(scv.tree, scv.id) {
+                    Some(sn) -> {
+                        let curMaxY = maxFloat(0.0, nodeContentH(sn) - (nodeInnerRect(sn)).h);
+                        let expectedY = clampFloat(0.0, curMaxY, pl.lastY);
+                        if (absFloat(nodeScrollY(sn) - expectedY) <= comp.tolerancePx) {
+                            setNodeSuppressAnchorOnce(sn, true);
+                            scrollToY(comp.scrollCtrl, pl.targetY)
+                        }
+                    },
+                    None -> (),
+                },
+                None -> (),
+            }
+        },
+        None -> (),
+    };
+    match (comp.getScrollView)() {
+        Some(scv) -> match treeGet(scv.tree, scv.id) {
+            Some(sn) -> {
+                let shouldRepin = collapseScrollShouldRepinInt(
+                    toClampedInt(nodeContentH(sn), 100000000),
+                    toClampedInt(maxFloat(0.0, removedH), 100000000),
+                    toClampedInt((nodeInnerRect(sn)).h, 100000000),
+                    toClampedInt(nodeScrollY(sn), 100000000),
+                    toClampedInt(comp.repinThresholdPx, 1000000)
+                );
+                if (shouldRepin) {
+                    if (!(nodePinnedBottom(sn))) { setNodePinnedBottom(sn, true) };
+                    (comp.onPinChange)(true)
+                } else {
+                    (comp.onNotAtBottomRepin)()
+                }
+            },
+            None -> (comp.onNotAtBottomRepin)(),
+        },
+        None -> (comp.onNotAtBottomRepin)(),
+    }
+}
+
+// ============================================================================
+// Clipped Height-Interpolated Bidirectional GPU Accordion (`accordionCrossfadeView`)
+// ============================================================================
+
+/// Clipped, height-interpolated bidirectional GPU accordion backed by `carafe.motion.collapsibleRevealWith`.
+/// Smoothly interpolates container height between `renderCollapsed` and `renderExpanded`,
+/// samples the collapsed summary height into `measuredSummaryHOut`, invokes `onCollapseTick`
+/// with remaining fraction `1.0 -> 0.0` during collapse, and notifies `onCollapsedDone` at settle.
+pub def accordionCrossfadeView(
+    openFn: () -> Bool,
+    enter: Motion,
+    exit: Motion,
+    measuredSummaryHOut: Cell Float,
+    onCollapseTick: Float -> Void,
+    onCollapsedDone: () -> Void,
+    renderCollapsed: () -> View / {Build, Env},
+    renderExpanded: Anim Float -> View / {Build, Env}
+): View / {Build, Env} = {
+    let initOpen = openFn();
+    let red = reducedMotion() || themeReducedMotion();
+    let spec = TransitionSpec {
+        enter: if (red) Instant else enter,
+        exit: if (red) Instant else exit,
+        enterStyle: LayerMotion { opacityFrom: 0.0, offsetFrom: vec2(0.0, -6.0), scaleFrom: 1.0 },
+        exitStyle: LayerMotion { opacityFrom: 0.0, offsetFrom: vec2(0.0, -3.0), scaleFrom: 1.0 },
+        disablePointerOnExit: true,
+    };
+    let prog = animValue(if (initOpen) 1.0 else 0.0);
+    let sumNodeRef: Cell (Option TreeNode) = cell None;
+    let sampleSumH = () -> match @sumNodeRef {
+        Some(sn) -> {
+            let sh = (nodeLayoutRect(sn)).h;
+            if (sh > 1.0) { measuredSummaryHOut <- sh }
+        },
+        None -> (),
+    };
+    let body = collapsibleRevealWith(
+        openFn,
+        spec,
+        (expanding: Bool, u: Float) -> {
+            let p = if (expanding) u else (1.0 - u);
+            animSnap(prog, p);
+            if (u <= 0.15) { sampleSumH() };
+            if (!expanding && u > 0.001 && u < 0.999) {
+                onCollapseTick(clampFloat(0.0, 1.0, 1.0 - u))
+            }
+        },
+        (isOpen: Bool) -> {
+            animSnap(prog, if (isOpen) 1.0 else 0.0);
+            if (!isOpen) {
+                sampleSumH();
+                onCollapsedDone()
+            }
+        },
+        () -> {
+            let sv = renderCollapsed();
+            withNode(sv, (sn: TreeNode) -> {
+                sumNodeRef <- Some(sn);
+                let sh = (nodeLayoutRect(sn)).h;
+                if (sh > 1.0) { measuredSummaryHOut <- sh }
+            })
+        },
+        () -> renderExpanded(prog)
+    );
+    col([body]) |> fillW |> alignStretch |> clip
+}
+
+// ============================================================================
+// Floating Scroll-to-Bottom Pill & Dual-Action Capsule Dock
+// ============================================================================
+
+def dockMotionSpec(): TransitionSpec = {
+    let red = reducedMotion() || themeReducedMotion();
+    TransitionSpec {
+        enter: if (red) Instant else tween(175.0, CubicBezier(0.22, 1.0, 0.36, 1.0)),
+        exit: if (red) Instant else easeOut(140.0),
+        enterStyle: LayerMotion { opacityFrom: 0.0, offsetFrom: vec2(0.0, 6.0), scaleFrom: 0.86 },
+        exitStyle: LayerMotion { opacityFrom: 0.0, offsetFrom: vec2(0.0, 6.0), scaleFrom: 0.86 },
+        disablePointerOnExit: true,
+    }
+}
+
+/// Compact circular floating `↓` pill shown when scrolled away from the bottom of a stream.
+/// Optionally shows an unread count badge when `unreadFn() > 0`.
+pub def scrollLatestPillView(
+    showFn: () -> Bool,
+    unreadFn: () -> Int,
+    onPress: () -> Void,
+    ariaLblFn: () -> String,
+    tid: String
+): View / {Build, Env} =
+    presence(showFn, dockMotionSpec(), _p -> {
+        let szTok = tok(th -> if (isTouchScale(th)) 36.0 else 32.0);
+        let iconSz = if (isTouchScale(useTheme())) 15.0 else 14.0;
+        let hasUnread = () -> unreadFn() > 0;
+        let px = if (isTouchScale(useTheme())) 10.5 else 9.0;
+        let base = row([
+            icon(iconArrowDown()) |> iconSize(iconSz) |> ink(T.inkMuted),
+            when(hasUnread, () ->
+                text(() -> intToStr(unreadFn()))
+                    |> maxLines(1)
+                    |> size(T.fontXs)
+                    |> weight(600)
+                    |> tabularNums
+                    |> ink(T.ink)
+            ),
+        ])
+            |> height(szTok)
+            |> padXY(px, 0.0)
+            |> gap(4.0)
+            |> alignMid
+            |> justifyMid
+            |> themeFloatingPillSurface
+            |> hoverBg(T.surfaceHover)
+            |> activeBg(T.surfaceActive)
+            |> radius(T.radiusPill)
+            |> cursor(CursorPointer)
+            |> ariaLabel(ariaLblFn)
+            |> onClick(onPress);
+        if (strLen(tid) > 0) base |> testId(tid) else base
+    })
+
+/// Pipeable builder spec for a bottom-right vertical floating scroll dock capsule:
+/// optional top action button (e.g. outline/directory) + animated bottom `↓` jump-to-latest button
+/// with optional unread count and smooth single-to-dual capsule height morphing.
+pub data ScrollDockSpec {
+    showLatestFn: () -> Bool,
+    onLatestPress: () -> Void,
+    unreadFn: () -> Int,
+    latestAriaFn: () -> String,
+    latestTid: String,
+    topAnchorOpt: Option PopoverAnchor,
+    topIconSpec: IconSpec,
+    showTopFn: () -> Bool,
+    onTopPress: () -> Void,
+    topAriaFn: () -> String,
+    topTid: String,
+    dockTid: String,
+}
+
+/// Construct a floating bottom-right scroll dock driven by `showLatestFn` and `onLatestPress`.
+pub def scrollDockSpec(showLatestFn: () -> Bool, onLatestPress: () -> Void): ScrollDockSpec = ScrollDockSpec {
+    showLatestFn: showLatestFn,
+    onLatestPress: onLatestPress,
+    unreadFn: () -> 0,
+    latestAriaFn: () -> "Jump to latest",
+    latestTid: "btn-scroll-latest",
+    topAnchorOpt: None,
+    topIconSpec: iconMenu(),
+    showTopFn: () -> false,
+    onTopPress: () -> (),
+    topAriaFn: () -> "Outline",
+    topTid: "btn-scroll-dock-top",
+    dockTid: "chat-scroll-dock",
+}
+
+pub def scrollDockUnread(f: () -> Int): ScrollDockSpec -> ScrollDockSpec = sp -> ScrollDockSpec { ..sp, unreadFn: f }
+pub def scrollDockLatestAria(f: () -> String): ScrollDockSpec -> ScrollDockSpec = sp -> ScrollDockSpec { ..sp, latestAriaFn: f }
+pub def scrollDockLatestTestId(tid: String): ScrollDockSpec -> ScrollDockSpec = sp -> ScrollDockSpec { ..sp, latestTid: tid }
+pub def scrollDockTopAction(
+    anchor: PopoverAnchor,
+    ic: IconSpec,
+    showFn: () -> Bool,
+    onPress: () -> Void,
+    ariaFn: () -> String,
+    tid: String
+): ScrollDockSpec -> ScrollDockSpec = sp -> ScrollDockSpec {
+    ..sp,
+    topAnchorOpt: Some(anchor),
+    topIconSpec: ic,
+    showTopFn: showFn,
+    onTopPress: onPress,
+    topAriaFn: ariaFn,
+    topTid: tid,
+}
+pub def scrollDockTestId(tid: String): ScrollDockSpec -> ScrollDockSpec = sp -> ScrollDockSpec { ..sp, dockTid: tid }
+
+/// Render a floating bottom-right vertical capsule dock from a `ScrollDockSpec`.
+/// Freezes inner button visibility during exit so dual-button -> hidden fades as a single capsule without snapping.
+pub def scrollDockView(sp: ScrollDockSpec): View / {Build, Env} = {
+    let anyShow = () -> (sp.showTopFn)() || (sp.showLatestFn)();
+    presence(anyShow, dockMotionSpec(), _p -> {
+        let th0 = useTheme();
+        let touch = isTouchScale(th0);
+        let sz = if (touch) 36.0 else 32.0;
+        let btnH = if (touch) 34.0 else 32.0;
+        let iconSz = if (touch) 15.0 else 14.0;
+        let lastTop: Cell Bool = cell ((sp.showTopFn)());
+        let lastLatest: Cell Bool = cell ((sp.showLatestFn)());
+        let effShowTop = () -> {
+            if (anyShow()) {
+                let v = (sp.showTopFn)();
+                lastTop <- v;
+                v
+            } else @lastTop
+        };
+        let effShowLatest = () -> {
+            if (anyShow()) {
+                let v = (sp.showLatestFn)();
+                lastLatest <- v;
+                v
+            } else @lastLatest
+        };
+
+        let topSlot = when(effShowTop, () -> {
+            let btn0 = row([icon(sp.topIconSpec) |> iconSize(iconSz) |> ink(T.inkMuted)])
+                |> width(sz)
+                |> height(btnH)
+                |> alignMid
+                |> justifyMid
+                |> hoverBg(T.surfaceHover)
+                |> activeBg(T.surfaceActive)
+                |> radius(sz * 0.5)
+                |> cursor(CursorPointer)
+                |> ariaLabel(sp.topAriaFn)
+                |> onClick(sp.onTopPress);
+            let btn1 = if (strLen(sp.topTid) > 0) btn0 |> testId(sp.topTid) else btn0;
+            match sp.topAnchorOpt {
+                Some(anc) -> btn1 |> bindAnchor(anc),
+                None -> btn1,
+            }
+        });
+
+        let latestSlot = presence(effShowLatest, dockMotionSpec(), lp -> {
+            let fullSlotH = () -> if (effShowTop()) btnH + 1.0 else btnH;
+            let divLine = when(effShowTop, () ->
+                emptyBox()
+                    |> width(sz - 12.0)
+                    |> height(1.0)
+                    |> bg(T.lineSubtle)
+                    |> opacity(lp)
+            );
+            let latestBtn0 = row([
+                icon(iconArrowDown()) |> iconSize(iconSz) |> ink(T.inkMuted),
+                when(() -> (sp.unreadFn)() > 0, () ->
+                    text(() -> intToStr((sp.unreadFn)()))
+                        |> maxLines(1)
+                        |> size(10.5)
+                        |> weight(600)
+                        |> tabularNums
+                        |> ink(T.ink)
+                ),
+            ])
+                |> width(sz)
+                |> height(btnH)
+                |> gap(2.0)
+                |> alignMid
+                |> justifyMid
+                |> hoverBg(T.surfaceHover)
+                |> activeBg(T.surfaceActive)
+                |> radius(sz * 0.5)
+                |> cursor(CursorPointer)
+                |> ariaLabel(sp.latestAriaFn)
+                |> onClick(sp.onLatestPress);
+            let latestBtn = if (strLen(sp.latestTid) > 0) latestBtn0 |> testId(sp.latestTid) else latestBtn0;
+            col([divLine, latestBtn])
+                |> width(sz)
+                |> height(() -> fullSlotH() * getAnim(lp))
+                |> alignMid
+                |> justifyStart
+                |> clip
+        });
+
+        let capsule = col([topSlot, latestSlot])
+            |> width(sz)
+            |> alignMid
+            |> themeFloatingPillSurface
+            |> radius(sz * 0.5);
+        if (strLen(sp.dockTid) > 0) capsule |> testId(sp.dockTid) else capsule
+    })
+}

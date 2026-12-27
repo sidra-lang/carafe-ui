@@ -14,13 +14,14 @@ use std.option.{Option, Some, None}
 use std.control.{(|>)}
 use std.list.{listLen, listNth}
 use carafe.geom.{CursorPointer, CursorNotAllowed, Rect, edgesZero, minFloat, maxFloat, clampFloat}
-use carafe.color.{Color, transparent, withAlpha}
+use carafe.color.{Color, rgba, transparent, withAlpha}
+use carafe.paint.{Shadow, shadow}
 use carafe.reactive.{Env, reactorEnvFrame, withEnvFrameInReactor}
 use carafe.signal.{
     Signal, Live, compatReactor, signal, get, set, peek, setEq, (:=),
-    withOwner, onCleanup, untracked
+    withOwner, onCleanup, untracked, bindLive
 }
-use carafe.anim.{Anim, Instant, easeOut, springSnappy, animValue, animToThen, animSnap, getAnim, peekAnim, reducedMotion}
+use carafe.anim.{Anim, Instant, CubicBezier, tween, easeOut, springSnappy, animValue, animToThen, animSnap, getAnim, peekAnim, reducedMotion}
 use carafe.async.{setTimeout, clearTimer}
 use carafe.app.{CoreThemeHooks, registerCoreThemeHooks}
 use carafe.overlay.{
@@ -31,7 +32,7 @@ use carafe.overlay.{
     ModalSpec, modalSpec, modal,
     popoverPanelWInt, popoverClampXInt, popoverFlipBelowInt, popoverRightPadInt
 }
-use carafe.motion.{scaleTransition, fadeLayerMotion}
+use carafe.motion.{TransitionSpec, scaleTransition, fadeLayerMotion}
 use carafe.tree.{
     TreeNode, nodeIdOf, nodeGen, nodeEnsureOwner, setNodeFocusable,
     setNodeAriaLabel, setTreeFocusedId, treeFocusedId, treeViewportW, treeViewportH
@@ -121,6 +122,18 @@ pub def themeFloatingSurface(v: View): View =
       |> border(() -> (useTheme()).floating.panelBorderWidth, () -> (useTheme()).floating.panelBorder)
       |> radius(() -> (useTheme()).floating.panelRadius)
       |> shadows(() -> (useTheme()).floating.panelShadows)
+
+/// Compact micro-elevation shadows for lightweight floating pills/capsules
+/// (bottom-right scroll docks, compact floating chips).
+pub def floatingPillShadows(dark: Bool): List Shadow =
+    if (dark) [shadow(0.0, 2.0, 8.0, 0.0, rgba(0, 0, 0, 128))]
+    else [shadow(0.0, 2.0, 7.0, 0.0, rgba(15, 23, 42, 24))]
+
+/// Apply crisp 1px floating pill surface (panel fill + hairline border + micro-shadow).
+pub def themeFloatingPillSurface(v: View): View =
+    v |> bg(() -> (useTheme()).floating.panelBg)
+      |> border(1.0, () -> (useTheme()).floating.panelBorder)
+      |> shadows(() -> floatingPillShadows((useTheme()).colors.isDark))
 
 /// Configurable theme-driven floating toast pill view (pure L1 DSL):
 /// viewport-clamped width, up to 2 wrapped lines, status indicator dot, optional action button,
@@ -1812,4 +1825,186 @@ instance IntoView DrawerSpec {
             })
         })
     }
+}
+
+// ============================================================================
+// 7. Generic Anchored Floating Popover (`anchoredPopoverHost`, `anchoredPopoverManaged`)
+// ============================================================================
+
+/// Compute inner scrollable body height for an anchored popover panel safely inside `availH`
+/// after vertical padding `padY`, guaranteeing `>= minBodyH`.
+pub verified def popoverBodyMaxHeightInt(availH: Int, padY: Int, minBodyH: Int): Int
+    requires availH >= 0 && padY >= 0 && minBodyH >= 0
+        && availH <= 1000000 && padY <= 100000 && minBodyH <= 100000
+    ensures h -> (
+        h >= minBodyH
+        && (availH >= padY * 2 + 2 + minBodyH ==> h == availH - padY * 2 - 2)
+        && (availH < padY * 2 + 2 + minBodyH ==> h == minBodyH)
+    )
+= {
+    let raw = availH - padY * 2 - 2;
+    if (raw < minBodyH) minBodyH else raw
+}
+
+/// Trigger handle passed to `anchoredPopoverManaged`'s trigger builder so triggers can
+/// bind their anchor rect and open/close/toggle the popover cleanly.
+pub data AnchoredPopoverTrigger {
+    anchor: PopoverAnchor,
+    isOpen: () -> Bool,
+    open: () -> Void,
+    close: () -> Void,
+    toggle: () -> Void,
+}
+
+/// Attach an `AnchoredPopoverTrigger`'s `PopoverAnchor` to a trigger view.
+pub def bindPopoverTrigger(trigger: AnchoredPopoverTrigger): View -> View =
+    bindAnchor(trigger.anchor)
+
+/// Pipeable builder spec for generic anchored popovers (viewport flip/clamp, click-outside & ESC
+/// dismiss, smooth GPU scale+fade enter/exit, and optional host mutual-exclusion callbacks).
+pub data AnchoredPopoverSpec {
+    align: PopoverAlign,
+    panelWidth: Float,
+    flipThreshold: Float,
+    gapY: Float,
+    margin: Float,
+    padX: Float,
+    padY: Float,
+    panelTestId: String,
+    scrimTestId: String,
+    transitionOpt: Option TransitionSpec,
+    onBeforeOpen: Option (() -> Void),
+    onOpenChange: Option (Bool -> Void),
+    onClose: Option (() -> Void),
+}
+
+/// Default `AnchoredPopoverSpec` (start-aligned, 220px width, 240px flip threshold, 6px gap, 10px margin).
+pub def anchoredPopoverSpec(): AnchoredPopoverSpec = AnchoredPopoverSpec {
+    align: PopoverStart,
+    panelWidth: 220.0,
+    flipThreshold: 240.0,
+    gapY: 6.0,
+    margin: 10.0,
+    padX: 5.0,
+    padY: 5.0,
+    panelTestId: "",
+    scrimTestId: "",
+    transitionOpt: None,
+    onBeforeOpen: None,
+    onOpenChange: None,
+    onClose: None,
+}
+
+pub def anchoredAlign(a: PopoverAlign): AnchoredPopoverSpec -> AnchoredPopoverSpec = sp -> AnchoredPopoverSpec { ..sp, align: a }
+pub def anchoredWidth(w: Float): AnchoredPopoverSpec -> AnchoredPopoverSpec = sp -> AnchoredPopoverSpec { ..sp, panelWidth: maxFloat(0.0, w) }
+pub def anchoredFlipThreshold(h: Float): AnchoredPopoverSpec -> AnchoredPopoverSpec = sp -> AnchoredPopoverSpec { ..sp, flipThreshold: maxFloat(0.0, h) }
+pub def anchoredGapY(g: Float): AnchoredPopoverSpec -> AnchoredPopoverSpec = sp -> AnchoredPopoverSpec { ..sp, gapY: maxFloat(0.0, g) }
+pub def anchoredMargin(m: Float): AnchoredPopoverSpec -> AnchoredPopoverSpec = sp -> AnchoredPopoverSpec { ..sp, margin: maxFloat(0.0, m) }
+pub def anchoredPadXY(px: Float, py: Float): AnchoredPopoverSpec -> AnchoredPopoverSpec = sp -> AnchoredPopoverSpec { ..sp, padX: maxFloat(0.0, px), padY: maxFloat(0.0, py) }
+pub def anchoredPanelTestId(tid: String): AnchoredPopoverSpec -> AnchoredPopoverSpec = sp -> AnchoredPopoverSpec { ..sp, panelTestId: tid }
+pub def anchoredScrimTestId(tid: String): AnchoredPopoverSpec -> AnchoredPopoverSpec = sp -> AnchoredPopoverSpec { ..sp, scrimTestId: tid }
+pub def anchoredTransition(t: TransitionSpec): AnchoredPopoverSpec -> AnchoredPopoverSpec = sp -> AnchoredPopoverSpec { ..sp, transitionOpt: Some(t) }
+pub def anchoredOnBeforeOpen(cb: () -> Void): AnchoredPopoverSpec -> AnchoredPopoverSpec = sp -> AnchoredPopoverSpec { ..sp, onBeforeOpen: Some(cb) }
+pub def anchoredOnOpenChange(cb: Bool -> Void): AnchoredPopoverSpec -> AnchoredPopoverSpec = sp -> AnchoredPopoverSpec { ..sp, onOpenChange: Some(cb) }
+pub def anchoredOnClose(cb: () -> Void): AnchoredPopoverSpec -> AnchoredPopoverSpec = sp -> AnchoredPopoverSpec { ..sp, onClose: Some(cb) }
+
+def defaultAnchoredTransition(): TransitionSpec = {
+    let red = reducedMotion() || themeReducedMotion();
+    if (red) scaleTransition(1.0, Instant, Instant)
+    else scaleTransition(0.97, tween(160.0, CubicBezier(0.22, 1.0, 0.36, 1.0)), easeOut(120.0))
+}
+
+/// Mount an animated anchored floating popover backed by `carafe.overlay.popover`
+/// with automatic viewport flip/clamp, click-outside/ESC dismiss, padded clipped content slot,
+/// and optional `onOpenChange` / `onClose` callbacks.
+pub def anchoredPopoverHost(
+    open: Signal Bool,
+    anchor: PopoverAnchor,
+    spec: AnchoredPopoverSpec,
+    renderContent: (() -> Void, Float) -> View / {Build, Env}
+): View / {Build, Env} = {
+    installCarafeThemeBridge();
+    let close = () -> {
+        if (peek(open)) {
+            let _ = setEq(open, false);
+            match spec.onClose {
+                Some(cb) -> cb(),
+                None -> (),
+            }
+        }
+    };
+    let trans = match spec.transitionOpt {
+        Some(t) -> t,
+        None -> defaultAnchoredTransition(),
+    };
+    let coreSpec = PopoverSpec {
+        align: spec.align,
+        panelWidth: spec.panelWidth,
+        flipThreshold: spec.flipThreshold,
+        gapY: spec.gapY,
+        margin: spec.margin,
+        scrimColor: transparent(),
+        panelTestId: spec.panelTestId,
+        scrimTestId: spec.scrimTestId,
+        transition: trans,
+    };
+    let pop = popover(open, anchor, coreSpec, close, (c, availH) -> {
+        let availInt = if (availH <= 0.0) 0 else if (availH > 1000000.0) 1000000 else floatToInt(availH);
+        let padInt = if (spec.padY <= 0.0) 0 else if (spec.padY > 100000.0) 100000 else floatToInt(spec.padY);
+        let bodyH = intToFloat(popoverBodyMaxHeightInt(availInt, padInt, 64));
+        dslCol([renderContent(c, bodyH)])
+            |> fillW
+            |> padXY(spec.padX, spec.padY)
+            |> gap(0.0)
+            |> alignStretch
+            |> clip
+    });
+    match spec.onOpenChange {
+        Some(cb) -> withNode(pop, (n: TreeNode) -> withOwner(nodeEnsureOwner(n), () ->
+            bindLive(open, (isOpen: Bool) -> cb(isOpen))
+        )),
+        None -> pop,
+    }
+}
+
+/// Self-managed anchored floating popover: creates an internal `(open, anchor)` pair,
+/// calls `spec.onBeforeOpen` prior to opening (e.g. for app-wide overlay mutual exclusion),
+/// mounts `anchoredPopoverHost`, and returns the trigger view with the popover attached.
+pub def anchoredPopoverManaged(
+    spec: AnchoredPopoverSpec,
+    renderContent: (() -> Void, Float) -> View / {Build, Env},
+    renderTrigger: AnchoredPopoverTrigger -> View / {Build, Env}
+): View / {Build, Env} = {
+    let open = signal(false);
+    let anchor = popoverAnchor();
+    let close = () -> {
+        if (peek(open)) {
+            let _ = setEq(open, false);
+            match spec.onClose {
+                Some(cb) -> cb(),
+                None -> (),
+            }
+        }
+    };
+    let openFn = () -> {
+        if (!(peek(open))) {
+            match spec.onBeforeOpen {
+                Some(cb) -> cb(),
+                None -> (),
+            };
+            let _ = setEq(open, true);
+            ()
+        }
+    };
+    let toggleFn = () -> if (peek(open)) close() else openFn();
+    let trigger = AnchoredPopoverTrigger {
+        anchor: anchor,
+        isOpen: () -> get(open),
+        open: openFn,
+        close: close,
+        toggle: toggleFn,
+    };
+    let trigV = renderTrigger(trigger);
+    let hostV = anchoredPopoverHost(open, anchor, spec, renderContent);
+    dslStack([trigV, hostV])
 }

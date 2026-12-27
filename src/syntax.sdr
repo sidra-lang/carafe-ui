@@ -26,18 +26,18 @@ use carafe.tree.{
     TreeNode, TextBlockRole, RoleCodeBlock, nodeEnsureOwner, nodeOpacity,
     nodeSelectionColor, setNodeSelectionColor, setNodeOpacity, setNodePointerEvents, markNodePaintDirty
 }
-use carafe.dsl.{Build, empty, emptyBox, spacer, col, row, scrollBoxX, text, richText, buildList, emit}
+use carafe.dsl.{Build, empty, emptyBox, spacer, col, row, scrollBoxX, text, richText, switchView, buildList, emit}
 use carafe.view.{
     View, withNode,
     fillW, width, height, minWidth, maxHeight, padXY, padTRBL, gap,
-    alignStart, alignMid, alignStretch, justifyMid, clip, minHitTarget,
+    alignStart, alignMid, alignStretch, justifyStart, justifyMid, clip, minHitTarget,
     bg, hoverBg, activeBg, borderTRBL, radius,
-    size, lineHeight, weight, mono, tabularNums, noWrap, maxLines, selectable, textBlockRole, ink,
+    size, lineHeight, weight, mono, tabularNums, noWrap, wrap, maxLines, selectable, textBlockRole, ink,
     cursor, onClick, ariaLabel, testId
 }
 use carafe.locale.uiLabels
 use carafe_ui.theme.{T, Theme, useTheme, tok}
-use carafe_ui.icon.{icon, iconSize, iconCopy, iconCheck}
+use carafe_ui.icon.{icon, iconSize, iconCopy, iconCheck, iconChevronUp, iconChevronDown}
 use carafe_ui.ui.{IntoView}
 
 // ============================================================================
@@ -1961,3 +1961,284 @@ instance IntoView CodeBlockSpec {
             sp.copyTid
         )
 }
+
+// ============================================================================
+// Collapsible Long Document Block (`truncateLinesPreview`, `docBlockCollapsibleView`)
+// ============================================================================
+
+/// Clamp a non-negative preview line/unit budget to `[0, maxBudget]`.
+pub verified def previewClampLimitInt(v: Int, maxBudget: Int): Int
+    requires maxBudget >= 0
+    ensures res -> res >= 0 && res <= maxBudget
+= if (v < 0) 0 else if (v > maxBudget) maxBudget else v
+
+/// Structured result of `truncateLinesPreview`.
+pub data TextPreviewResult {
+    preview: String,
+    truncated: Bool,
+    totalLines: Int,
+    shownLines: Int,
+} : Eq
+
+/// Count logical lines in `src` (ignoring a single trailing `\n`; returns `0` for empty string).
+pub def countLogicalLines(src: String): Int = {
+    let n = strLen(src);
+    if (n == 0) 0
+    else {
+        let effEnd = if ((strByteAt(src, n - 1) & 255) == 10) (n - 1) else n;
+        let cnt = cell 1;
+        let i = cell 0;
+        while (@i < effEnd) {
+            if ((strByteAt(src, @i) & 255) == 10) {
+                cnt <- @cnt + 1
+            };
+            i <- @i + 1
+        };
+        @cnt
+    }
+}
+
+/// Cleanly truncate plain code/log/thought text by logical line count (`maxLines`) and visual width
+/// units (`maxUnits`, ASCII=1, non-ASCII=2) strictly on UTF-8 codepoint boundaries.
+pub def truncateLinesPreview(src: String, maxLines: Int, maxUnits: Int): TextPreviewResult = {
+    let totalLines = countLogicalLines(src);
+    let n = strLen(src);
+    if (n == 0 || (maxLines <= 0 && maxUnits <= 0)) {
+        TextPreviewResult { preview: src, truncated: false, totalLines: totalLines, shownLines: totalLines }
+    } else {
+        let out = bytesNew();
+        let pos = cell 0;
+        let lines = cell 0;
+        let units = cell 0;
+        let truncated = cell false;
+        while (@pos < n && !(@truncated)) {
+            if (maxLines > 0 && @lines >= maxLines) {
+                truncated <- true
+            } else {
+                let lineStart = @pos;
+                let lineEnd = cell @pos;
+                while (@lineEnd < n && (strByteAt(src, @lineEnd) & 255) != 10) {
+                    lineEnd <- @lineEnd + 1
+                };
+                let hasNewline = @lineEnd < n;
+                let contentEnd = if (@lineEnd > lineStart && (strByteAt(src, @lineEnd - 1) & 255) == 13) (@lineEnd - 1) else @lineEnd;
+                let line = strSlice(src, lineStart, contentEnd);
+                if (maxUnits > 0) {
+                    let ln = strLen(line);
+                    let li = cell 0;
+                    let lw = cell 0;
+                    let cutAt = cell (-1);
+                    while (@li < ln && @cutAt < 0) {
+                        let b = strByteAt(line, @li) & 255;
+                        let cw = if (b < 0x80) 1 else 2;
+                        let clen0 = if (b < 0x80) 1 else if (b >= 0xF0) 4 else if (b >= 0xE0) 3 else 2;
+                        let clen = if (@li + clen0 <= ln) clen0 else (ln - @li);
+                        if (@units + @lw + cw > maxUnits) {
+                            cutAt <- @li
+                        } else {
+                            lw <- @lw + cw;
+                            li <- @li + clen
+                        }
+                    };
+                    if (@cutAt >= 0) {
+                        if (@lines > 0) { bytesPushStr(out, "\n") };
+                        bytesPushStr(out, strSlice(line, 0, @cutAt) + "…");
+                        lines <- @lines + 1;
+                        truncated <- true
+                    } else {
+                        if (@lines > 0) { bytesPushStr(out, "\n") };
+                        bytesPushStr(out, line);
+                        units <- @units + @lw;
+                        lines <- @lines + 1;
+                        pos <- if (hasNewline) @lineEnd + 1 else n
+                    }
+                } else {
+                    if (@lines > 0) { bytesPushStr(out, "\n") };
+                    bytesPushStr(out, line);
+                    lines <- @lines + 1;
+                    pos <- if (hasNewline) @lineEnd + 1 else n
+                }
+            }
+        };
+        if (!(@truncated)) {
+            TextPreviewResult { preview: src, truncated: false, totalLines: totalLines, shownLines: totalLines }
+        } else {
+            TextPreviewResult { preview: bytesToString(out), truncated: true, totalLines: totalLines, shownLines: @lines }
+        }
+    }
+}
+
+/// Pipeable builder spec for a collapsible read-only wrapped document panel (`docBlockCollapsibleView`).
+/// The header Copy action ALWAYS copies the full untruncated `body`.
+pub data DocBlockSpec {
+    title: String,
+    body: String,
+    maxPreviewLines: Int,
+    maxPreviewUnits: Int,
+    toggleTid: String,
+    copyTid: String,
+    copyLabel: String,
+    copiedLabel: String,
+    showLessLabelFn: () -> String,
+    showAllLabelFn: (Int, Int) -> String,
+    fontSizePx: Float,
+    metaSizePx: Float,
+    bgFn: () -> Color,
+    headerBgFn: () -> Color,
+    lineFn: () -> Color,
+    fgFn: () -> Color,
+    mutedFgFn: () -> Color,
+    subtleFgFn: () -> Color,
+    copiedFgFn: () -> Color,
+    copiedBgFn: () -> Color,
+    hoverBgFn: () -> Color,
+    activeBgFn: () -> Color,
+    selBgFn: () -> Color,
+}
+
+/// Construct a read-only wrapped `DocBlockSpec` with optional preview truncation.
+pub def docBlockSpec(title: String, body: String): DocBlockSpec = DocBlockSpec {
+    title: title,
+    body: body,
+    maxPreviewLines: 0,
+    maxPreviewUnits: 0,
+    toggleTid: "",
+    copyTid: "doc-copy",
+    copyLabel: uiLabels().copy,
+    copiedLabel: uiLabels().copied,
+    showLessLabelFn: () -> "Show less",
+    showAllLabelFn: (total: Int, shown: Int) -> if (total > shown) "Show all " + intToStr(total) + " lines" else "Show all",
+    fontSizePx: 13.0,
+    metaSizePx: 11.5,
+    bgFn: () -> (useTheme()).colors.surfaceAlt,
+    headerBgFn: () -> (useTheme()).colors.surface,
+    lineFn: () -> (useTheme()).surfaces.borderSubtle,
+    fgFn: () -> (useTheme()).colors.ink,
+    mutedFgFn: () -> (useTheme()).colors.inkMuted,
+    subtleFgFn: () -> (useTheme()).colors.inkSubtle,
+    copiedFgFn: () -> (useTheme()).colors.success,
+    copiedBgFn: () -> (useTheme()).surfaces.successSoft,
+    hoverBgFn: () -> (useTheme()).colors.surfaceHover,
+    activeBgFn: () -> (useTheme()).colors.surfaceActive,
+    selBgFn: () -> (useTheme()).colors.selection,
+}
+
+pub def docBlockMaxLines(n: Int): DocBlockSpec -> DocBlockSpec = sp -> DocBlockSpec { ..sp, maxPreviewLines: previewClampLimitInt(n, 100000) }
+pub def docBlockMaxUnits(n: Int): DocBlockSpec -> DocBlockSpec = sp -> DocBlockSpec { ..sp, maxPreviewUnits: previewClampLimitInt(n, 1000000) }
+pub def docBlockToggleTestId(tid: String): DocBlockSpec -> DocBlockSpec = sp -> DocBlockSpec { ..sp, toggleTid: tid }
+pub def docBlockCopyTestId(tid: String): DocBlockSpec -> DocBlockSpec = sp -> DocBlockSpec { ..sp, copyTid: if (strLen(tid) > 0) tid else "doc-copy" }
+pub def docBlockCopyLabels(copyLbl: String, copiedLbl: String): DocBlockSpec -> DocBlockSpec = sp ->
+    DocBlockSpec { ..sp, copyLabel: copyLbl, copiedLabel: copiedLbl }
+pub def docBlockToggleLabels(showLessFn: () -> String, showAllFn: (Int, Int) -> String): DocBlockSpec -> DocBlockSpec = sp ->
+    DocBlockSpec { ..sp, showLessLabelFn: showLessFn, showAllLabelFn: showAllFn }
+pub def docBlockFontSizes(bodySz: Float, metaSz: Float): DocBlockSpec -> DocBlockSpec = sp ->
+    DocBlockSpec { ..sp, fontSizePx: bodySz, metaSizePx: metaSz }
+pub def docBlockColors(
+    bgFn: () -> Color,
+    headerBgFn: () -> Color,
+    lineFn: () -> Color,
+    fgFn: () -> Color,
+    mutedFgFn: () -> Color,
+    subtleFgFn: () -> Color,
+    copiedFgFn: () -> Color,
+    copiedBgFn: () -> Color,
+    hoverBgFn: () -> Color,
+    activeBgFn: () -> Color,
+    selBgFn: () -> Color
+): DocBlockSpec -> DocBlockSpec = sp -> DocBlockSpec {
+    ..sp,
+    bgFn: bgFn,
+    headerBgFn: headerBgFn,
+    lineFn: lineFn,
+    fgFn: fgFn,
+    mutedFgFn: mutedFgFn,
+    subtleFgFn: subtleFgFn,
+    copiedFgFn: copiedFgFn,
+    copiedBgFn: copiedBgFn,
+    hoverBgFn: hoverBgFn,
+    activeBgFn: activeBgFn,
+    selBgFn: selBgFn,
+}
+
+def docSelectableMono(src: String, sp: DocBlockSpec): View / {Build, Env} = {
+    let v = text(src)
+        |> fillW
+        |> mono
+        |> wrap
+        |> selectable
+        |> size(sp.fontSizePx)
+        |> lineHeight(1.55)
+        |> ink(sp.fgFn)
+        |> padXY(15.0, 13.0);
+    withNode(v, (n: TreeNode) -> withOwner(nodeEnsureOwner(n), () ->
+        bindLive(sp.selBgFn, (nextSel: Color) -> {
+            if (nodeSelectionColor(n) != nextSel) {
+                setNodeSelectionColor(n, nextSel);
+                markNodePaintDirty(v.tree, v.id)
+            }
+        })
+    ))
+}
+
+/// Render a collapsible read-only wrapped document panel from `DocBlockSpec`.
+pub def docBlockCollapsibleView(sp: DocBlockSpec): View / {Build, Env} = {
+    let prev = truncateLinesPreview(sp.body, sp.maxPreviewLines, sp.maxPreviewUnits);
+    let expanded = signal(false);
+    let header = row([
+        text(sp.title) |> size(sp.metaSizePx) |> weight(500) |> mono |> ink(sp.mutedFgFn),
+        spacer(),
+        copyButtonStyled(
+            () -> sp.body,
+            sp.copyLabel,
+            sp.copiedLabel,
+            sp.mutedFgFn,
+            sp.copiedFgFn,
+            sp.copiedBgFn,
+            sp.hoverBgFn,
+            sp.activeBgFn,
+            sp.copyTid
+        ),
+    ])
+        |> fillW
+        |> height(32.0)
+        |> padTRBL(0.0, 8.0, 0.0, 14.0)
+        |> alignMid
+        |> bg(sp.headerBgFn)
+        |> borderTRBL(0.0, 0.0, 1.0, 0.0, sp.lineFn);
+
+    let bodyAndToggle = if (!prev.truncated) {
+        [header, docSelectableMono(sp.body, sp)]
+    } else {
+        let bodySw = switchView(expanded, (isFull: Bool) ->
+            docSelectableMono(if (isFull) sp.body else prev.preview, sp)
+        ) |> fillW;
+        let lblFn = () -> if (get(expanded)) (sp.showLessLabelFn)() else (sp.showAllLabelFn)(prev.totalLines, prev.shownLines);
+        let toggle0 = row([
+            text(lblFn) |> size(sp.metaSizePx) |> weight(500) |> ink(sp.mutedFgFn),
+            icon(() -> if (get(expanded)) iconChevronUp() else iconChevronDown()) |> iconSize(12.0) |> ink(sp.subtleFgFn),
+        ])
+            |> fillW
+            |> height(30.0)
+            |> padXY(14.0, 0.0)
+            |> gap(5.0)
+            |> alignMid
+            |> justifyStart
+            |> borderTRBL(1.0, 0.0, 0.0, 0.0, sp.lineFn)
+            |> hoverBg(sp.hoverBgFn)
+            |> activeBg(sp.activeBgFn)
+            |> cursor(CursorPointer)
+            |> onClick(() -> { let _ = setEq(expanded, !(peek(expanded))); () });
+        let toggle = if (strLen(sp.toggleTid) > 0) toggle0 |> testId(sp.toggleTid) else toggle0;
+        [header, bodySw, toggle]
+    };
+
+    col(bodyAndToggle) |> fillW |> alignStretch |> bg(sp.bgFn) |> radius(9.0) |> clip
+}
+
+instance IntoView DocBlockSpec {
+    def intoView(sp: DocBlockSpec): View / {Build, Env} = docBlockCollapsibleView(sp)
+}
+
+/// Convenience helper for an untruncated read-only wrapped document panel.
+pub def docBlockView(title: String, body: String): View / {Build, Env} =
+    docBlockCollapsibleView(docBlockSpec(title, body))

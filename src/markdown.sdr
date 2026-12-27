@@ -7,11 +7,13 @@
 use std.option.{Option, Some, None}
 use std.bytes.{Bytes, bytesNew, bytesPushStr, bytesToString}
 use std.list.{listLen, listRev}
+use std.map.{Map, mapNew, mapGet, mapInsert}
 use std.str.{strTrim, strStartsWith, intToStr}
 use std.control.{(|>)}
-use carafe.geom.{Rect, maxFloat, absFloat, clampInt}
+use carafe.geom.{Rect, CursorPointer, minFloat, maxFloat, absFloat, clampInt}
 use carafe.color.{Color, hex, transparent}
-use carafe.signal.{signal, get, effect, bindLive, withOwner, memo, memoEq, getMemo, Memo, (:=)}
+use carafe.paint.{FitContain}
+use carafe.signal.{signal, get, peek, setEq, effect, bindLive, withOwner, memo, memoEq, getMemo, Memo, (:=)}
 use carafe.text.{
     FontFamily, FontSpec, FontSans, FontMono, FontSansItalic, FontCjkEmphasis, FontSansTabular, FontSansItalicTabular, FontCjkEmphasisTabular,
     FontProse, FontProseItalic, FontProseCjkEmphasis, FontProseTabular, FontProseItalicTabular, FontProseCjkEmphasisTabular,
@@ -33,18 +35,20 @@ use carafe.tree.{
     setNodeWrapCacheValid, setNodeIntrinsicValid,
     markNodeLayoutDirty, markNodePaintDirty
 }
-use carafe.dsl.{Build, empty, emptyBox, col, row, scrollBoxX, text, richText, buildList, emit}
+use carafe.dsl.{Build, empty, emptyBox, spacer, col, row, scrollBoxX, text, richText, image, switchView, buildList, emit, runBuildViewAndAttach}
 use carafe.view.{
-    View, withNode, withBuildScope,
+    View, withNode, withBuildScope, imageFit,
     fillW, width, height, maxWidth, padXY, padTRBL, gap,
     alignStart, alignMid, alignStretch, justifyStart, justifyMid, justifyEnd, clip,
     bg, hoverBg, activeBg, border, borderTRBL, radius,
     size, lineHeight, weight, fontFamily, mono, tabularNums, emphasisMode, inlineCodeBare, inlineCodeScale, autospace,
-    wrap, selectable, textBlockRole, ink, onClick, onPaint, onPaintCacheable, testId
+    wrap, selectable, textBlockRole, ink, cursor, onClick, onPaint, onPaintCacheable, testId
 }
-use carafe.reactive.{Env, readEnvInFrame}
+use carafe.reactive.{Env, readEnvInFrame, reactorEnvFrame, withEnvFrameInReactor}
+use carafe.signal.{compatReactor, untracked}
 use carafe_ui.theme.{Theme, ThemeColors, themeEnvKey, theme, useTheme}
-use carafe_ui.syntax.renderCodeBlockStyled
+use carafe_ui.syntax.{renderCodeBlockStyled, codeBlock}
+use carafe_ui.ui.intoView
 use carafe.locale.uiLabels
 
 def mdSelectableText(src: String): View / Build = {
@@ -1683,3 +1687,349 @@ pub def markdownToHtml(raw: String): String =
 /// Convert raw Markdown into clean plain text (stripping formatting markers) for `text/plain` clipboard fallback.
 pub def markdownToPlainText(raw: String): String =
     plainText(parse(raw))
+
+// ============================================================================
+// Generic Rich Markdown Extension Shell (Math / Mermaid / SVG / Viz + Pluggable Chips)
+// ============================================================================
+
+/// Rendered vector/image asset returned by pluggable math, mermaid, or SVG block renderers.
+pub data RenderedSvgAsset {
+    dataUrl: String,
+    svgW: Float,
+    svgH: Float,
+} : Eq
+
+/// Construct a `RenderedSvgAsset`.
+pub def renderedSvgAsset(dataUrl: String, svgW: Float, svgH: Float): RenderedSvgAsset =
+    RenderedSvgAsset { dataUrl: dataUrl, svgW: svgW, svgH: svgH }
+
+/// Verified responsive fit-scale (in permille, `[1, 1000]`) for an inline SVG diagram frame.
+/// Clamps to `<= 1000` (never upscales past 1×) and respects `minReadablePermille` when horizontally scrollable.
+pub verified def svgFrameFitScalePermille(
+    natW: Int,
+    natH: Int,
+    maxW: Int,
+    maxH: Int,
+    minReadablePermille: Int
+): Int
+    requires natW >= 1 && natH >= 1 && maxW >= 1 && maxH >= 1
+        && natW <= 100000 && natH <= 100000 && maxW <= 100000 && maxH <= 100000
+        && minReadablePermille >= 100 && minReadablePermille <= 1000
+    ensures s -> s >= 1 && s <= 1000
+= {
+    let hScale = (maxH * 1000) / natH;
+    let wScale = (maxW * 1000) / natW;
+    let minWH = if (wScale < hScale) wScale else hScale;
+    let fit = if (minWH > 1000) 1000 else if (minWH < 1) 1 else minWH;
+    if (natW > maxW) {
+        let boosted = if (fit < minReadablePermille) minReadablePermille else fit;
+        let cappedH = if (boosted > hScale) hScale else boosted;
+        if (cappedH > 1000) 1000 else if (cappedH < 1) 1 else cappedH
+    } else fit
+}
+
+/// Pluggable, business-agnostic rich Markdown extension shell.
+/// Hosts supply domain-specific renderers (LaTeX, Mermaid, SVG, custom `viz` widgets) and
+/// protocol-specific link chips (e.g. app deep links) while `carafe_ui.markdown` owns
+/// theme-reactive diagram framing, Source/Visual toggle, Expand/Lightbox dispatch, and parse caching.
+pub data MdRichExtensions {
+    renderCodeBlock: Option ((String, String) -> View / {Build, Env}),
+    renderMathBlock: Option ((String, Bool) -> Option RenderedSvgAsset),
+    renderInlineMath: Option (String -> List TextSpan),
+    renderMermaidBlock: Option ((String, Bool) -> Option RenderedSvgAsset),
+    renderSvgBlock: Option (String -> Option RenderedSvgAsset),
+    renderVizBlock: Option (String -> Bool),
+    linkResolver: Option ((String, String) -> Option TextSpan),
+    onLinkClick: Option (String -> Bool),
+    onExpandImage: Option ((String, String, Float, Float) -> Void),
+    inlineCodeFg: Option (() -> Color),
+    isMobile: Bool,
+    maxDiagramW: Float,
+    maxDiagramH: Float,
+    maxSvgH: Float,
+    sourceLabelFn: () -> String,
+    visualLabelFn: () -> String,
+    expandLabelFn: () -> String,
+    formulaTitleFn: () -> String,
+    diagramTitleFn: () -> String,
+}
+
+/// Construct default `MdRichExtensions` (all slots empty; desktop-sized diagram bounds).
+pub def defaultMdRichExtensions(): MdRichExtensions = MdRichExtensions {
+    renderCodeBlock: None,
+    renderMathBlock: None,
+    renderInlineMath: None,
+    renderMermaidBlock: None,
+    renderSvgBlock: None,
+    renderVizBlock: None,
+    linkResolver: None,
+    onLinkClick: None,
+    onExpandImage: None,
+    inlineCodeFg: None,
+    isMobile: false,
+    maxDiagramW: 640.0,
+    maxDiagramH: 420.0,
+    maxSvgH: 400.0,
+    sourceLabelFn: () -> "Source",
+    visualLabelFn: () -> "Visual",
+    expandLabelFn: () -> "Expand",
+    formulaTitleFn: () -> "Formula",
+    diagramTitleFn: () -> "Diagram",
+}
+
+pub def withRichCodeBlock(cb: (String, String) -> View / {Build, Env}): MdRichExtensions -> MdRichExtensions = e -> MdRichExtensions { ..e, renderCodeBlock: Some(cb) }
+pub def withRichMathBlock(cb: (String, Bool) -> Option RenderedSvgAsset): MdRichExtensions -> MdRichExtensions = e -> MdRichExtensions { ..e, renderMathBlock: Some(cb) }
+pub def withRichInlineMath(cb: String -> List TextSpan): MdRichExtensions -> MdRichExtensions = e -> MdRichExtensions { ..e, renderInlineMath: Some(cb) }
+pub def withRichMermaidBlock(cb: (String, Bool) -> Option RenderedSvgAsset): MdRichExtensions -> MdRichExtensions = e -> MdRichExtensions { ..e, renderMermaidBlock: Some(cb) }
+pub def withRichSvgBlock(cb: String -> Option RenderedSvgAsset): MdRichExtensions -> MdRichExtensions = e -> MdRichExtensions { ..e, renderSvgBlock: Some(cb) }
+pub def withRichVizBlock(cb: String -> Bool): MdRichExtensions -> MdRichExtensions = e -> MdRichExtensions { ..e, renderVizBlock: Some(cb) }
+pub def withRichLinkResolver(cb: (String, String) -> Option TextSpan): MdRichExtensions -> MdRichExtensions = e -> MdRichExtensions { ..e, linkResolver: Some(cb) }
+pub def withRichLinkClick(cb: String -> Bool): MdRichExtensions -> MdRichExtensions = e -> MdRichExtensions { ..e, onLinkClick: Some(cb) }
+pub def withRichExpandImage(cb: (String, String, Float, Float) -> Void): MdRichExtensions -> MdRichExtensions = e -> MdRichExtensions { ..e, onExpandImage: Some(cb) }
+pub def withRichInlineCodeFg(cb: () -> Color): MdRichExtensions -> MdRichExtensions = e -> MdRichExtensions { ..e, inlineCodeFg: Some(cb) }
+pub def withRichMobile(mobile: Bool): MdRichExtensions -> MdRichExtensions = e ->
+    MdRichExtensions { ..e, isMobile: mobile, maxDiagramW: if (mobile) 330.0 else 640.0 }
+pub def withRichDiagramMaxSize(maxW: Float, maxH: Float, maxSvgH: Float): MdRichExtensions -> MdRichExtensions = e ->
+    MdRichExtensions { ..e, maxDiagramW: maxW, maxDiagramH: maxH, maxSvgH: maxSvgH }
+pub def withRichLabels(
+    sourceFn: () -> String,
+    visualFn: () -> String,
+    expandFn: () -> String,
+    formulaFn: () -> String,
+    diagramFn: () -> String
+): MdRichExtensions -> MdRichExtensions = e -> MdRichExtensions {
+    ..e,
+    sourceLabelFn: sourceFn,
+    visualLabelFn: visualFn,
+    expandLabelFn: expandFn,
+    formulaTitleFn: formulaFn,
+    diagramTitleFn: diagramFn,
+}
+
+def renderRichCodeFallback(ext: MdRichExtensions, lang: String, src: String): View / {Build, Env} =
+    match ext.renderCodeBlock {
+        Some(f) -> f(lang, src),
+        None -> intoView(codeBlock(lang, src)),
+    }
+
+/// Theme-reactive inline SVG / diagram frame with responsive scaling, horizontal scroll,
+/// Source/Visual toggle, Expand action, and graceful code-block fallback.
+pub def inlineSvgFrameView(
+    titleFn: () -> String,
+    srcCode: String,
+    maxW: Float,
+    maxH: Float,
+    mobile: Bool,
+    sourceLblFn: () -> String,
+    visualLblFn: () -> String,
+    expandLblFn: () -> String,
+    onExpandOpt: Option ((String, String, Float, Float) -> Void),
+    renderFallback: String -> View / {Build, Env},
+    renderFn: Bool -> Option RenderedSvgAsset
+): View / {Build, Env} = {
+    let showSrc = signal(false);
+    switchView(() -> (useTheme()).colors.isDark, (isDark: Bool) ->
+        match renderFn(isDark) {
+            Some(r) -> {
+                let safeW = if (r.svgW > 1.0) r.svgW else 1.0;
+                let safeH = if (r.svgH > 1.0) r.svgH else 1.0;
+                let minReadablePermille = if (mobile) 620 else 750;
+                let natWi = clampInt(1, 100000, floatToInt(safeW + 0.5));
+                let natHi = clampInt(1, 100000, floatToInt(safeH + 0.5));
+                let maxWi = clampInt(1, 100000, floatToInt(maxFloat(1.0, maxW) + 0.5));
+                let maxHi = clampInt(1, 100000, floatToInt(maxFloat(1.0, maxH) + 0.5));
+                let effScale = intToFloat(svgFrameFitScalePermille(natWi, natHi, maxWi, maxHi, minReadablePermille)) / 1000.0;
+                let dispW = safeW * effScale;
+                let dispH = safeH * effScale;
+                let fireExpand = () -> match onExpandOpt {
+                    Some(cb) -> cb(r.dataUrl, titleFn(), r.svgW, r.svgH),
+                    None -> (),
+                };
+                let bodyV = switchView(() -> get(showSrc), (srcMode: Bool) ->
+                    if (srcMode) {
+                        renderFallback(srcCode)
+                    } else {
+                        scrollBoxX([
+                            row([
+                                image(r.dataUrl)
+                                    |> imageFit(FitContain)
+                                    |> width(dispW)
+                                    |> height(dispH)
+                                    |> cursor(CursorPointer)
+                                    |> onClick(fireExpand)
+                                    |> testId("inline-diagram-image"),
+                            ]) |> padXY(10.0, 8.0) |> alignMid |> justifyMid,
+                        ]) |> fillW |> testId("inline-diagram-scroll")
+                    }
+                ) |> fillW;
+                let miniBtn = (lblFn: () -> String, onPress: () -> Void) ->
+                    text(lblFn)
+                        |> size(11.5)
+                        |> weight(500)
+                        |> ink(() -> (useTheme()).colors.inkSubtle)
+                        |> padXY(7.0, 2.0)
+                        |> hoverBg(() -> (useTheme()).colors.surfaceHover)
+                        |> activeBg(() -> (useTheme()).colors.surfaceActive)
+                        |> radius(5.0)
+                        |> cursor(CursorPointer)
+                        |> onClick(onPress);
+                let expandBtn = match onExpandOpt {
+                    Some(_) -> miniBtn(expandLblFn, fireExpand),
+                    None -> empty(),
+                };
+                let footer = row([
+                    spacer(),
+                    miniBtn(() -> if (get(showSrc)) visualLblFn() else sourceLblFn(), () -> {
+                        let _ = setEq(showSrc, !(peek(showSrc)));
+                        ()
+                    }),
+                    expandBtn,
+                ]) |> fillW |> height(24.0) |> padTRBL(0.0, 6.0, 2.0, 6.0) |> gap(2.0) |> alignMid;
+                col([bodyV, footer])
+                    |> fillW
+                    |> alignStretch
+                    |> bg(() -> (useTheme()).colors.surfaceAlt)
+                    |> radius(9.0)
+                    |> clip
+            },
+            None -> renderFallback(srcCode),
+        }
+    ) |> fillW
+}
+
+def mountMdDsl(build: () -> View / {Build, Env}): Void = {
+    let slot = carafe.view.emptyBox() |> fillW;
+    let capturedEnv = reactorEnvFrame(compatReactor());
+    let _ = withNode(slot, (sn: TreeNode) -> {
+        let snOwn = nodeEnsureOwner(sn);
+        let _ = untracked(() ->
+            withEnvFrameInReactor(compatReactor(), capturedEnv, () ->
+                runBuildViewAndAttach(slot.tree, slot.id, snOwn, false, false, build)
+            )
+        );
+        ()
+    });
+    ()
+}
+
+/// Lower `MdRichExtensions` into `MdHooks` wired to `math`, `mermaid`, `svg`, and `viz` blocks
+/// plus host-supplied link resolvers and inline math handlers.
+pub def richMarkdownHooks(ext: MdRichExtensions): MdHooks = {
+    let h0 = defaultMdHooks()
+        |> withCodeBlock((lang: String, code: String) ->
+            mountMdDsl(() -> renderRichCodeFallback(ext, lang, code))
+        )
+        |> withCustomBlock((kind: String, payload: String) -> {
+            if (kind == "math") {
+                match ext.renderMathBlock {
+                    Some(renderMath) -> {
+                        mountMdDsl(() ->
+                            switchView(() -> (useTheme()).colors.isDark, (isDark: Bool) ->
+                                match renderMath(payload, isDark) {
+                                    Some(r) -> {
+                                        let img0 = image(r.dataUrl) |> imageFit(FitContain) |> width(r.svgW) |> height(r.svgH);
+                                        let img = match ext.onExpandImage {
+                                            Some(cb) -> img0 |> cursor(CursorPointer) |> onClick(() -> cb(r.dataUrl, (ext.formulaTitleFn)(), r.svgW, r.svgH)),
+                                            None -> img0,
+                                        };
+                                        scrollBoxX([row([img]) |> padXY(4.0, 4.0) |> alignMid |> justifyMid])
+                                            |> fillW
+                                            |> testId("math-block")
+                                    },
+                                    None -> renderRichCodeFallback(ext, "latex", payload),
+                                }
+                            ) |> fillW
+                        );
+                        true
+                    },
+                    None -> false,
+                }
+            } else if (kind == "mermaid") {
+                match ext.renderMermaidBlock {
+                    Some(renderM) -> {
+                        mountMdDsl(() -> inlineSvgFrameView(
+                            ext.diagramTitleFn,
+                            payload,
+                            ext.maxDiagramW,
+                            ext.maxDiagramH,
+                            ext.isMobile,
+                            ext.sourceLabelFn,
+                            ext.visualLabelFn,
+                            ext.expandLabelFn,
+                            ext.onExpandImage,
+                            src -> renderRichCodeFallback(ext, "", src),
+                            isDark -> renderM(payload, isDark)
+                        ));
+                        true
+                    },
+                    None -> false,
+                }
+            } else if (kind == "svg") {
+                match ext.renderSvgBlock {
+                    Some(renderS) -> {
+                        mountMdDsl(() -> inlineSvgFrameView(
+                            () -> "SVG",
+                            payload,
+                            ext.maxDiagramW,
+                            ext.maxSvgH,
+                            ext.isMobile,
+                            ext.sourceLabelFn,
+                            ext.visualLabelFn,
+                            ext.expandLabelFn,
+                            ext.onExpandImage,
+                            src -> renderRichCodeFallback(ext, "", src),
+                            _ -> renderS(payload)
+                        ));
+                        true
+                    },
+                    None -> false,
+                }
+            } else if (kind == "viz") {
+                match ext.renderVizBlock {
+                    Some(renderV) -> {
+                        if (!renderV(payload)) {
+                            mountMdDsl(() -> renderRichCodeFallback(ext, "json", payload))
+                        };
+                        true
+                    },
+                    None -> false,
+                }
+            } else false
+        });
+    let h1 = match ext.linkResolver { Some(f) -> h0 |> withLinkResolver(f), None -> h0 };
+    let h2 = match ext.onLinkClick { Some(f) -> h1 |> withLinkClick(f), None -> h1 };
+    let h3 = match ext.inlineCodeFg { Some(f) -> h2 |> withInlineCodeFg(f), None -> h2 };
+    match ext.renderInlineMath { Some(f) -> h3 |> withInlineMath(f), None -> h3 }
+}
+
+def richMdBlocksCache: Map String (List Block) = mapNew()
+def richMdBlocksCacheCount: Cell Int = cell 0
+
+/// Parse Markdown blocks with a bounded 256-entry cache (bypassing very large payloads > 64 KB).
+pub def cachedParseMarkdownWith(raw: String, opts: Options): List Block =
+    if (strLen(raw) > 65536) {
+        parseMarkdownWith(raw, opts)
+    } else {
+        match mapGet(richMdBlocksCache, raw) {
+            Some(bs) -> bs,
+            None -> {
+                let bs = parseMarkdownWith(raw, opts);
+                if (@richMdBlocksCacheCount < 256) {
+                    mapInsert(richMdBlocksCache, raw, bs);
+                    richMdBlocksCacheCount <- @richMdBlocksCacheCount + 1
+                };
+                bs
+            },
+        }
+    }
+
+/// Render Markdown with pluggable rich extensions (`MdRichExtensions`) and bounded parse caching.
+pub def richMarkdownView(
+    content: String,
+    opts: Options,
+    styleFn: () -> MdStyle,
+    ext: MdRichExtensions
+): View / {Build, Env} = {
+    let blocks = cachedParseMarkdownWith(content, opts);
+    renderMarkdownBlocks(blocks, styleFn, richMarkdownHooks(ext))
+}

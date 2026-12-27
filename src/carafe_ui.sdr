@@ -79,7 +79,13 @@ pub use carafe_ui.markdown.{
     MdHooks, defaultMdHooks, withCustomBlock, withCodeBlock, withLinkResolver, withLinkClick, withInlineCodeFg, withInlineMath,
     inlinesToSpans, inlinesToSpansWith, inlinesToSpansWithHooks, parseMarkdown, parseMarkdownWith, parseMarkdownInline, hasInlineMarkdown,
     renderCodeBlock, renderMarkdown, renderMarkdownBlocks, markdownViewWith, markdownView,
-    markdownToHtml, markdownToHtmlWith, markdownToPlainText
+    markdownToHtml, markdownToHtmlWith, markdownToPlainText,
+    RenderedSvgAsset, renderedSvgAsset, svgFrameFitScalePermille,
+    MdRichExtensions, defaultMdRichExtensions,
+    withRichCodeBlock, withRichMathBlock, withRichInlineMath, withRichMermaidBlock, withRichSvgBlock, withRichVizBlock,
+    withRichLinkResolver, withRichLinkClick, withRichExpandImage, withRichInlineCodeFg,
+    withRichMobile, withRichDiagramMaxSize, withRichLabels,
+    inlineSvgFrameView, richMarkdownHooks, cachedParseMarkdownWith, richMarkdownView
 }
 pub use carafe_ui.chart.{
     ChartTone, ToneAuto, ToneBlue, ToneGreen, ToneAmber, TonePurple, ToneRed, ToneOrange, ToneMuted,
@@ -165,9 +171,15 @@ pub use carafe_ui.feedback.{
     alertAction, alertActionView, alertDismissible, alertOpen, alertTestId
 }
 pub use carafe_ui.overlay.{
-    installCarafeThemeBridge, themeFloatingSurface, toastViewStyled, defaultToastView, defaultToastSurface, themedToastHost,
+    installCarafeThemeBridge, themeFloatingSurface, floatingPillShadows, themeFloatingPillSurface,
+    toastViewStyled, defaultToastView, defaultToastSurface, themedToastHost,
     confirmCardView, menuItemsView,
-    tooltipPlaceBelowInt, tooltipTopInt, menuScrollMaxHeightInt,
+    tooltipPlaceBelowInt, tooltipTopInt, menuScrollMaxHeightInt, popoverBodyMaxHeightInt,
+    AnchoredPopoverTrigger, bindPopoverTrigger,
+    AnchoredPopoverSpec, anchoredPopoverSpec, anchoredAlign, anchoredWidth, anchoredFlipThreshold,
+    anchoredGapY, anchoredMargin, anchoredPadXY, anchoredPanelTestId, anchoredScrimTestId,
+    anchoredTransition, anchoredOnBeforeOpen, anchoredOnOpenChange, anchoredOnClose,
+    anchoredPopoverHost, anchoredPopoverManaged,
     DialogSpec, dialog, dialogOn, alertDialog, alertDialogOn,
     dialogDescription, dialogDescriptionDyn, dialogBody,
     dialogPrimary, dialogDanger, dialogSecondary, dialogCancelLabel, dialogCloseOnAction,
@@ -220,7 +232,11 @@ pub use carafe_ui.syntax.{
     SyntaxPalette, syntaxPaletteForTheme, syntaxClampSlice, syntaxLineCount, normalizeSyntaxLang, highlightCode,
     copyButtonStyled, copyChipEx, copyButton, copyChip, copyButtonDyn, renderFramelessCodeBlock, renderCodeBlockStyled,
     CodeBlockSpec, codeBlock, codeBlockTitle, codeBlockCopyable, codeBlockLineNumbers, codeBlockHighlight,
-    codeBlockMaxH, codeBlockTestId, codeBlockCopyTestId
+    codeBlockMaxH, codeBlockTestId, codeBlockCopyTestId,
+    previewClampLimitInt, TextPreviewResult, countLogicalLines, truncateLinesPreview,
+    DocBlockSpec, docBlockSpec, docBlockMaxLines, docBlockMaxUnits, docBlockToggleTestId, docBlockCopyTestId,
+    docBlockCopyLabels, docBlockToggleLabels, docBlockFontSizes, docBlockColors,
+    docBlockCollapsibleView, docBlockView
 }
 pub use carafe_ui.diff.{
     DiffLineKind, DiffContext, DiffAdd, DiffDel, DiffHunk, DiffHeader, DiffLine, DiffFile,
@@ -239,6 +255,30 @@ pub use carafe_ui.message_list.{
     scrollAtBottomInt, bottomAnchorOnScroll, bottomAnchorOnAppend, bottomAnchorJumpToBottom,
     MessageListController, messageListController, msgIsPinned, msgUnreadCount, msgJumpToBottom, msgNotifyAppended,
     messageListWithController, messageList
+}
+pub use carafe_ui.stream.{
+    collapseScrollInterpInt, collapseScrollYieldsToUserInt, collapseScrollShouldRepinInt,
+    StreamSlot, SlotHeader, SlotRow, SlotFooter,
+    CollapseScrollPlan, CollapseScrollCompensator, collapseScrollCompensator,
+    collapseScrollBegin, collapseScrollClear, collapseScrollTick, collapseScrollFinish,
+    accordionCrossfadeView, scrollLatestPillView,
+    ScrollDockSpec, scrollDockSpec, scrollDockUnread, scrollDockLatestAria, scrollDockLatestTestId,
+    scrollDockTopAction, scrollDockTestId, scrollDockView
+}
+pub use carafe_ui.media.{
+    lightboxClampIndexInt, lightboxStepIndexInt, lightboxZoomTenthsInt, galleryRowCountInt,
+    LightboxItem, lightboxItem, lightboxViewportSize, lightboxFitMetrics, lightboxMaxZoom,
+    lightboxDefaultZoom, clampLightboxPan, lightboxInitialPan, formatLightboxZoomLabel,
+    computeThumbAspectSize, chunkPairs,
+    LightboxController, lightboxController, lightboxIsOpen, lightboxOpen, lightboxOpenGallery,
+    lightboxStep, lightboxClose, lightboxZoomAround, lightboxDoubleTapAt,
+    lightboxPanStart, lightboxPanMove, lightboxWheelPan,
+    LightboxOverlaySpec, lightboxOverlaySpec, lightboxMobile, lightboxViewport, lightboxSafeArea,
+    lightboxLookupDim, lightboxResolveUrl, lightboxToolbarExtra, lightboxCloseLabel, lightboxPriority,
+    lightboxOverlayView,
+    ImageThumbSpec, imageThumbSpec, imageThumbBounds, imageThumbCompact, imageThumbVector,
+    imageThumbDim, imageThumbFailed, imageThumbErrorLabels, imageThumbTestId,
+    imageThumbCardView, imageGalleryGridView
 }
 pub use carafe_ui.structure.{
     AccordionMode, AccordionSingle, AccordionMultiple,
