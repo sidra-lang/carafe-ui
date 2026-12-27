@@ -34,7 +34,7 @@ use carafe.view.{
 use carafe.dsl.{Build, empty, emptyBox, spacer, col, row, stack, text, when, switchView}
 use carafe.motion.{transitionSpec, crossfadeReveal, collapsibleReveal}
 use carafe_ui.icon.{IconSpec, icon, iconSize, iconSearch, iconClose}
-use carafe_ui.a11y.{RovingHorizontal, RovingWrap, rovingHandleKey}
+use carafe_ui.a11y.{RovingHorizontal, RovingWrap, rovingHandleKey, ariaRole, ariaChecked}
 use carafe_ui.theme.{
     T, Theme, TabStyle, TabUnderline, TabPill, TabBoxed,
     RowStyle, RowHairline, RowNone, RowInset,
@@ -979,6 +979,9 @@ pub data SegmentedTabsSpec a {
     selectedFn: () -> a,
     onSelectFn: a -> Void,
     styleOverride: Option TabStyle,
+    fitWidth: Bool,
+    equalWidth: Bool,
+    compact: Bool,
 }
 
 /// Construct modern Token-driven `segmentedTabs` bound to `Signal a`.
@@ -988,6 +991,9 @@ pub def (Eq a) => segmentedTabs(items: List (TabItem a), selected: Signal a): Se
         selectedFn: () -> get(selected),
         onSelectFn: v -> selected := v,
         styleOverride: None,
+        fitWidth: false,
+        equalWidth: false,
+        compact: false,
     }
 
 /// Construct controlled modern Token-driven `segmentedTabs`.
@@ -997,10 +1003,25 @@ pub def (Eq a) => segmentedTabsOn(items: List (TabItem a), selected: () -> a, on
         selectedFn: selected,
         onSelectFn: onSelect,
         styleOverride: None,
+        fitWidth: false,
+        equalWidth: false,
+        compact: false,
     }
 
 pub def tabStyle(ts: TabStyle): SegmentedTabsSpec a -> SegmentedTabsSpec a =
     sp -> SegmentedTabsSpec { ..sp, styleOverride: Some(ts) }
+
+/// Size the tab bar to fit its items instead of stretching to `fillW`.
+pub def tabFit(sp: SegmentedTabsSpec a): SegmentedTabsSpec a =
+    SegmentedTabsSpec { ..sp, fitWidth: true }
+
+/// Give every tab item equal width (`growW(1.0) |> minWidth(0.0)`).
+pub def tabEqualWidth(sp: SegmentedTabsSpec a): SegmentedTabsSpec a =
+    SegmentedTabsSpec { ..sp, equalWidth: true }
+
+/// Compact vertical height & padding for inline pill segmented controls.
+pub def tabCompact(sp: SegmentedTabsSpec a): SegmentedTabsSpec a =
+    SegmentedTabsSpec { ..sp, compact: true }
 
 def (Eq a) => tabIdxOf(items: List (TabItem a), cur: a): Int = {
     let idx = cell 0;
@@ -1038,15 +1059,18 @@ instance (Eq a) => IntoView (SegmentedTabsSpec a) {
                 TabPill -> if (isSel()) th.colors.surface else transparent(),
                 TabBoxed -> if (isSel()) th.colors.surface else th.colors.surfaceAlt,
             });
+            let tabHVal = if (sp.compact) tok(th -> if (isTouchScale(th)) 32.0 else 26.0) else T.tabH;
+            let tabFsVal = if (sp.compact) tok(th -> if (isTouchScale(th)) 13.5 else 12.5) else T.fontMd;
+            let tabPadX = if (sp.equalWidth) 6.0 else if (sp.compact) 10.0 else 12.0;
             let v0 = row([
-                text(item.tabLabel) |> maxLines(1) |> size(T.fontMd) |> weight(500) |> ink(fgTok),
-                when(() -> match (item.tabCount)() { Some(_) -> true, None -> false }, () ->
+                text(item.tabLabel) |> maxLines(1) |> size(tabFsVal) |> weight(500) |> ink(fgTok),
+                when(() -> match (item.tabCount)() { Some(c) -> c > 0, None -> false }, () ->
                     text(() -> match (item.tabCount)() { Some(c) -> intToStr(c), None -> "" })
                         |> size(T.fontXs) |> tabularNums
                         |> ink(tok(th -> if (isSel()) th.colors.inkMuted else th.colors.inkSubtle))
                 ),
             ])
-                |> height(T.tabH) |> padXY(12.0, 0.0) |> gap(6.0) |> alignMid |> justifyMid
+                |> height(tabHVal) |> padXY(tabPadX, 0.0) |> gap(6.0) |> alignMid |> justifyMid
                 |> bg(bgTok)
                 |> hoverBg(tok(th -> if (isSel()) (match (match sp.styleOverride { Some(ts) -> ts, None -> th.style.tabStyle }) {
                     TabUnderline -> transparent(),
@@ -1067,15 +1091,15 @@ instance (Eq a) => IntoView (SegmentedTabsSpec a) {
                 |> cursor(CursorPointer)
                 |> onClick(() -> (sp.onSelectFn)(val))
                 |> onKey(handleNav);
-            if (strLen(item.tabTestId) > 0) v0 |> testId(item.tabTestId) else v0
+            let v1 = if (sp.equalWidth) v0 |> growW(1.0) |> minWidth(0.0) else v0;
+            if (strLen(item.tabTestId) > 0) v1 |> testId(item.tabTestId) else v1
         };
         let kids: Cell (List View) = cell Nil;
         let rev: Cell (List (TabItem a)) = cell Nil;
         for it in sp.items { rev <- Cons(it, @rev) };
         for it in @rev { kids <- Cons(buildTab(it), @kids) };
-        let bar = row(@kids)
-            |> fillW
-            |> gap(4.0)
+        let bar0 = row(@kids)
+            |> gap(if (sp.compact) 2.0 else 4.0)
             |> alignMid
             |> bg(tok(th -> match (match sp.styleOverride { Some(ts) -> ts, None -> th.style.tabStyle }) {
                 TabPill -> th.colors.surfaceAlt,
@@ -1089,6 +1113,7 @@ instance (Eq a) => IntoView (SegmentedTabsSpec a) {
                 TabPill -> th.metrics.radiusMd,
                 _ -> 0.0,
             }));
+        let bar = if (sp.fitWidth) bar0 else bar0 |> fillW;
         withNode(bar, (n: TreeNode) -> withOwner(nodeEnsureOwner(n), () -> bindLive(effTsTok, ts -> {
             let nextPad = match ts { TabPill -> edgesAll(3.0), _ -> edgesZero() };
             if (nodePad(n) != nextPad) {
@@ -1163,19 +1188,32 @@ pub data BadgeTone {
     BadgeNeutral,
     BadgeAccent,
     BadgeSuccess,
+    BadgeWarning,
     BadgeDanger,
 } : Eq
 
 pub data BadgeSpec {
     labelFn: () -> String,
     tone: BadgeTone,
+    showDot: Bool,
+    borderless: Bool,
 }
 
 /// Construct a flat crisp Token-driven `badge` (`badge("New") |> badgeAccent |> intoView`).
-pub def badge(label: String): BadgeSpec = BadgeSpec { labelFn: () -> label, tone: BadgeNeutral }
+pub def badge(label: String): BadgeSpec = badgeDyn(() -> label)
+/// Construct a reactive-label flat crisp Token-driven `badge`.
+pub def badgeDyn(labelFn: () -> String): BadgeSpec = BadgeSpec {
+    labelFn: labelFn,
+    tone: BadgeNeutral,
+    showDot: false,
+    borderless: false,
+}
 pub def badgeAccent(sp: BadgeSpec): BadgeSpec = BadgeSpec { ..sp, tone: BadgeAccent }
 pub def badgeSuccess(sp: BadgeSpec): BadgeSpec = BadgeSpec { ..sp, tone: BadgeSuccess }
+pub def badgeWarning(sp: BadgeSpec): BadgeSpec = BadgeSpec { ..sp, tone: BadgeWarning }
 pub def badgeDanger(sp: BadgeSpec): BadgeSpec = BadgeSpec { ..sp, tone: BadgeDanger }
+pub def badgeDot(sp: BadgeSpec): BadgeSpec = BadgeSpec { ..sp, showDot: true }
+pub def badgeBorderless(sp: BadgeSpec): BadgeSpec = BadgeSpec { ..sp, borderless: true }
 
 instance IntoView BadgeSpec {
     def intoView(sp: BadgeSpec): View / {Build, Env} = {
@@ -1183,23 +1221,33 @@ instance IntoView BadgeSpec {
             BadgeNeutral -> th.colors.inkMuted,
             BadgeAccent -> th.colors.accent,
             BadgeSuccess -> th.colors.success,
+            BadgeWarning -> th.surfaces.warning,
             BadgeDanger -> th.colors.danger,
         });
         let bgTok = tok(th -> match sp.tone {
             BadgeNeutral -> th.colors.surfaceAlt,
             BadgeAccent -> th.colors.accentSoft,
             BadgeSuccess -> th.surfaces.successSoft,
+            BadgeWarning -> th.surfaces.warningSoft,
             BadgeDanger -> th.surfaces.dangerSoft,
         });
         let bTok = tok(th -> match sp.tone {
             BadgeNeutral -> th.colors.border,
             BadgeAccent -> withAlpha(th.colors.accent, 52),
             BadgeSuccess -> withAlpha(th.colors.success, 52),
+            BadgeWarning -> withAlpha(th.surfaces.warning, 56),
             BadgeDanger -> th.surfaces.dangerBorder,
         });
-        row([text(sp.labelFn) |> maxLines(1) |> size(T.fontXs) |> weight(500) |> ink(fgTok)])
-            |> padXY(8.0, 2.0) |> alignMid
-            |> bg(bgTok) |> border(1.0, bTok) |> radius(T.radiusPill)
+        let dotView = if (sp.showDot) {
+            emptyBox() |> width(5.5) |> height(5.5) |> radius(2.75) |> bg(fgTok)
+        } else empty();
+        let b0 = row([
+            dotView,
+            text(sp.labelFn) |> maxLines(1) |> size(T.fontXs) |> weight(500) |> ink(fgTok),
+        ])
+            |> padXY(8.0, 2.0) |> gap(5.0) |> alignMid
+            |> bg(bgTok) |> radius(T.radiusPill);
+        if (sp.borderless) b0 else b0 |> border(1.0, bTok)
     }
 }
 
@@ -1502,6 +1550,8 @@ pub def toggleOn(label: String, checkedFn: () -> Bool, onToggle: () -> Void): Vi
         |> padXY(2.0, 4.0)
         |> cursor(CursorPointer)
         |> onClick(onToggle)
+        |> ariaRole("switch")
+        |> ariaChecked(checkedFn)
 }
 
 /// Flat crisp toggle switch bound to `Signal Bool` with paint-only spring thumb slide.

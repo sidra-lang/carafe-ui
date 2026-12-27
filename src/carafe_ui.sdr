@@ -128,11 +128,11 @@ pub use carafe_ui.ui.{
     multiline, autoGrow, fieldStyle, fieldMono, fieldSubmitOnEnter, fieldEnterKeyHint, fieldOnSubmit, fieldFocus, clearable, onClear, leadingIcon, fieldInputTestId, fieldClearTestId, fieldMinH, fieldMaxH,
     ListRowSpec, listRow, listRowDyn, subtitle, subtitleDyn, metaText, metaTextDyn, rowBadge, rowBadgeDyn, leading, trailing, rowDivider, rowSelected, rowPress,
     TabItem, tabItem, tabItemDyn, tabItemCount, tabItemWith, TabRenderState, headlessTabs, headlessTabsOn,
-    SegmentedTabsSpec, segmentedTabs, segmentedTabsOn, tabStyle,
+    SegmentedTabsSpec, segmentedTabs, segmentedTabsOn, tabStyle, tabFit, tabEqualWidth, tabCompact,
     section, sectionDyn,
     EmptyStateSpec, emptyState, emptyStateDyn, emptySubtitle, emptySubtitleDyn, emptyIcon, emptyAction,
-    BadgeTone, BadgeNeutral, BadgeAccent, BadgeSuccess, BadgeDanger,
-    BadgeSpec, badge, badgeAccent, badgeSuccess, badgeDanger,
+    BadgeTone, BadgeNeutral, BadgeAccent, BadgeSuccess, BadgeWarning, BadgeDanger,
+    BadgeSpec, badge, badgeDyn, badgeAccent, badgeSuccess, badgeWarning, badgeDanger, badgeDot, badgeBorderless,
     AsyncState, AsyncLoading, AsyncError, AsyncEmpty, AsyncReady, asyncListState, asyncSwitch, asyncSwitchLive, asyncView,
     disclosure, heading, mutedText, selectableText, divider, card,
     checkbox, toggle, toggleOn, stepperInt, stepperFloat, segmented, kbd, splitPane
@@ -160,7 +160,7 @@ pub use carafe_ui.feedback.{
     SkeletonSpec, skeleton, skeletonLine, skeletonCircle, skeletonFillW, skeletonRadius, skeletonAnimated, skeletonTestId, skeletonLines,
     AlertTone, AlertInfo, AlertSuccess, AlertWarning, AlertDanger,
     AlertSpec, alert, alertDyn, banner,
-    alertTone, alertInfo, alertSuccess, alertWarning, alertDanger,
+    alertTone, alertInfo, alertSuccess, alertWarning, alertDanger, alertCompact,
     alertDescription, alertDescriptionDyn, alertIcon, alertHideIcon,
     alertAction, alertActionView, alertDismissible, alertOpen, alertTestId
 }
@@ -245,7 +245,7 @@ pub use carafe_ui.structure.{
     AvatarSpec, avatar, avatarInitials, avatarIcon, avatarSize, avatarSm, avatarMd, avatarLg, avatarBg, avatarInk, avatarTestId,
     AvatarGroupSpec, avatarGroup, avatarGroupMax, avatarGroupSize, avatarGroupGap, avatarGroupTestId,
     TagTone, TagNeutral, TagAccent, TagSuccess, TagWarning, TagDanger,
-    TagSpec, tag, chip, tagTone, tagAccent, tagSuccess, tagWarning, tagDanger, tagIcon, tagClosable, tagSelected, tagOnClick, tagDisabled, tagTestId,
+    TagSpec, tag, tagDyn, chip, chipDyn, tagTone, tagAccent, tagSuccess, tagWarning, tagDanger, tagIcon, tagClosable, tagSelected, tagOnClick, tagDisabled, tagTestId,
     BreadcrumbItem, breadcrumbItem, breadcrumbCurrent, bcIcon, bcTestId,
     breadcrumbShouldCollapse, breadcrumbTailStart,
     BreadcrumbSpec, breadcrumb, breadcrumbSeparator, breadcrumbMaxVisible, breadcrumbTestId,

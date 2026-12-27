@@ -621,6 +621,7 @@ pub data AlertSpec {
     descFn: () -> String,
     tone: AlertTone,
     isBanner: Bool,
+    isCompact: Bool,
     showIcon: Bool,
     customIcon: Option IconSpec,
     actionLabelOpt: Option String,
@@ -640,6 +641,7 @@ pub def alertDyn(titleFn: () -> String): AlertSpec = AlertSpec {
     descFn: () -> "",
     tone: AlertInfo,
     isBanner: false,
+    isCompact: false,
     showIcon: true,
     customIcon: None,
     actionLabelOpt: None,
@@ -659,6 +661,8 @@ pub def alertInfo(sp: AlertSpec): AlertSpec = AlertSpec { ..sp, tone: AlertInfo 
 pub def alertSuccess(sp: AlertSpec): AlertSpec = AlertSpec { ..sp, tone: AlertSuccess }
 pub def alertWarning(sp: AlertSpec): AlertSpec = AlertSpec { ..sp, tone: AlertWarning }
 pub def alertDanger(sp: AlertSpec): AlertSpec = AlertSpec { ..sp, tone: AlertDanger }
+/// Compact single-row inline strip layout (semantic-tone title + inline trailing action).
+pub def alertCompact(sp: AlertSpec): AlertSpec = AlertSpec { ..sp, isCompact: true }
 pub def alertDescription(s: String): AlertSpec -> AlertSpec = sp -> AlertSpec { ..sp, descFn: () -> s }
 pub def alertDescriptionDyn(fn: () -> String): AlertSpec -> AlertSpec = sp -> AlertSpec { ..sp, descFn: fn }
 pub def alertIcon(ic: IconSpec): AlertSpec -> AlertSpec = sp -> AlertSpec { ..sp, showIcon: true, customIcon: Some(ic) }
@@ -750,21 +754,44 @@ instance IntoView AlertSpec {
                 AlertWarning -> "alert",
                 _ -> "status",
             };
-            let innerContent = row([
-                icView,
-                col([
-                    text(sp.titleFn) |> fillW |> wrap |> size(T.fontMd) |> weight(600) |> ink(T.ink),
-                    when(() -> strLen(sp.descFn()) > 0, () ->
-                        text(sp.descFn) |> fillW |> wrap |> size(T.fontSm) |> lineHeight(T.lineHeight) |> ink(T.inkMuted)
-                    ),
-                    actView,
-                ]) |> growW(1.0) |> gap(3.0) |> alignStretch,
-                dismissView,
-            ])
-                |> growW(1.0)
-                |> padXY(if (sp.isBanner) 16.0 else 14.0, if (sp.isBanner) 10.0 else 12.0)
-                |> gap(10.0)
-                |> alignMid;
+            let innerContent = if (sp.isCompact) {
+                let inlineAct = match sp.actionViewOpt {
+                    Some(r) -> r(),
+                    None -> match sp.actionLabelOpt {
+                        Some(lbl) -> {
+                            let cb = match sp.actionFnOpt { Some(f) -> f, None -> () -> () };
+                            intoView(button(lbl, cb) |> sm |> ghost)
+                        },
+                        None -> empty(),
+                    },
+                };
+                row([
+                    icView,
+                    text(sp.titleFn) |> growW(1.0) |> wrap |> size(T.fontSm) |> ink(accentTok),
+                    inlineAct,
+                    dismissView,
+                ])
+                    |> growW(1.0)
+                    |> padXY(12.0, 9.0)
+                    |> gap(10.0)
+                    |> alignMid
+            } else {
+                row([
+                    icView,
+                    col([
+                        text(sp.titleFn) |> fillW |> wrap |> size(T.fontMd) |> weight(600) |> ink(T.ink),
+                        when(() -> strLen(sp.descFn()) > 0, () ->
+                            text(sp.descFn) |> fillW |> wrap |> size(T.fontSm) |> lineHeight(T.lineHeight) |> ink(T.inkMuted)
+                        ),
+                        actView,
+                    ]) |> growW(1.0) |> gap(3.0) |> alignStretch,
+                    dismissView,
+                ])
+                    |> growW(1.0)
+                    |> padXY(if (sp.isBanner) 16.0 else 14.0, if (sp.isBanner) 10.0 else 12.0)
+                    |> gap(10.0)
+                    |> alignMid
+            };
             let strip = if (sp.isBanner) {
                 row([innerContent])
                     |> fillW

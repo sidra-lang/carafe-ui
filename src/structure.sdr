@@ -545,8 +545,11 @@ pub data TagSpec {
 }
 
 /// Construct a flat `tag` (`chip` alias also exported).
-pub def tag(label: String): TagSpec = TagSpec {
-    labelFn: () -> label,
+pub def tag(label: String): TagSpec = tagDyn(() -> label)
+
+/// Construct a reactive-label flat `tag`.
+pub def tagDyn(labelFn: () -> String): TagSpec = TagSpec {
+    labelFn: labelFn,
     tone: TagNeutral,
     iconSpecOpt: None,
     onCloseOpt: None,
@@ -558,6 +561,9 @@ pub def tag(label: String): TagSpec = TagSpec {
 
 /// Alias constructor matching `Chip` terminology.
 pub def chip(label: String): TagSpec = tag(label)
+
+/// Reactive-label alias constructor matching `Chip` terminology.
+pub def chipDyn(labelFn: () -> String): TagSpec = tagDyn(labelFn)
 
 pub def tagTone(t: TagTone): TagSpec -> TagSpec = sp -> TagSpec { ..sp, tone: t }
 pub def tagAccent(sp: TagSpec): TagSpec = TagSpec { ..sp, tone: TagAccent }

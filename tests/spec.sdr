@@ -78,8 +78,8 @@ use carafe_ui.ui.{
     multiline, autoGrow, fieldStyle, fieldMono, fieldSubmitOnEnter, fieldEnterKeyHint, fieldOnSubmit,
     fieldFocus, fieldMaxH, fieldInputTestId, fieldClearTestId,
     listRow, subtitle, metaText, rowBadge, leading, trailing, rowDivider, rowSelected, rowPress,
-    TabItem, tabItemWith, segmentedTabs, headlessTabs, tabStyle,
-    section, disclosure, emptyState, emptySubtitle, badge, badgeSuccess, badgeDanger, badgeAccent,
+    TabItem, tabItemWith, segmentedTabs, headlessTabs, tabStyle, tabFit, tabEqualWidth, tabCompact,
+    section, disclosure, emptyState, emptySubtitle, badge, badgeDyn, badgeSuccess, badgeWarning, badgeDanger, badgeAccent, badgeDot, badgeBorderless,
     asyncView, checkbox, toggle, stepperInt, stepperFloat, segmented, splitPane,
     heading, mutedText, selectableText, divider, card, pressable, minHit
 }
@@ -199,7 +199,7 @@ use carafe_ui.structure.{
     avatarOverflowCount, avatarVisibleCount, avatarExtractInitials,
     avatar, avatarInitials, avatarIcon, avatarSm, avatarMd, avatarLg, avatarTestId,
     avatarGroup, avatarGroupMax, avatarGroupSize, avatarGroupTestId,
-    tag, chip, tagAccent, tagSuccess, tagWarning, tagDanger, tagClosable, tagSelected, tagOnClick, tagTestId,
+    tag, tagDyn, chip, chipDyn, tagAccent, tagSuccess, tagWarning, tagDanger, tagClosable, tagSelected, tagOnClick, tagTestId,
     breadcrumbItem, breadcrumbCurrent, breadcrumbShouldCollapse, breadcrumbTailStart,
     breadcrumb, breadcrumbSeparator, breadcrumbMaxVisible, breadcrumbTestId,
     PageNum, PageEllipsis,
@@ -213,7 +213,7 @@ use carafe_ui.feedback.{
     progressRing, progressShowLabel, progressLabel, progressTestId,
     spinner, spinnerLabel, spinnerTestId,
     skeleton, skeletonLine, skeletonCircle, skeletonFillW, skeletonAnimated, skeletonTestId, skeletonLines,
-    alert, banner, alertInfo, alertSuccess, alertWarning, alertDanger,
+    alert, alertDyn, banner, alertInfo, alertSuccess, alertWarning, alertDanger, alertCompact, alertHideIcon,
     alertDescription, alertAction, alertDismissible, alertOpen, alertTestId
 }
 use carafe.view.{popoverAnchor, bindAnchor}
@@ -2756,6 +2756,58 @@ def testRovingInitialIndexAndSelectHighlight(): Void = {
     printLn("[PASS] carafe_ui.roving_initial_index (no default row-0 gray highlight on open)")
 }
 
+def testCompactAndDynamicVariants(): Void = {
+    let tabSel = signal("a");
+    let sw = signal(false);
+    let badgeTxt = signal("Pending");
+    let errTxt = signal("Network offline");
+    let retries = cell 0;
+    let t = testerNewDsl(480.0, 360.0, () ->
+        carafe.dsl.col([
+            intoView(
+                segmentedTabs([
+                    tabItemWith("a", () -> "One", () -> None, "seg-a"),
+                    tabItemWith("b", () -> "Two", () -> Some(0), "seg-b"),
+                ], tabSel) |> tabStyle(TabPill) |> tabFit |> tabCompact
+            ) |> testId("seg-fit-track"),
+            intoView(
+                segmentedTabs([
+                    tabItemWith("a", () -> "Left", () -> None, "eq-a"),
+                    tabItemWith("b", () -> "Right", () -> None, "eq-b"),
+                ], tabSel) |> tabStyle(TabPill) |> tabEqualWidth |> tabCompact
+            ) |> testId("seg-eq-track"),
+            toggleOn("", () -> get(sw), () -> { sw := !peek(sw) }) |> testId("sw-a11y"),
+            intoView(badgeDyn(() -> get(badgeTxt)) |> badgeWarning |> badgeDot |> badgeBorderless) |> testId("bdg-dyn"),
+            intoView(tagDyn(() -> get(badgeTxt)) |> tagAccent) |> testId("tag-dyn"),
+            intoView(
+                alertDyn(() -> get(errTxt))
+                    |> alertDanger
+                    |> alertCompact
+                    |> alertHideIcon
+                    |> alertAction("Retry", () -> { retries <- @retries + 1 })
+                    |> alertTestId("alert-compact")
+            ),
+        ]) |> fill |> pad(16.0) |> gap(10.0)
+    );
+    let _ = testerStep(t);
+    let fitB = testerBounds(t, "seg-fit-track");
+    let eqB = testerBounds(t, "seg-eq-track");
+    assert(fitB.w < eqB.w);
+    assert(testerClickTag(t, "seg-b"));
+    let _ = testerStep(t);
+    assert(get(tabSel) == "b");
+    assert(testerClickTag(t, "sw-a11y"));
+    let _ = testerStep(t);
+    assert(get(sw));
+    assert(testerHasDrawnText(t, "Pending"));
+    badgeTxt := "Active";
+    let _ = testerStep(t);
+    assert(testerHasDrawnText(t, "Active"));
+    assert(match testerFindTag(t, "alert-compact") { Some(_) -> true, None -> false });
+    assert(testerHasDrawnText(t, "Network offline"));
+    printLn("[PASS] carafe_ui.compact_and_dynamic (tabFit/tabEqualWidth/tabCompact, switch a11y, badgeDyn, tagDyn, alertCompact)")
+}
+
 def main(): Void = {
     testGenericTabsAndForm();
     testVectorIcons();
@@ -2780,5 +2832,6 @@ def main(): Void = {
     testBatch2Regressions();
     testWave1LoomReady();
     testRovingInitialIndexAndSelectHighlight();
+    testCompactAndDynamicVariants();
     printLn("ALL carafe_ui tests passed.")
 }
