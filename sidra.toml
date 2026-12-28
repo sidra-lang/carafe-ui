@@ -8,5 +8,5 @@ effect-l3 = "deny"
 effect-accidental-l3 = "deny"
 
 [deps]
-carafe = { git = "github.com/sidra-lang/carafe", rev = "fa42eec47d694ac25ddcba6374f6192543856db2" }
+carafe = { git = "github.com/sidra-lang/carafe", rev = "e86a50932f56ec2a62c5a4c2d6a6a5601007bc1e" }
 markdown = { git = "github.com/sidra-lang/markdown.sdr", rev = "750ccbc0b61f0b4053e589f988b093721526acf4" }
