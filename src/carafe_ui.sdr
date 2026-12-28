@@ -5,7 +5,7 @@
 pub use carafe_ui.icon.{
     IconSpec, iconPath, iconFilled, iconFillStroke, withStrokeWidth, withViewBox,
     icon, iconSize, strokeWidth, allBuiltinIcons,
-    iconChevronLeft, iconChevronRight, iconChevronUp, iconChevronDown, iconChevronsUpDown,
+    iconChevronLeft, iconChevronRight, iconChevronUp, iconChevronDown, iconChevronsUpDown, iconChevronsDownUp,
     iconArrowLeft, iconArrowRight, iconArrowUp, iconArrowDown, iconArrowUpRight, iconExternalLink,
     iconHome, iconCompass, iconMap, iconMapPin, iconGlobe,
     iconLayoutGrid, iconLayoutList, iconLayoutDashboard, iconColumns, iconRows,
@@ -263,7 +263,7 @@ pub use carafe_ui.stream.{
     collapseScrollBegin, collapseScrollClear, collapseScrollTick, collapseScrollFinish,
     accordionCrossfadeView, scrollLatestPillView,
     ScrollDockSpec, scrollDockSpec, scrollDockUnread, scrollDockLatestAria, scrollDockLatestTestId,
-    scrollDockTopAction, scrollDockTestId, scrollDockView
+    scrollDockTopAction, scrollDockMidAction, scrollDockMidDisabled, scrollDockTestId, scrollDockView
 }
 pub use carafe_ui.media.{
     lightboxClampIndexInt, lightboxStepIndexInt, lightboxZoomTenthsInt, galleryRowCountInt,

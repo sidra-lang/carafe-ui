@@ -13,7 +13,7 @@
 use std.option.{Option, Some, None}
 use std.control.{(|>)}
 use std.str.intToStr
-use carafe.geom.{CursorPointer, vec2, minFloat, maxFloat, clampFloat, absFloat}
+use carafe.geom.{CursorPointer, CursorDefault, vec2, minFloat, maxFloat, clampFloat, absFloat}
 use carafe.color.{Color, transparent}
 use carafe.reactive.Env
 use carafe.signal.{Signal, Live, signal, get, peek, setEq, batch, withOwner, bindLive}
@@ -35,7 +35,7 @@ use carafe.view.{
     size, weight, tabularNums, maxLines, ink, cursor, onClick, ariaLabel, testId
 }
 use carafe_ui.theme.{T, useTheme, isTouchScale, themeReducedMotion, tok}
-use carafe_ui.icon.{IconSpec, icon, iconSize, iconArrowDown, iconMenu}
+use carafe_ui.icon.{IconSpec, icon, iconSize, iconArrowDown, iconMenu, iconChevronsDownUp}
 use carafe_ui.overlay.themeFloatingPillSurface
 
 // ============================================================================
@@ -380,8 +380,9 @@ pub def scrollLatestPillView(
     }) |> layer
 
 /// Pipeable builder spec for a bottom-right vertical floating scroll dock capsule:
-/// optional top action button (e.g. outline/directory) + animated bottom `↓` jump-to-latest button
-/// with optional unread count and smooth single-to-dual capsule height morphing.
+/// optional top action button (e.g. outline/directory) + optional middle action button
+/// (e.g. collapse/expand all cards) + animated bottom `↓` jump-to-latest button
+/// with optional unread count and smooth capsule height morphing.
 pub data ScrollDockSpec {
     showLatestFn: () -> Bool,
     onLatestPress: () -> Void,
@@ -394,6 +395,12 @@ pub data ScrollDockSpec {
     onTopPress: () -> Void,
     topAriaFn: () -> String,
     topTid: String,
+    midIconFn: () -> IconSpec,
+    showMidFn: () -> Bool,
+    midDisabledFn: () -> Bool,
+    onMidPress: () -> Void,
+    midAriaFn: () -> String,
+    midTid: String,
     dockTid: String,
 }
 
@@ -410,6 +417,12 @@ pub def scrollDockSpec(showLatestFn: () -> Bool, onLatestPress: () -> Void): Scr
     onTopPress: () -> (),
     topAriaFn: () -> "Outline",
     topTid: "btn-scroll-dock-top",
+    midIconFn: () -> iconChevronsDownUp(),
+    showMidFn: () -> false,
+    midDisabledFn: () -> false,
+    onMidPress: () -> (),
+    midAriaFn: () -> "Collapse all",
+    midTid: "btn-scroll-dock-mid",
     dockTid: "chat-scroll-dock",
 }
 
@@ -432,13 +445,28 @@ pub def scrollDockTopAction(
     topAriaFn: ariaFn,
     topTid: tid,
 }
+pub def scrollDockMidAction(
+    icFn: () -> IconSpec,
+    showFn: () -> Bool,
+    onPress: () -> Void,
+    ariaFn: () -> String,
+    tid: String
+): ScrollDockSpec -> ScrollDockSpec = sp -> ScrollDockSpec {
+    ..sp,
+    midIconFn: icFn,
+    showMidFn: showFn,
+    onMidPress: onPress,
+    midAriaFn: ariaFn,
+    midTid: tid,
+}
+pub def scrollDockMidDisabled(f: () -> Bool): ScrollDockSpec -> ScrollDockSpec = sp -> ScrollDockSpec { ..sp, midDisabledFn: f }
 pub def scrollDockTestId(tid: String): ScrollDockSpec -> ScrollDockSpec = sp -> ScrollDockSpec { ..sp, dockTid: tid }
 
 /// Render a floating bottom-right vertical capsule dock from a `ScrollDockSpec`.
-/// Freezes inner button visibility during exit so dual-button -> hidden fades as a single capsule without snapping.
+/// Freezes inner button visibility during exit so multi-button -> hidden fades as a single capsule without snapping.
 /// Runs in an isolated GPU compositor layer so appearing during wheel/flick scroll causes 0 Base repaints.
 pub def scrollDockView(sp: ScrollDockSpec): View / {Build, Env} = {
-    let anyShow = () -> (sp.showTopFn)() || (sp.showLatestFn)();
+    let anyShow = () -> (sp.showTopFn)() || (sp.showMidFn)() || (sp.showLatestFn)();
     presence(anyShow, dockMotionSpec(), _p -> {
         let t = Build.tree();
         let wasRD = treeRootPaintDirty(t);
@@ -448,6 +476,7 @@ pub def scrollDockView(sp: ScrollDockSpec): View / {Build, Env} = {
         let btnH = if (touch) 34.0 else 32.0;
         let iconSz = if (touch) 15.0 else 14.0;
         let lastTop: Cell Bool = cell ((sp.showTopFn)());
+        let lastMid: Cell Bool = cell ((sp.showMidFn)());
         let lastLatest: Cell Bool = cell ((sp.showLatestFn)());
         let effShowTop = () -> {
             if (anyShow()) {
@@ -455,6 +484,13 @@ pub def scrollDockView(sp: ScrollDockSpec): View / {Build, Env} = {
                 lastTop <- v;
                 v
             } else @lastTop
+        };
+        let effShowMid = () -> {
+            if (anyShow()) {
+                let v = (sp.showMidFn)();
+                lastMid <- v;
+                v
+            } else @lastMid
         };
         let effShowLatest = () -> {
             if (anyShow()) {
@@ -487,11 +523,51 @@ pub def scrollDockView(sp: ScrollDockSpec): View / {Build, Env} = {
             res
         });
 
+        let midSlot = presence(effShowMid, dockMotionSpec(), mp -> {
+            let tM = Build.tree();
+            let wasRDM = treeRootPaintDirty(tM);
+            let fullSlotH = () -> if (effShowTop()) btnH + 1.0 else btnH;
+            let divLine = when(effShowTop, () ->
+                emptyBox()
+                    |> width(sz - 12.0)
+                    |> height(1.0)
+                    |> bg(T.lineSubtle)
+                    |> opacity(mp)
+            );
+            let disFn = sp.midDisabledFn;
+            let midBtn0 = row([
+                icon(sp.midIconFn)
+                    |> iconSize(iconSz)
+                    |> ink(tok(th -> if (disFn()) th.colors.inkSubtle else th.colors.inkMuted))
+                    |> opacity(() -> if (disFn()) 0.45 else 1.0),
+            ])
+                |> width(sz)
+                |> height(btnH)
+                |> alignMid
+                |> justifyMid
+                |> hoverBg(tok(th -> if (disFn()) transparent() else th.colors.surfaceHover))
+                |> activeBg(tok(th -> if (disFn()) transparent() else th.colors.surfaceActive))
+                |> radius(sz * 0.5)
+                |> cursor(() -> if (disFn()) CursorDefault else CursorPointer)
+                |> ariaLabel(sp.midAriaFn)
+                |> onClick(() -> if (!(disFn())) { (sp.onMidPress)() });
+            let midBtn = if (strLen(sp.midTid) > 0) midBtn0 |> testId(sp.midTid) else midBtn0;
+            let res = col([divLine, midBtn])
+                |> width(sz)
+                |> height(() -> fullSlotH() * getAnim(mp))
+                |> alignMid
+                |> justifyStart
+                |> clip;
+            if (!wasRDM) { setTreeRootPaintDirty(tM, false) };
+            res
+        });
+
         let latestSlot = presence(effShowLatest, dockMotionSpec(), lp -> {
             let t3 = Build.tree();
             let wasRD3 = treeRootPaintDirty(t3);
-            let fullSlotH = () -> if (effShowTop()) btnH + 1.0 else btnH;
-            let divLine = when(effShowTop, () ->
+            let hasAbove = () -> effShowTop() || effShowMid();
+            let fullSlotH = () -> if (hasAbove()) btnH + 1.0 else btnH;
+            let divLine = when(hasAbove, () ->
                 emptyBox()
                     |> width(sz - 12.0)
                     |> height(1.0)
@@ -531,7 +607,7 @@ pub def scrollDockView(sp: ScrollDockSpec): View / {Build, Env} = {
             res
         });
 
-        let capsule = col([topSlot, latestSlot])
+        let capsule = col([topSlot, midSlot, latestSlot])
             |> width(sz)
             |> alignMid
             |> themeFloatingPillSurface

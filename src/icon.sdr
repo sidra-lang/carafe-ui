@@ -155,6 +155,9 @@ pub def iconChevronDown(): IconSpec =
 pub def iconChevronsUpDown(): IconSpec =
     iconPath("M8 9L12 5L16 9 M8 15L12 19L16 15")
 
+pub def iconChevronsDownUp(): IconSpec =
+    iconPath("M8 5L12 9L16 5 M8 19L12 15L16 19")
+
 pub def iconArrowLeft(): IconSpec =
     iconPath("M19 12H5 M11 6L5 12L11 18")
 
@@ -704,6 +707,7 @@ pub def allBuiltinIcons(): List (String, IconSpec) = [
     ("chevron-up", iconChevronUp()),
     ("chevron-down", iconChevronDown()),
     ("chevrons-up-down", iconChevronsUpDown()),
+    ("chevrons-down-up", iconChevronsDownUp()),
     ("arrow-left", iconArrowLeft()),
     ("arrow-right", iconArrowRight()),
     ("arrow-up", iconArrowUp()),

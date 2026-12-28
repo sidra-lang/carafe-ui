@@ -3053,9 +3053,12 @@ def testWave3Primitives(): Void = {
     let accOpen = signal(false);
     let sumH = cell 0.0;
     let showDockTop = signal(true);
+    let showDockMid = signal(true);
+    let midDisabled = signal(false);
     let showDockLatest = signal(true);
     let unread = signal(3);
     let latestClicks = cell 0;
+    let midClicks = cell 0;
     let topClicks = cell 0;
     let topAnchor = carafe.view.popoverAnchor();
     let lbCtrl = carafe_ui.media.lightboxController();
@@ -3094,6 +3097,14 @@ def testWave3Primitives(): Void = {
                 carafe_ui.stream.scrollDockSpec(() -> get(showDockLatest), () -> { latestClicks <- @latestClicks + 1 })
                     |> carafe_ui.stream.scrollDockUnread(() -> get(unread))
                     |> carafe_ui.stream.scrollDockLatestTestId("w3-dock-latest")
+                    |> carafe_ui.stream.scrollDockMidAction(
+                        () -> if (get(midDisabled)) carafe_ui.icon.iconChevronsUpDown() else carafe_ui.icon.iconChevronsDownUp(),
+                        () -> get(showDockMid),
+                        () -> { midClicks <- @midClicks + 1 },
+                        () -> "Collapse all",
+                        "w3-dock-mid"
+                    )
+                    |> carafe_ui.stream.scrollDockMidDisabled(() -> get(midDisabled))
                     |> carafe_ui.stream.scrollDockTopAction(topAnchor, iconMenu(), () -> get(showDockTop), () -> { topClicks <- @topClicks + 1 }, () -> "Outline", "w3-dock-top")
                     |> carafe_ui.stream.scrollDockTestId("w3-dock")
             ),
@@ -3142,11 +3153,18 @@ def testWave3Primitives(): Void = {
     let _ = testerStep(t);
     assert(match testerFindTag(t, "w3-acc-body") { Some(_) -> true, None -> false });
 
-    // Scroll dock actions
+    // Scroll dock actions (top + middle + latest, plus disabled middle guard)
     assert(testerClickTag(t, "w3-dock-top"));
+    assert(testerClickTag(t, "w3-dock-mid"));
     assert(testerClickTag(t, "w3-dock-latest"));
     let _ = testerStep(t);
-    assert(@topClicks == 1 && @latestClicks == 1);
+    assert(@topClicks == 1 && @midClicks == 1 && @latestClicks == 1);
+    midDisabled := true;
+    let _ = testerStep(t);
+    let _ = testerClickTag(t, "w3-dock-mid");
+    let _ = testerStep(t);
+    assert(@midClicks == 1);
+    midDisabled := false;
 
     // Collapsible doc block toggle
     assert(match testerFindTag(t, "w3-doc-toggle") { Some(_) -> true, None -> false });
