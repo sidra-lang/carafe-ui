@@ -165,7 +165,7 @@ pub def toastViewStyled(
         |> weight(500)
         |> ink(() -> {
             let th = useTheme();
-            if (isDanger) th.surfaces.dangerInk else th.surfaces.primaryInk
+            if (isDanger) th.surfaces.dangerInk else th.colors.ink
         })
         |> testId("kit-toast-message");
     let act = if (hasAction) {
@@ -176,9 +176,7 @@ pub def toastViewStyled(
                 |> weight(600)
                 |> ink(() -> {
                     let th = useTheme();
-                    if (isDanger) th.surfaces.dangerInk
-                    else if (th.colors.isDark) carafe.color.hex(0x255CC4)
-                    else carafe.color.hex(0x8BB8FF)
+                    if (isDanger) th.surfaces.dangerInk else th.colors.ink
                 }),
         ])
             |> height(() -> (useTheme()).metrics.controlSmH)
@@ -187,13 +185,13 @@ pub def toastViewStyled(
             |> justifyMid
             |> hoverBg(() -> {
                 let th = useTheme();
-                if (isDanger) th.surfaces.dangerBorder else withAlpha(th.surfaces.primaryInk, 28)
+                if (isDanger) th.surfaces.dangerHover else th.colors.surfaceHover
             })
             |> activeBg(() -> {
                 let th = useTheme();
-                if (isDanger) th.surfaces.dangerBorder else withAlpha(th.surfaces.primaryInk, 44)
+                if (isDanger) th.surfaces.dangerActive else th.colors.surfaceActive
             })
-            |> radius(6.0)
+            |> radius(T.radiusSm)
             |> cursor(CursorPointer)
             |> onClick(() -> {
                 dismiss();
@@ -212,9 +210,12 @@ pub def toastViewStyled(
         |> alignMid
         |> bg(() -> {
             let th = useTheme();
-            if (isDanger) th.surfaces.dangerSoft else th.surfaces.primary
+            if (isDanger) th.surfaces.dangerSoft else th.floating.panelBg
         })
-        |> border(if (isDanger) 1.0 else 0.0, () -> (useTheme()).surfaces.dangerBorder)
+        |> border(1.0, () -> {
+            let th = useTheme();
+            if (isDanger) th.surfaces.dangerBorder else th.floating.panelBorder
+        })
         |> radius(() -> if (hasAction) (useTheme()).metrics.radiusMd else (useTheme()).metrics.radiusSm)
         |> shadows(() -> (useTheme()).floating.panelShadows)
         |> pointerEvents(hasAction);
@@ -1075,7 +1076,7 @@ def buildMenuPanel(
                     |> minWidth(0.0)
                     |> maxLines(1)
                     |> size(T.fontSm)
-                    |> weight(450)
+                    |> weight(400)
                     |> ink(fgTok),
                 if (strLen(menuShortcutText) > 0)
                     dslText(menuShortcutText) |> maxLines(1) |> size(T.fontXs) |> ink(T.inkSubtle)
@@ -1089,7 +1090,7 @@ def buildMenuPanel(
                 |> bg(rowBg)
                 |> hoverBg(tok(th -> if (menuIsDisabled) transparent() else th.colors.surfaceHover))
                 |> activeBg(tok(th -> if (menuIsDisabled) transparent() else th.colors.surfaceActive))
-                |> radius(T.radiusSm)
+                |> radius(T.panelInnerRadius)
                 |> cursor(if (menuIsDisabled) CursorNotAllowed else CursorPointer)
                 |> onHover(h -> if (h && !menuIsDisabled) setActive(idx))
                 |> onClick(() -> {
@@ -1135,7 +1136,7 @@ def buildMenuPanel(
                 |> alignMid
                 |> bg(rowBg)
                 |> hoverBg(tok(th -> if (menuIsDisabled) transparent() else th.colors.surfaceHover))
-                |> radius(T.radiusSm)
+                |> radius(T.panelInnerRadius)
                 |> cursor(if (menuIsDisabled) CursorNotAllowed else CursorPointer)
                 |> onHover(h -> if (h && !menuIsDisabled) setActive(idx))
                 |> onClick(() -> if (menuCanActivate(true, menuIsDisabled)) menuOnToggle())
@@ -1177,7 +1178,7 @@ def buildMenuPanel(
                 |> alignMid
                 |> bg(rowBg)
                 |> hoverBg(tok(th -> if (menuIsDisabled) transparent() else th.colors.surfaceHover))
-                |> radius(T.radiusSm)
+                |> radius(T.panelInnerRadius)
                 |> cursor(if (menuIsDisabled) CursorNotAllowed else CursorPointer)
                 |> onHover(h -> if (h && !menuIsDisabled) setActive(idx))
                 |> onClick(() -> {
@@ -1217,7 +1218,7 @@ def buildMenuPanel(
                 |> alignMid
                 |> bg(rowBg)
                 |> hoverBg(tok(th -> if (menuIsDisabled) transparent() else th.colors.surfaceHover))
-                |> radius(T.radiusSm)
+                |> radius(T.panelInnerRadius)
                 |> cursor(if (menuIsDisabled) CursorNotAllowed else CursorPointer)
                 |> onHover(h -> if (h && !menuIsDisabled) setActive(idx))
                 |> onClick(() -> {
@@ -1247,7 +1248,7 @@ def buildMenuPanel(
                         |> padXY(10.0, 0.0)
                         |> alignMid
                         |> hoverBg(T.surfaceHover)
-                        |> radius(T.radiusSm)
+                        |> radius(T.panelInnerRadius)
                         |> cursor(CursorPointer)
                         |> onClick(closeSub)
                         |> testId("ui-menu-back")
@@ -1279,7 +1280,7 @@ def buildMenuPanel(
         |> testId(panelTid + "-scroll");
     let p0 = dslCol([scrollWrap])
         |> fillW
-        |> pad(5.0)
+        |> pad(4.0)
         |> alignStretch
         |> onKey(handleMenuKey)
         |> ariaRole("menu");

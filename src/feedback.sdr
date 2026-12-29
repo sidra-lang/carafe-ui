@@ -672,6 +672,7 @@ pub data AlertSpec {
     tone: AlertTone,
     isBanner: Bool,
     isCompact: Bool,
+    showAccentBar: Bool,
     showIcon: Bool,
     dotIcon: Bool,
     selectableBody: Bool,
@@ -697,6 +698,7 @@ pub def alertDyn(titleFn: () -> String): AlertSpec = AlertSpec {
     tone: AlertInfo,
     isBanner: false,
     isCompact: false,
+    showAccentBar: false,
     showIcon: true,
     dotIcon: false,
     selectableBody: false,
@@ -723,6 +725,8 @@ pub def alertWarning(sp: AlertSpec): AlertSpec = AlertSpec { ..sp, tone: AlertWa
 pub def alertDanger(sp: AlertSpec): AlertSpec = AlertSpec { ..sp, tone: AlertDanger }
 /// Compact single-row inline strip layout (semantic-tone title + inline trailing action).
 pub def alertCompact(sp: AlertSpec): AlertSpec = AlertSpec { ..sp, isCompact: true }
+/// Opt in to a subtle left accent bar on inline alerts (default is borderless/1px hairline).
+pub def alertAccentBar(flag: Bool): AlertSpec -> AlertSpec = sp -> AlertSpec { ..sp, showAccentBar: flag }
 pub def alertDotIcon(sp: AlertSpec): AlertSpec = AlertSpec { ..sp, showIcon: false, dotIcon: true }
 pub def alertSelectableBody(sp: AlertSpec): AlertSpec = AlertSpec { ..sp, selectableBody: true }
 pub def alertMonoBody(sp: AlertSpec): AlertSpec = AlertSpec { ..sp, monoBody: true }
@@ -768,9 +772,9 @@ def alertDefaultIcon(tone: AlertTone): IconSpec = match tone {
 }
 
 def alertBorderColor(th: Theme, tone: AlertTone): Color = match tone {
-    AlertInfo -> th.colors.accent,
-    AlertSuccess -> th.colors.success,
-    AlertWarning -> th.surfaces.warning,
+    AlertInfo -> withAlpha(th.colors.accent, 34),
+    AlertSuccess -> withAlpha(th.colors.success, 40),
+    AlertWarning -> withAlpha(th.surfaces.warning, 42),
     AlertDanger -> th.surfaces.dangerBorder,
 }
 
@@ -778,7 +782,7 @@ instance IntoView AlertSpec {
     def intoView(sp: AlertSpec): View / {Build, Env} = {
         let accentTok = tok(th -> match sp.customAccentFn { Some(f) -> f(), None -> alertAccentColor(th, sp.tone) });
         let bgTok = tok(th -> match sp.customBgFn { Some(f) -> f(), None -> alertBgColor(th, sp.tone) });
-        let borderTok = tok(th -> match sp.customAccentFn { Some(f) -> f(), None -> if (sp.isBanner) alertBorderColor(th, sp.tone) else alertAccentColor(th, sp.tone) });
+        let borderTok = tok(th -> match sp.customAccentFn { Some(f) -> withAlpha(f(), 44), None -> alertBorderColor(th, sp.tone) });
         let buildStrip = () -> {
             let icView = if (sp.showIcon) {
                 let spec = match sp.customIcon { Some(c) -> c, None -> alertDefaultIcon(sp.tone) };
@@ -875,14 +879,23 @@ instance IntoView AlertSpec {
                     |> bg(bgTok)
                     |> borderTRBL(0.0, 0.0, 1.0, 0.0, borderTok)
                     |> ariaRole(roleName)
-            } else {
+            } else if (sp.showAccentBar) {
                 row([
-                    emptyBox() |> width(3.0) |> fillH |> bg(borderTok),
+                    emptyBox() |> width(2.5) |> fillH |> bg(accentTok),
                     innerContent,
                 ])
                     |> fillW
                     |> alignStretch
                     |> bg(bgTok)
+                    |> radius(T.radiusMd)
+                    |> clip
+                    |> ariaRole(roleName)
+            } else {
+                row([innerContent])
+                    |> fillW
+                    |> alignStretch
+                    |> bg(bgTok)
+                    |> border(1.0, borderTok)
                     |> radius(T.radiusMd)
                     |> clip
                     |> ariaRole(roleName)

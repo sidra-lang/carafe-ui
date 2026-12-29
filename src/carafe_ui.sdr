@@ -4,7 +4,7 @@
 
 pub use carafe_ui.icon.{
     IconSpec, iconPath, iconFilled, iconFillStroke, withStrokeWidth, withViewBox,
-    icon, iconSize, strokeWidth, allBuiltinIcons,
+    iconOpticalStroke, icon, iconSize, strokeWidth, allBuiltinIcons,
     iconChevronLeft, iconChevronRight, iconChevronUp, iconChevronDown, iconChevronsUpDown, iconChevronsDownUp,
     iconArrowLeft, iconArrowRight, iconArrowUp, iconArrowDown, iconArrowUpRight, iconExternalLink,
     iconHome, iconCompass, iconMap, iconMapPin, iconGlobe,
@@ -44,16 +44,17 @@ pub use carafe_ui.icon.{
 }
 pub use carafe_ui.theme.{
     Theme, ThemeColors, ThemeSurfaces, ThemeFloating, ThemeMetrics, ThemeTypography, ThemeMotion, ThemeStyle,
-    themeLight, themeDark, themeLightHighContrast, themeDarkHighContrast,
+    themeLight, themeDark, themeIndigoLight, themeIndigoDark, themeIndigo,
+    themeLightHighContrast, themeDarkHighContrast,
     defaultThemeLight, defaultThemeDark, defaultThemeLightHighContrast, defaultThemeDarkHighContrast,
-    themeFor, themeForA11y, themeFrom, themeMetricsFor, themeTypographyFromMetrics, defaultThemeMotion, defaultThemeStyle,
+    themeFor, themeForA11y, themeFrom, themeMetricsFor, concentricRadius, themeTypographyFromMetrics, defaultThemeMotion, defaultThemeStyle,
     theme, themeSignal, setDarkTheme,
     highContrastSignal, themeHighContrast, setHighContrast,
     reducedMotionSignal, themeReducedMotion, setThemeReducedMotion,
     ThemeScale, ScaleCompact, ScaleTouch,
     themeScaleBucketForSizeClass, touchTargetMinPx, controlScaleValid,
     isTouchScale, themeScaleForSizeClass, themeScaleForWidth,
-    TabStyle, TabUnderline, TabPill, TabBoxed,
+    TabStyle, TabUnderline, TabPill, TabBoxed, TabGhostPill,
     RowStyle, RowHairline, RowNone, RowInset,
     FieldStyle, FieldPlain, FieldSubtle, FieldOutlined, FieldUnderline,
     withThemeScale, withTabStyle, withRowStyle, withFieldStyle, withButtonBorder, withFloating,
@@ -88,9 +89,9 @@ pub use carafe_ui.markdown.{
     inlineSvgFrameView, richMarkdownHooks, cachedParseMarkdownWith, richMarkdownView
 }
 pub use carafe_ui.chart.{
-    ChartTone, ToneAuto, ToneBlue, ToneGreen, ToneAmber, TonePurple, ToneRed, ToneOrange, ToneMuted,
+    ChartTone, ToneAuto, ToneBlue, ToneGreen, ToneAmber, TonePurple, ToneRed, ToneOrange, ToneMuted, ToneMutedInk,
     ChartSeries, ChartItem, ScatterPoint, ScatterSeries, chartToneColor,
-    sparkline, barChart, hbarChart, lineChart, areaChart, donutChart, scatterChart
+    sparkline, dotMatrixChart, barChart, hbarChart, lineChart, areaChart, donutChart, scatterChart
 }
 pub use carafe_ui.form.{
     Choice, Form, FormVal, tabs, choicePicker, form, choiceTag, choiceNames, hmrChoice,
@@ -133,14 +134,14 @@ pub use carafe_ui.ui.{
     TextFieldSpec, textField, textFieldDyn, searchField, bareTextInput,
     multiline, autoGrow, fieldStyle, fieldMono, fieldSubmitOnEnter, fieldEnterKeyHint, fieldOnSubmit, fieldFocus, clearable, onClear, leadingIcon, fieldInputTestId, fieldClearTestId, fieldMinH, fieldMaxH, fieldHeight, fieldFontSize,
     ListRowSpec, listRow, listRowDyn, subtitle, subtitleDyn, metaText, metaTextDyn, rowBadge, rowBadgeDyn, leading, trailing, rowDivider, rowSelected, rowPress,
-    TabItem, tabItem, tabItemDyn, tabItemCount, tabItemWith, TabRenderState, headlessTabs, headlessTabsOn,
+    TabItem, tabItem, tabItemIcon, tabItemDyn, tabItemCount, tabItemWith, tabWithIcon, TabRenderState, headlessTabs, headlessTabsOn,
     SegmentedTabsSpec, segmentedTabs, segmentedTabsOn, tabStyle, tabFit, tabEqualWidth, tabCompact,
-    section, sectionDyn,
+    section, sectionDyn, sectionWithTrailing, sectionDivider, countLabel,
     EmptyStateSpec, emptyState, emptyStateDyn, emptySubtitle, emptySubtitleDyn, emptyIcon, emptyAction,
     BadgeTone, BadgeNeutral, BadgeAccent, BadgeSuccess, BadgeWarning, BadgeDanger,
-    BadgeSpec, badge, badgeDyn, badgeAccent, badgeSuccess, badgeWarning, badgeDanger, badgeDot, badgeBorderless, badgeColors, badgeDotColor, badgeRadius,
+    BadgeSpec, badge, badgeDyn, badgeAccent, badgeSuccess, badgeWarning, badgeDanger, badgeDot, badgeBorderless, badgeBordered, badgeTabular, badgeColors, badgeDotColor, badgeRadius,
     AsyncState, AsyncLoading, AsyncError, AsyncEmpty, AsyncReady, asyncListState, asyncSwitch, asyncSwitchLive, asyncView,
-    disclosure, heading, mutedText, selectableText, divider, card,
+    disclosure, heading, displayNumber, eyebrow, mutedText, selectableText, divider, card, surfaceGroup, surfaceGroupCard,
     checkbox, toggle, toggleOn, stepperInt, stepperFloat, segmented, kbd, splitPane
 }
 pub use carafe_ui.a11y.{
@@ -166,7 +167,7 @@ pub use carafe_ui.feedback.{
     SkeletonSpec, skeleton, skeletonLine, skeletonCircle, skeletonFillW, skeletonRadius, skeletonColorFn, skeletonAnimated, skeletonTestId, skeletonLines, skeletonPulseGroup,
     AlertTone, AlertInfo, AlertSuccess, AlertWarning, AlertDanger,
     AlertSpec, alert, alertDyn, banner,
-    alertTone, alertInfo, alertSuccess, alertWarning, alertDanger, alertCompact, alertDotIcon, alertSelectableBody, alertMonoBody, alertCustomColors,
+    alertTone, alertInfo, alertSuccess, alertWarning, alertDanger, alertCompact, alertAccentBar, alertDotIcon, alertSelectableBody, alertMonoBody, alertCustomColors,
     alertDescription, alertDescriptionDyn, alertIcon, alertHideIcon,
     alertAction, alertActionView, alertDismissible, alertOpen, alertTestId
 }
@@ -208,13 +209,13 @@ pub use carafe_ui.data_table.{
     DataColumn, dataColumn, dataColumnGrow, colAlign, colAlignCenter, colAlignRight, colMinWidth, colWidth, colGrow, colSortable, colTestId,
     tableClampColIdx, tableSortIndexValid, tableNextSortState, tableClampColWidth, tableEffectiveCmp, sortTableRows,
     DataTableSpec, dataTable, dataTableOn, tableSortState, tableSingleSelect, tableMultiSelect, tableShowCheckboxes,
-    tableRowHeight, tableHeaderHeight, tableHeight, tableStriped, tableLoading, tableEmpty, tableEmptyView,
+    tableRowHeight, tableHeaderHeight, tableHeight, tableStriped, tableBorderless, tableLoading, tableEmpty, tableEmptyView,
     tableScrollController, tableOnRowClick, tableTestId
 }
 pub use carafe_ui.tree_view.{
-    TreeNodeData, FlatTreeRow, treeLeaf, treeBranch, treeNodeIcon, treeNodeDisabled, treeNodeTestId,
+    TreeNodeData, FlatTreeRow, treeLeaf, treeBranch, treeGroup, treeNodeIcon, treeNodeCount, treeNodeStatusDot, treeNodeDisabled, treeNodeTestId,
     treeClampDepth, treeIndentPxInt, treeSafeIndex, treeParentTargetIdx, flattenTree,
-    TreeViewSpec, treeView, treeSelected, treeOnSelect, treeIndent, treeMaxDepth, treeRowHeight, treeAriaLabel, treeTestId
+    TreeViewSpec, treeView, treeSelected, treeOnSelect, treeIndent, treeMaxDepth, treeRowHeight, treeShowGuides, treeAriaLabel, treeTestId
 }
 pub use carafe_ui.command_palette.{
     CommandItem, PaletteEntry, PaletteHeader, PaletteCommand,
@@ -281,7 +282,7 @@ pub use carafe_ui.media.{
     imageThumbCardView, imageGalleryGridView
 }
 pub use carafe_ui.structure.{
-    AccordionMode, AccordionSingle, AccordionMultiple,
+    AccordionMode, AccordionSingle, AccordionMultiple, rotatingChevron,
     AccordionItem, accordionItem, accSubtitle, accIcon, accDisabled, accTestId, accordionNextExpanded,
     AccordionSpec, accordion, accordionOn, accordionMode, accordionSingle, accordionMultiple, accordionBordered, accordionTestId,
     CollapsibleSpec, collapsible, collapsibleOn, collapsibleSpec, collapsibleBordered, collapsibleTestId,
@@ -290,7 +291,7 @@ pub use carafe_ui.structure.{
     AvatarSpec, avatar, avatarInitials, avatarIcon, avatarSize, avatarSm, avatarMd, avatarLg, avatarSizePx, avatarFontSize, avatarRadius, avatarBg, avatarInk, avatarBgFn, avatarInkFn, avatarBorderless, avatarTestId,
     AvatarGroupSpec, avatarGroup, avatarGroupMax, avatarGroupSize, avatarGroupGap, avatarGroupTestId,
     TagTone, TagNeutral, TagAccent, TagSuccess, TagWarning, TagDanger,
-    TagSpec, tag, tagDyn, chip, chipDyn, tagTone, tagAccent, tagSuccess, tagWarning, tagDanger, tagIcon, tagClosable, tagSelected, tagOnClick, tagDisabled, tagTestId,
+    TagSpec, tag, tagDyn, chip, chipDyn, tagTone, tagAccent, tagSuccess, tagWarning, tagDanger, tagIcon, tagClosable, tagSelected, tagOnClick, tagDisabled, tagBordered, tagBorderless, tagTestId,
     BreadcrumbItem, breadcrumbItem, breadcrumbCurrent, bcIcon, bcTestId,
     breadcrumbShouldCollapse, breadcrumbTailStart,
     BreadcrumbSpec, breadcrumb, breadcrumbSeparator, breadcrumbMaxVisible, breadcrumbTestId,

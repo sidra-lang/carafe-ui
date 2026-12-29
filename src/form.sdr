@@ -36,6 +36,7 @@ use carafe_ui.icon.{iconEye, iconEyeOff}
 use carafe_ui.a11y.{ariaRole, ariaInvalid, focusVisibleRing}
 use carafe_ui.ui.{
     IntoView, intoView, DisableTarget, disabled, disabledVal,
+    TabItem, tabItemWith, segmentedTabs,
     toggle, textField, textFieldDyn, bareTextInput, fieldStyle, fieldFocus, fieldSubmitOnEnter, fieldEnterKeyHint, fieldOnSubmit, fieldInputTestId, fieldHeight, fieldFontSize,
     iconButton, ghost, sm, ariaLabelOf, stepperInt, stepperFloat, segmented, mutedText
 }
@@ -103,39 +104,18 @@ pub def (Choice a) => hmrChoice(key: String, init: a): Signal a =
     hmrSignal(key, init, v -> choiceTag(v), s -> choiceFromTag(s))
 
 /// One-line auto-derived crisp flat TabBar from any `data MyTab : Eq, Choice { ... }`!
+/// Delegates directly to `carafe_ui.ui.segmentedTabs` for unified theming, roving keyboard navigation, and spring motion.
 pub def (Choice a, Eq a) => tabs(active: Signal a): View / {Build, Env} = {
     let names = choiceNames(peek(active));
-    let items = buildList(() -> {
-        for name in names {
-            let optVal: Option a = choiceFromTag(name);
-            match optVal {
-                Some(tabVal) -> emit(
-                    row([
-                        text(name)
-                            |> size(tok(th -> if (isTouchScale(th)) th.typography.fontMd else 13.5))
-                            |> weight(600)
-                            |> ink(() -> if (get(active) == tabVal) theme().accent else theme().inkMuted),
-                    ])
-                        |> minHeight(T.tabH)
-                        |> padXY(14.0, 6.0)
-                        |> alignMid
-                        |> justifyMid
-                        |> bg(() -> if (get(active) == tabVal) theme().surface else transparent())
-                        |> hoverBg(T.surfaceHover)
-                        |> borderTRBL(0.0, 0.0, 2.0, 0.0, () ->
-                            if (get(active) == tabVal) theme().accent else transparent()
-                        )
-                        |> onClick(() -> active := tabVal)
-                        |> testId("tab:" + name)
-                ),
-                None -> (),
-            }
+    let tabItems: Vec (TabItem a) = vecNew();
+    for name in names {
+        let optVal: Option a = choiceFromTag(name);
+        match optVal {
+            Some(tabVal) -> vecPush(tabItems, tabItemWith(tabVal, () -> name, () -> None, "tab:" + name)),
+            None -> (),
         }
-    });
-    row(items)
-        |> fillW
-        |> gap(2.0)
-        |> borderTRBL(0.0, 0.0, 1.0, 0.0, T.line)
+    };
+    intoView(segmentedTabs(vecToList(tabItems), active))
 }
 
 /// One-line auto-derived Segmented Picker from any `Choice` enum!

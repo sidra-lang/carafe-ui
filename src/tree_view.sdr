@@ -17,28 +17,30 @@ use std.control.{(|>)}
 use std.list.{listLen, listNth, listAppend}
 use std.vec.{Vec, vecNew, vecPush, vecToList}
 use std.str.intToStr
-use carafe.geom.{CursorPointer, CursorNotAllowed, maxFloat}
-use carafe.color.transparent
+use carafe.geom.{CursorPointer, CursorNotAllowed, Rect, maxFloat}
+use carafe.color.{Color, transparent}
+use carafe.paint.{Painter, drawLine}
 use carafe.reactive.Env
 use carafe.signal.{Signal, signal, get, set, peek, setEq, (:=)}
-use carafe.tree.{TreeNode, setNodeFocusable, setTreeFocusedId}
+use carafe.tree.{TreeNode, setNodeFocusable, setTreeFocusedId, setNodeCustomPaint, setNodeCustomPaintCacheable, markNodePaintDirty}
 use carafe.view.{
     View, withNode,
-    fillW, growW, width, height, minWidth, minHeight,
-    pad, padXY, padTRBL, gap, alignMid, alignStretch, justifyMid, clip,
+    fillW, fillH, growW, width, height, minWidth, minHeight,
+    pad, padXY, padTRBL, gap, alignMid, alignStretch, justifyMid, clip, pointerEvents,
     bg, hoverBg, border, radius, opacity,
-    size, weight, maxLines, ink, cursor, ariaLabel,
+    size, weight, tabularNums, maxLines, ink, cursor, ariaLabel,
     onClick, onKey, testId
 }
-use carafe.dsl.{Build, empty, emptyBox, col, row, text, when, switchView, buildList, emit}
-use carafe_ui.theme.{T, tok}
+use carafe.dsl.{Build, empty, emptyBox, col, row, stack, text, when, switchView, buildList, emit}
+use carafe_ui.theme.{T, tok, useTheme}
 use carafe_ui.icon.{IconSpec, icon, iconSize, iconChevronRight, iconChevronDown}
+use carafe_ui.structure.{rotatingChevron}
 use carafe_ui.a11y.{
     RovingVertical, RovingClamp,
     rovingController, rovingSetEnabledFn, rovingSetCount, rovingSetActive, rovingActiveIndex,
     rovingHandleKey, ariaRole, ariaExpanded, ariaSelected, focusVisibleRing
 }
-use carafe_ui.ui.{IntoView, intoView}
+use carafe_ui.ui.{IntoView, intoView, countLabel}
 
 // ============================================================================
 // Core Tree Types & Spec-First Verified Kernels
@@ -50,6 +52,9 @@ pub data TreeNodeData a {
     nodeLabel: String,
     nodeValue: a,
     nodeIconSpec: Option IconSpec,
+    nodeCountOpt: Option Int,
+    nodeDotColorOpt: Option Color,
+    nodeIsGroup: Bool,
     nodeChildren: List (TreeNodeData a),
     nodeDisabled: Bool,
     nodeTid: String,
@@ -61,7 +66,11 @@ pub data FlatTreeRow a {
     rowLabel: String,
     rowValue: a,
     rowIconSpec: Option IconSpec,
+    rowCountOpt: Option Int,
+    rowDotColorOpt: Option Color,
+    rowIsGroup: Bool,
     rowDepth: Int,
+    rowIsLastChild: Bool,
     rowHasChildren: Bool,
     rowExpanded: Bool,
     rowDisabled: Bool,
@@ -75,6 +84,9 @@ pub def treeLeaf(key: String, label: String, value: a): TreeNodeData a = TreeNod
     nodeLabel: label,
     nodeValue: value,
     nodeIconSpec: None,
+    nodeCountOpt: None,
+    nodeDotColorOpt: None,
+    nodeIsGroup: false,
     nodeChildren: Nil,
     nodeDisabled: false,
     nodeTid: "",
@@ -87,12 +99,32 @@ pub def treeBranch(key: String, label: String, value: a, children: List (TreeNod
         nodeLabel: label,
         nodeValue: value,
         nodeIconSpec: None,
+        nodeCountOpt: None,
+        nodeDotColorOpt: None,
+        nodeIsGroup: false,
+        nodeChildren: children,
+        nodeDisabled: false,
+        nodeTid: "",
+    }
+
+/// Construct a quiet Sentence Case collapsible section group header (`Transactions ⌄`) for navigation sidebars.
+pub def treeGroup(key: String, label: String, value: a, children: List (TreeNodeData a)): TreeNodeData a =
+    TreeNodeData {
+        nodeKey: key,
+        nodeLabel: label,
+        nodeValue: value,
+        nodeIconSpec: None,
+        nodeCountOpt: None,
+        nodeDotColorOpt: None,
+        nodeIsGroup: true,
         nodeChildren: children,
         nodeDisabled: false,
         nodeTid: "",
     }
 
 pub def treeNodeIcon(ic: IconSpec): TreeNodeData a -> TreeNodeData a = n -> TreeNodeData { ..n, nodeIconSpec: Some(ic) }
+pub def treeNodeCount(cnt: Int): TreeNodeData a -> TreeNodeData a = n -> TreeNodeData { ..n, nodeCountOpt: Some(cnt) }
+pub def treeNodeStatusDot(c: Color): TreeNodeData a -> TreeNodeData a = n -> TreeNodeData { ..n, nodeDotColorOpt: Some(c) }
 pub def treeNodeDisabled(flag: Bool): TreeNodeData a -> TreeNodeData a = n -> TreeNodeData { ..n, nodeDisabled: flag }
 pub def treeNodeTestId(tid: String): TreeNodeData a -> TreeNodeData a = n -> TreeNodeData { ..n, nodeTid: tid }
 
@@ -174,7 +206,10 @@ def flattenInto(
     parentKey: Option String,
     out: Vec (FlatTreeRow a)
 ): Void = {
+    let total = listLen(nodes);
+    let idx = cell 0;
     for n in nodes {
+        let isLast = @idx == total - 1;
         let hasKids = listLen(n.nodeChildren) > 0;
         let isExp = hasKids && strListContains(expandedKeys, n.nodeKey);
         vecPush(out, FlatTreeRow {
@@ -182,7 +217,11 @@ def flattenInto(
             rowLabel: n.nodeLabel,
             rowValue: n.nodeValue,
             rowIconSpec: n.nodeIconSpec,
+            rowCountOpt: n.nodeCountOpt,
+            rowDotColorOpt: n.nodeDotColorOpt,
+            rowIsGroup: n.nodeIsGroup,
             rowDepth: treeClampDepth(depth, maxDepth),
+            rowIsLastChild: isLast,
             rowHasChildren: hasKids,
             rowExpanded: isExp,
             rowDisabled: n.nodeDisabled,
@@ -190,8 +229,10 @@ def flattenInto(
             rowTid: n.nodeTid,
         });
         if (isExp) {
-            flattenInto(n.nodeChildren, expandedKeys, depth + 1, maxDepth, Some(n.nodeKey), out)
-        }
+            let childDepth = if (n.nodeIsGroup) depth else depth + 1;
+            flattenInto(n.nodeChildren, expandedKeys, childDepth, maxDepth, Some(n.nodeKey), out)
+        };
+        idx <- @idx + 1
     }
 }
 
@@ -236,6 +277,7 @@ pub data TreeViewSpec a {
     indentStepPx: Int,
     maxIndentDepth: Int,
     rowH: Float,
+    showGuides: Bool,
     ariaLbl: String,
     tid: String,
 }
@@ -253,6 +295,7 @@ pub def treeView(
     indentStepPx: 18,
     maxIndentDepth: 12,
     rowH: 30.0,
+    showGuides: false,
     ariaLbl: "Tree view",
     tid: "ui-treeview",
 }
@@ -271,6 +314,10 @@ pub def treeMaxDepth(d: Int): TreeViewSpec a -> TreeViewSpec a =
 
 pub def treeRowHeight(h: Float): TreeViewSpec a -> TreeViewSpec a =
     sp -> TreeViewSpec { ..sp, rowH: maxFloat(22.0, h) }
+
+/// Toggle 1px rounded L-shaped hierarchy guide lines connecting nested child rows to their parent axis.
+pub def treeShowGuides(flag: Bool): TreeViewSpec a -> TreeViewSpec a =
+    sp -> TreeViewSpec { ..sp, showGuides: flag }
 
 pub def treeAriaLabel(lbl: String): TreeViewSpec a -> TreeViewSpec a =
     sp -> TreeViewSpec { ..sp, ariaLbl: lbl }
@@ -386,9 +433,9 @@ instance IntoView (TreeViewSpec a) {
                         None -> false,
                     };
                     let isActFn = () -> rovingActiveIndex(rc) == rowIdx;
+                    let isExpFn = () -> strListContains(get(sp.expandedSig), rKey);
                     let chevron = if (fr.rowHasChildren) {
-                        let ic = if (fr.rowExpanded) iconChevronDown() else iconChevronRight();
-                        row([icon(ic) |> iconSize(13.0) |> ink(T.inkMuted)])
+                        row([rotatingChevron(isExpFn, 13.0, () -> (useTheme()).colors.inkMuted)])
                             |> width(18.0)
                             |> height(18.0)
                             |> alignMid
@@ -408,50 +455,128 @@ instance IntoView (TreeViewSpec a) {
                         emptyBox() |> width(18.0) |> height(18.0)
                     };
                     let leadIcon = match fr.rowIconSpec {
-                        Some(ic) -> icon(ic) |> iconSize(14.0) |> ink(if (dis) T.inkSubtle else T.inkMuted),
+                        Some(ic) -> row([
+                            icon(ic) |> iconSize(15.0) |> ink(if (dis) T.inkSubtle else tok(th -> if (isSelFn()) th.colors.ink else th.colors.inkMuted)),
+                        ]) |> width(16.0) |> height(16.0) |> alignMid |> justifyMid,
                         None -> empty(),
                     };
-                    let r0 = row([
-                        chevron,
-                        leadIcon,
-                        text(fr.rowLabel)
-                            |> growW(1.0)
-                            |> minWidth(0.0)
-                            |> maxLines(1)
-                            |> size(T.fontSm)
-                            |> weight(if (isSelFn()) 600 else 450)
-                            |> ink(tok(th ->
-                                if (dis) th.colors.inkSubtle
-                                else if (isSelFn()) th.colors.ink
-                                else th.colors.ink
-                            )),
-                    ])
-                        |> fillW
-                        |> height(sp.rowH)
-                        |> padTRBL(0.0, 8.0, 0.0, 6.0 + indentPx)
-                        |> gap(4.0)
-                        |> alignMid
-                        |> bg(tok(th ->
-                            if (isSelFn()) th.surfaces.surfaceSelected
-                            else if (!dis && isActFn()) th.colors.surfaceHover
-                            else transparent()
-                        ))
-                        |> hoverBg(tok(th -> if (dis) transparent() else th.colors.surfaceHover))
-                        |> focusVisibleRing
-                        |> radius(T.radiusSm)
-                        |> opacity(if (dis) 0.55 else 1.0)
-                        |> cursor(if (dis) CursorNotAllowed else CursorPointer)
-                        |> onClick(() -> {
-                            if (!dis) {
-                                rovingSetActive(rc, rowIdx);
-                                focusRoot();
-                                selectRow(fr)
-                            }
+                    let trailCount = match fr.rowCountOpt {
+                        Some(cnt) -> countLabel(cnt),
+                        None -> empty(),
+                    };
+                    let trailDot = match fr.rowDotColorOpt {
+                        Some(dotC) -> emptyBox() |> width(6.0) |> height(6.0) |> radius(3.0) |> bg(dotC),
+                        None -> empty(),
+                    };
+                    let guideOverlay = if (sp.showGuides && fr.rowDepth > 0 && !(fr.rowIsGroup)) {
+                        let depthNow = fr.rowDepth;
+                        let stepF = intToFloat(sp.indentStepPx);
+                        let isLast = fr.rowIsLastChild;
+                        let gCanvas = emptyBox() |> fillW |> height(sp.rowH) |> pointerEvents(false);
+                        withNode(gCanvas, (gn: TreeNode) -> {
+                            setNodeCustomPaint(gn, Some((p: Painter, inner: Rect) -> {
+                                let lineCol = (useTheme()).surfaces.borderSubtle;
+                                let midY = inner.y + inner.h * 0.5;
+                                let d = cell 1;
+                                while (@d <= depthNow) {
+                                    let gx = inner.x + 15.0 + intToFloat(@d - 1) * stepF;
+                                    if (@d == depthNow) {
+                                        let bendR = 4.0;
+                                        let armEnd = gx + maxFloat(6.0, stepF * 0.55);
+                                        if (isLast) {
+                                            drawLine(p, gx, inner.y, gx, maxFloat(inner.y, midY - bendR), 1.0, lineCol);
+                                            drawLine(p, gx, maxFloat(inner.y, midY - bendR), gx + bendR, midY, 1.0, lineCol);
+                                            drawLine(p, gx + bendR, midY, armEnd, midY, 1.0, lineCol)
+                                        } else {
+                                            drawLine(p, gx, inner.y, gx, inner.y + inner.h, 1.0, lineCol);
+                                            drawLine(p, gx, midY, armEnd, midY, 1.0, lineCol)
+                                        }
+                                    } else {
+                                        drawLine(p, gx, inner.y, gx, inner.y + inner.h, 1.0, lineCol)
+                                    };
+                                    d <- @d + 1
+                                }
+                            }));
+                            setNodeCustomPaintCacheable(gn, false);
+                            markNodePaintDirty(gCanvas.tree, gCanvas.id)
                         })
-                        |> onKey(handleKey)
-                        |> ariaLabel(fr.rowLabel)
-                        |> ariaRole("treeitem")
-                        |> ariaSelected(isSelFn);
+                    } else empty();
+                    let r0 = if (fr.rowIsGroup) {
+                        row([
+                            text(fr.rowLabel)
+                                |> maxLines(1)
+                                |> size(T.fontXs)
+                                |> weight(500)
+                                |> ink(T.inkSubtle),
+                            if (fr.rowHasChildren) rotatingChevron(isExpFn, 11.5, () -> (useTheme()).colors.inkSubtle) else empty(),
+                        ])
+                            |> fillW
+                            |> height(maxFloat(26.0, sp.rowH - 2.0))
+                            |> padTRBL(4.0, 8.0, 2.0, 8.0 + indentPx)
+                            |> gap(4.0)
+                            |> alignMid
+                            |> hoverBg(tok(th -> if (dis) transparent() else th.colors.surfaceHover))
+                            |> focusVisibleRing
+                            |> radius(T.radiusSm)
+                            |> cursor(if (dis) CursorNotAllowed else CursorPointer)
+                            |> onClick(() -> {
+                                if (!dis) {
+                                    rovingSetActive(rc, rowIdx);
+                                    focusRoot();
+                                    set(sp.expandedSig, strListToggle(peek(sp.expandedSig), rKey))
+                                }
+                            })
+                            |> onKey(handleKey)
+                            |> ariaLabel(fr.rowLabel)
+                            |> ariaRole("treeitem")
+                    } else {
+                        let contentRow = row([
+                            chevron,
+                            leadIcon,
+                            text(fr.rowLabel)
+                                |> growW(1.0)
+                                |> minWidth(0.0)
+                                |> maxLines(1)
+                                |> size(T.fontSm)
+                                |> weight(500)
+                                |> ink(tok(th ->
+                                    if (dis) th.colors.inkSubtle
+                                    else if (isSelFn()) th.colors.ink
+                                    else th.colors.inkMuted
+                                )),
+                            trailCount,
+                            trailDot,
+                        ])
+                            |> fillW
+                            |> height(sp.rowH)
+                            |> padTRBL(0.0, 8.0, 0.0, 6.0 + indentPx)
+                            |> gap(8.0)
+                            |> alignMid
+                            |> bg(tok(th ->
+                                if (isSelFn()) th.surfaces.surfaceSelected
+                                else if (!dis && isActFn()) th.colors.surfaceHover
+                                else transparent()
+                            ))
+                            |> hoverBg(tok(th -> if (dis) transparent() else th.colors.surfaceHover))
+                            |> focusVisibleRing
+                            |> radius(T.radiusSm)
+                            |> opacity(if (dis) 0.55 else 1.0)
+                            |> cursor(if (dis) CursorNotAllowed else CursorPointer)
+                            |> onClick(() -> {
+                                if (!dis) {
+                                    rovingSetActive(rc, rowIdx);
+                                    focusRoot();
+                                    selectRow(fr)
+                                }
+                            })
+                            |> onKey(handleKey)
+                            |> ariaLabel(fr.rowLabel)
+                            |> ariaRole("treeitem")
+                            |> ariaSelected(isSelFn);
+                        if (sp.showGuides && fr.rowDepth > 0) {
+                            stack([guideOverlay, contentRow]) |> fillW |> height(sp.rowH)
+                        } else contentRow
+                    };
                     let r1 = if (fr.rowHasChildren) r0 |> ariaExpanded(() -> fr.rowExpanded) else r0;
                     let r2 = if (strLen(fr.rowTid) > 0) r1 |> testId(fr.rowTid)
                         else r1 |> testId(sp.tid + "-item-" + rKey);

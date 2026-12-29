@@ -203,7 +203,7 @@ def renderOptionRow(
                 |> fillW
                 |> maxLines(1)
                 |> size(T.fontSm)
-                |> weight(if (isSelected()) 600 else 450)
+                |> weight(500)
                 |> ink(fgTok),
             if (strLen(opt.optDesc) > 0)
                 text(opt.optDesc)
@@ -224,7 +224,7 @@ def renderOptionRow(
         |> alignMid
         |> bg(bgTok)
         |> hoverBg(tok(th -> if (dis) transparent() else th.colors.surfaceHover))
-        |> radius(T.radiusSm)
+        |> radius(T.panelInnerRadius)
         |> cursor(if (dis) CursorNotAllowed else CursorPointer)
         |> onHover(h -> if (h && !dis) onHoverIdx(idx))
         |> onClick(() -> if (!dis) onPick())
@@ -434,7 +434,7 @@ instance (Eq a) => IntoView (SelectSpec a) {
             let panel0 = col(rows)
                 |> fillW
                 |> maxHeight(maxListH)
-                |> pad(5.0)
+                |> pad(4.0)
                 |> gap(2.0)
                 |> alignStretch
                 |> onKey(handlePanelKey)

@@ -328,6 +328,7 @@ pub data DataTableSpec a k {
     headerH: Float,
     bodyH: Float,
     striped: Bool,
+    borderless: Bool,
     loadingFn: () -> Bool,
     emptyTitle: String,
     emptySub: String,
@@ -364,6 +365,7 @@ pub def (Eq a, Eq k, Hash k) => dataTableOn(
     headerH: 36.0,
     bodyH: 320.0,
     striped: false,
+    borderless: false,
     loadingFn: () -> false,
     emptyTitle: "No rows",
     emptySub: "",
@@ -396,6 +398,11 @@ pub def tableHeight(h: Float): DataTableSpec a k -> DataTableSpec a k =
 
 pub def tableStriped(sp: DataTableSpec a k): DataTableSpec a k =
     DataTableSpec { ..sp, striped: true }
+
+/// Frameless table variant: removes outer container box border and uses a transparent header row
+/// separated by a crisp 1px bottom hairline.
+pub def tableBorderless(sp: DataTableSpec a k): DataTableSpec a k =
+    DataTableSpec { ..sp, borderless: true }
 
 pub def tableLoading(flag: () -> Bool): DataTableSpec a k -> DataTableSpec a k =
     sp -> DataTableSpec { ..sp, loadingFn: flag }
@@ -531,10 +538,10 @@ instance (Eq a, Eq k, Hash k) => IntoView (DataTableSpec a k) {
                     text(c.colTitle)
                         |> maxLines(1)
                         |> size(T.fontXs)
-                        |> weight(600)
+                        |> weight(500)
                         |> ink(tok(th ->
                             if (canSort && (get(sortSig)).colIdx == colIndex && (get(sortSig)).dir != SortNone) th.colors.ink
-                            else th.colors.inkMuted
+                            else th.colors.inkSubtle
                         )),
                     sortArrow,
                 ])
@@ -574,24 +581,44 @@ instance (Eq a, Eq k, Hash k) => IntoView (DataTableSpec a k) {
             |> fillW
             |> height(sp.headerH)
             |> alignMid
-            |> bg(T.surfaceSubtle)
+            |> bg(if (sp.borderless) tok(_ -> transparent()) else T.surfaceSubtle)
             |> borderTRBL(0.0, 0.0, 1.0, 0.0, T.line)
             |> ariaRole("row")
             |> testId(sp.tid + "-header");
 
-        // Virtualized scrolling body
+        // Virtualized scrolling body (attach row index for alternating `striped` shading)
+        let indexedRowsFn = () -> {
+            let sorted = sortedRowsFn();
+            let out: Vec (Int, a) = vecNew();
+            let idx = cell 0;
+            for r in sorted {
+                vecPush(out, (@idx, r));
+                idx <- @idx + 1
+            };
+            vecToList(out)
+        };
         let baseSpec = fixedVirtualListSpec(sp.rowH);
         let vlSpec = VirtualListSpec {
             ..baseSpec,
             shortPassThroughMax: 0,
             controller: sp.scrollCtrl,
         };
-        let renderRow = (rowSig: Signal a) -> {
-            let rkFn = () -> (sp.keyFn)(get(rowSig));
+        let renderRow = (rowSig: Signal (Int, a)) -> {
+            let rkFn = () -> {
+                let (_, item) = get(rowSig);
+                (sp.keyFn)(item)
+            };
+            let isOddFn = () -> {
+                let (idx, _) = get(rowSig);
+                (idx % 2) == 1
+            };
             let selFn = () -> isRowSelected(rkFn());
             let cells = buildList(() -> {
                 if (sp.selectMode == SelectMulti && sp.showCheckboxes) {
-                    emit(renderCheckboxCell(selFn, () -> toggleRowSelect((sp.keyFn)(peek(rowSig))), "Select row", ""))
+                    emit(renderCheckboxCell(selFn, () -> {
+                        let (_, item) = peek(rowSig);
+                        toggleRowSelect((sp.keyFn)(item))
+                    }, "Select row", ""))
                 } else if (sp.selectMode == SelectSingle && sp.showCheckboxes) {
                     emit(row([
                         emptyBox()
@@ -603,7 +630,7 @@ instance (Eq a, Eq k, Hash k) => IntoView (DataTableSpec a k) {
                     ]) |> width(38.0) |> alignMid |> justifyMid)
                 };
                 for c in sp.columns {
-                    let cellView = switchView(rowSig, item -> (c.colRender)(item));
+                    let cellView = switchView(rowSig, ((_, item)) -> (c.colRender)(item));
                     let cellBox = row([cellView])
                         |> padXY(10.0, 0.0)
                         |> height(sp.rowH)
@@ -616,17 +643,22 @@ instance (Eq a, Eq k, Hash k) => IntoView (DataTableSpec a k) {
                 }
             });
             let clickable = sp.selectMode != SelectNone || match sp.onRowClickOpt { Some(_) -> true, None -> false };
+            let restBg = tok(th ->
+                if (selFn()) th.surfaces.surfaceSelected
+                else if (sp.striped && isOddFn()) th.colors.surfaceAlt
+                else if (sp.borderless) transparent()
+                else th.colors.surface
+            );
             let rView = row(cells)
                 |> fillW
                 |> height(sp.rowH)
                 |> alignMid
-                |> bg(tok(th ->
-                    if (selFn()) th.surfaces.surfaceSelected
-                    else th.colors.surface
-                ))
+                |> bg(restBg)
                 |> hoverBg(tok(th ->
                     if (selFn()) th.surfaces.surfaceSelected
                     else if (clickable) th.colors.surfaceHover
+                    else if (sp.striped && isOddFn()) th.colors.surfaceAlt
+                    else if (sp.borderless) transparent()
                     else th.colors.surface
                 ))
                 |> borderTRBL(0.0, 0.0, 1.0, 0.0, T.lineSubtle)
@@ -636,7 +668,7 @@ instance (Eq a, Eq k, Hash k) => IntoView (DataTableSpec a k) {
                 rView
                     |> cursor(CursorPointer)
                     |> onClick(() -> {
-                        let item = peek(rowSig);
+                        let (_, item) = peek(rowSig);
                         if (sp.selectMode != SelectNone) {
                             toggleRowSelect((sp.keyFn)(item))
                         };
@@ -682,21 +714,19 @@ instance (Eq a, Eq k, Hash k) => IntoView (DataTableSpec a k) {
                     |> justifyMid
                     |> testId(sp.tid + "-empty")
             } else {
-                virtualList(sortedRowsFn, sp.keyFn, vlSpec, renderRow)
+                virtualList(indexedRowsFn, ((_, item)) -> (sp.keyFn)(item), vlSpec, renderRow)
                     |> fillW
                     |> height(sp.bodyH)
                     |> testId(sp.tid + "-body")
             }
         }) |> fillW;
 
-        col([headerRow, body])
+        let root0 = col([headerRow, body])
             |> fillW
             |> alignStretch
-            |> bg(T.surface)
-            |> border(1.0, T.line)
-            |> radius(T.radiusMd)
-            |> clip
             |> ariaRole("table")
-            |> testId(sp.tid)
+            |> testId(sp.tid);
+        if (sp.borderless) root0
+        else root0 |> bg(T.surface) |> border(1.0, T.line) |> radius(T.radiusMd) |> clip
     }
 }

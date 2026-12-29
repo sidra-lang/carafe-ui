@@ -6,6 +6,7 @@ use carafe.tree.{NodeIcon}
 // CoreGraphics `CGPath`) with round caps, round joins, and O(1) GPU tinting via `ink(...)`.
 
 use std.control.{(|>)}
+use std.math.isFinite
 use carafe.geom.{SizeFixed}
 use carafe.signal.{Live, withOwner, bindLive, effect}
 use carafe.paint.{iconFlagStroke, iconFlagFill, iconFlagFillStroke}
@@ -73,9 +74,25 @@ pub def withViewBox(spec: IconSpec, vb: Float): IconSpec = IconSpec {
 // First-Class Reactive Vector Icon View & Pipe Modifiers
 // ============================================================================
 
+/// Verified optical stroke-width calibration for vector icons across logical sizes.
+/// Small icons (`<= 13.5px`) slim to `0.9x` (`1.5 -> 1.35px`) so fine strokes stay crisp instead of muddy;
+/// large icons (`>= 20px`) step up to `1.1x` (`1.5 -> 1.65px`); filled icons (`baseStroke <= 0`) stay `0.0`.
+pub verified def iconOpticalStroke(sz: Float, baseStroke: Float): Float
+    ensures sw -> isFinite(sw) && sw >= 0.0
+        && (!(isFinite(baseStroke)) || baseStroke <= 0.0 ==> sw == 0.0)
+= if (!(isFinite(baseStroke)) || baseStroke <= 0.0) {
+    0.0
+  } else {
+    let b = if (baseStroke > 16.0) 16.0 else baseStroke;
+    if (!(isFinite(sz))) b
+    else if (sz <= 13.5) b * 0.9
+    else if (sz >= 20.0) b * 1.1
+    else b
+  }
+
 /// First-class crisp vector icon view (polymorphic over `Live s IconSpec`).
-/// Defaults to `16x16` logical px, `1.5px` optical stroke width, and reactive `theme().ink`.
-/// Customize with `|> iconSize(sz)`, `|> strokeWidth(sw)`, and `|> ink(color)`.
+/// Defaults to `16x16` logical px, `1.5px` optical stroke width (auto-calibrated for small/large sizes),
+/// and reactive `theme().ink`. Customize with `|> iconSize(sz)`, `|> strokeWidth(sw)`, and `|> ink(color)`.
 pub def (Live s IconSpec) => icon(src: s): View / Build = {
     let v = emptyBox() |> width(16.0) |> height(16.0);
     withNode(v, (n: TreeNode) -> {
@@ -83,7 +100,8 @@ pub def (Live s IconSpec) => icon(src: s): View / Build = {
         withOwner(nodeEnsureOwner(n), () -> {
             bindLive(src, (spec: IconSpec) -> {
                 let cur = nodeIcon(n);
-                let nextSw = if (cur.customStroke) cur.strokeWidth else spec.strokeWidth;
+                let curSz = match nodeWidth(n) { SizeFixed(w) -> w, _ -> 16.0 };
+                let nextSw = if (cur.customStroke) cur.strokeWidth else iconOpticalStroke(curSz, spec.strokeWidth);
                 let changed = cur.path != spec.path
                     || cur.viewBox != spec.viewBox
                     || cur.strokeWidth != nextSw
@@ -112,13 +130,29 @@ pub def (Live s IconSpec) => icon(src: s): View / Build = {
 }
 
 /// Set square logical dimensions `(sz x sz)` on an `icon(...)` node (polymorphic over `Live s Float`).
+/// Automatically calibrates optical stroke width (`1.35px` at `<=13.5px`, `1.5px` mid, `1.65px` at `>=20px`)
+/// unless the caller explicitly pinned `|> strokeWidth(...)`.
 pub def (Live s Float) => iconSize(src: s): View -> View = (v: View) -> withNode(v, (n: TreeNode) ->
     withOwner(nodeEnsureOwner(n), () -> bindLive(src, (sz: Float) -> {
         let next = SizeFixed(sz);
-        if (nodeWidth(n) != next || nodeHeight(n) != next) {
-            setNodeWidth(n, next);
-            setNodeHeight(n, next);
-            markNodeLayoutDirty(v.tree, v.id)
+        let curIc = nodeIcon(n);
+        let sizeChanged = nodeWidth(n) != next || nodeHeight(n) != next;
+        let nextSw = if (curIc.customStroke || !(curIc.hasIcon) || curIc.strokeWidth <= 0.0) {
+            curIc.strokeWidth
+        } else {
+            iconOpticalStroke(sz, 1.5)
+        };
+        let strokeChanged = !(curIc.customStroke) && curIc.hasIcon && curIc.strokeWidth != nextSw;
+        if (sizeChanged || strokeChanged) {
+            if (sizeChanged) {
+                setNodeWidth(n, next);
+                setNodeHeight(n, next);
+                markNodeLayoutDirty(v.tree, v.id)
+            };
+            if (strokeChanged) {
+                setNodeIcon(n, NodeIcon { ..curIc, strokeWidth: nextSw });
+                markNodePaintDirty(v.tree, v.id)
+            }
         }
     }))
 )

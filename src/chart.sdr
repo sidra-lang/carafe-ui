@@ -42,6 +42,7 @@ pub data ChartTone {
     ToneRed,
     ToneOrange,
     ToneMuted,
+    ToneMutedInk,
 } : Eq
 
 /// Multi-point series for `barChart`, `lineChart`, and `areaChart`.
@@ -82,6 +83,7 @@ pub def chartToneColor(tone: ChartTone, seriesIdx: Int, dark: Bool): Color = mat
     ToneRed -> if (dark) hex(0xF87171) else hex(0xDC2626),
     ToneOrange -> if (dark) hex(0xFB923C) else hex(0xEA580C),
     ToneMuted -> if (dark) hex(0x71717A) else hex(0x9CA3AF),
+    ToneMutedInk -> if (dark) hex(0xA1A6B0) else hex(0x5C606B),
     ToneAuto -> {
         let m = seriesIdx % 6;
         if (dark) {
@@ -276,8 +278,8 @@ def setChartLayerPromoted(chartView: Cell (Option View), promoted: Cell Bool, wa
     }
 }
 
-def fSans(sz: Float, w: Int): FontSpec = FontSpec { family: FontSans, size: sz, weight: w }
-def fMono(sz: Float, w: Int): FontSpec = FontSpec { family: FontMono, size: sz, weight: w }
+def fSans(sz: Float, w: Int): FontSpec = FontSpec { family: FontSans, size: sz, weight: w, letterSpacing: 0.0 }
+def fMono(sz: Float, w: Int): FontSpec = FontSpec { family: FontMono, size: sz, weight: w, letterSpacing: 0.0 }
 
 /// Draw a crisp flat legend row above chart canvas when multiple series exist.
 def paintLegend(p: Painter, x0: Float, y0: Float, maxW: Float, series: List ChartSeries, th: ThemeColors): Void = {
@@ -414,6 +416,73 @@ pub def sparkline(values: List Float, tone: ChartTone, w: Float, h: Float): View
                 }
             };
             drawDot(p, @prevX, @prevY, 2.5, col, transparent(), 0.0)
+        }
+    })
+        |> width(w)
+        |> height(h)
+}
+
+/// Minimalist KPI dot-matrix micro-bar chart (zero axes, zero label clutter):
+/// renders columns of soft circular dots in muted low-contrast ink, highlighting only the
+/// inclusive column window `[highlightStart, highlightEnd]` with `accentTone`.
+pub def dotMatrixChart(
+    values: List Float,
+    highlightStart: Int,
+    highlightEnd: Int,
+    accentTone: ChartTone,
+    rows: Int,
+    w: Float,
+    h: Float
+): View / Build = {
+    let cols = listLen(values);
+    let safeRows = if (rows < 2) 2 else if (rows > 10) 10 else rows;
+    let maxV = cell 0.0001;
+    let c1 = cell values;
+    while (match @c1 { Nil -> false, _ -> true }) {
+        match @c1 {
+            Cons(v, r) -> {
+                c1 <- r;
+                if (v > @maxV) { maxV <- v }
+            },
+            Nil -> (),
+        }
+    };
+    let peak = @maxV;
+    canvas((p: Painter, inner: Rect) -> {
+        if (cols > 0 && inner.w > 6.0 && inner.h > 6.0) {
+            let th = theme();
+            let accentCol = chartToneColor(accentTone, 0, th.isDark);
+            let mutedOn = if (th.isDark) withAlpha(th.inkSubtle, 108) else withAlpha(th.inkSubtle, 92);
+            let mutedOff = if (th.isDark) withAlpha(th.inkSubtle, 32) else withAlpha(th.inkSubtle, 26);
+            let stepX = inner.w / intToFloat(cols);
+            let stepY = inner.h / intToFloat(safeRows);
+            let dotR = clampFloat(1.3, 3.2, minFloat(stepX, stepY) * 0.28);
+            let ci = cell 0;
+            let cur = cell values;
+            while (match @cur { Nil -> false, _ -> true }) {
+                match @cur {
+                    Cons(v, r) -> {
+                        cur <- r;
+                        let ratio = clampFloat(0.0, 1.0, v / peak);
+                        let litRows = floatToInt(ratio * intToFloat(safeRows) + 0.5);
+                        let isHi = @ci >= highlightStart && @ci <= highlightEnd;
+                        let cx = inner.x + (intToFloat(@ci) + 0.5) * stepX;
+                        let ri = cell 0;
+                        while (@ri < safeRows) {
+                            let fromBottom = safeRows - 1 - @ri;
+                            let cy = inner.y + (intToFloat(@ri) + 0.5) * stepY;
+                            let isLit = fromBottom < litRows;
+                            let col = if (isLit) {
+                                if (isHi) accentCol else mutedOn
+                            } else mutedOff;
+                            drawDot(p, cx, cy, dotR, col, transparent(), 0.0);
+                            ri <- @ri + 1
+                        };
+                        ci <- @ci + 1
+                    },
+                    Nil -> (),
+                }
+            }
         }
     })
         |> width(w)

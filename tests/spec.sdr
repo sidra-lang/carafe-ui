@@ -392,7 +392,7 @@ def testVectorIcons(): Void = {
     while (@oi < fb0.opCount) {
         let op = arrayGet(fb0.ops, @oi);
         if (op == opQuad()) { fi <- @fi + 22 }
-        else if (op == opText()) { fi <- @fi + 12; ii <- @ii + 3 }
+        else if (op == opText()) { fi <- @fi + 13; ii <- @ii + 3 }
         else if (op == opLine()) { fi <- @fi + 13 }
         else if (op == opImage()) { fi <- @fi + 14; ii <- @ii + 1 }
         else if (op == opIcon()) {
@@ -613,7 +613,7 @@ def testMarkdownParserAndRenderer(): Void = {
                     foundCustomCodeInk <- true
                 }
             };
-            cFi <- @cFi + 12; cIi <- @cIi + 3
+            cFi <- @cFi + 13; cIi <- @cIi + 3
         } else if (op == opLine()) {
             let la = f32ToFloat(arrayGet(fbCode.f32s, @cFi + 8));
             if (la > 0.30 && la < 0.55) { foundSoftLinkUl <- true };
@@ -2430,7 +2430,7 @@ def testMobileTouchSizing(): Void = {
     assert(absFloat(tm.tabH - 42.0) < 0.01);
     assert(absFloat(tm.fieldH - 42.0) < 0.01);
     assert(absFloat(tm.rowMinH - 52.0) < 0.01);
-    assert(absFloat(tm.radiusMd - 8.0) < 0.01);
+    assert(absFloat(tm.radiusMd - 12.0) < 0.01);
     // Verified kernels
     assert(themeScaleBucketForSizeClass(0) == 1);
     assert(themeScaleBucketForSizeClass(1) == 0);
@@ -3192,6 +3192,96 @@ def testWave3Primitives(): Void = {
     printLn("[PASS] carafe_ui.wave3_primitives (anchoredPopover, stream/accordionCrossfade/scrollDock, docBlockCollapsible, media/lightbox/gallery, richMarkdownView)")
 }
 
+def testCraftUnslopP0P1P2(): Void = {
+    // 1. P0 Neutral graphite default palette + optional Indigo preset + concentricRadius verified kernel
+    let lt = carafe_ui.theme.themeLight();
+    let dk = carafe_ui.theme.themeDark();
+    assert(lt.accent == hex(0x18191C) && dk.accent == hex(0xEDEEF0));
+    let il = carafe_ui.theme.themeIndigoLight();
+    let id = carafe_ui.theme.themeIndigoDark();
+    assert(il.accent == hex(0x4E5AC0) && id.accent == hex(0x5E6AD2));
+    assert(absFloat(carafe_ui.theme.concentricRadius(14.0, 6.0) - 8.0) < 0.001);
+    assert(absFloat(carafe_ui.theme.concentricRadius(10.0, 3.0) - 7.0) < 0.001);
+    assert(absFloat(carafe_ui.theme.concentricRadius(4.0, 6.0) - 2.0) < 0.001);
+
+    // 2. P2 Icon optical stroke calibration (<=13.5px -> 1.35px, 16px -> 1.5px, >=20px -> 1.65px)
+    assert(absFloat(carafe_ui.icon.iconOpticalStroke(12.0, 1.5) - 1.35) < 0.001);
+    assert(absFloat(carafe_ui.icon.iconOpticalStroke(16.0, 1.5) - 1.5) < 0.001);
+    assert(absFloat(carafe_ui.icon.iconOpticalStroke(24.0, 1.5) - 1.65) < 0.001);
+    assert(absFloat(carafe_ui.icon.iconOpticalStroke(16.0, 0.0) - 0.0) < 0.001);
+
+    // 3. P0/P1/P2 UI rendering smoke: displayNumber, eyebrow, countLabel, surfaceGroup/Card,
+    //    TabGhostPill with icons, TreeView guides+groups+counts, borderless striped DataTable, dotMatrixChart
+    let tabSig = signal(0);
+    let expSig = signal(["grp-tx", "tx-all"]);
+    let selTree: Signal (Option String) = signal(Some("tx-inc"));
+    let tblRows = signal(["Rent", "Groceries", "Utilities"]);
+    let chkSig = signal(true);
+    let togSig = signal(true);
+    let t = testerNewDsl(520.0, 680.0, () -> {
+        let th = defaultThemeLight();
+        provideThemeEnv(th, () -> carafe.dsl.col([
+            carafe_ui.ui.eyebrow("HOUSING"),
+            carafe_ui.ui.displayNumber("$24,580") |> testId("craft-kpi"),
+            carafe_ui.ui.countLabel(12) |> testId("craft-cnt"),
+            intoView(badge("Paid") |> badgeSuccess |> carafe_ui.ui.badgeTabular) |> testId("craft-badge"),
+            carafe_ui.ui.surfaceGroup(
+                carafe_ui.ui.surfaceGroupCard(
+                    carafe.dsl.col([
+                        heading("Financial overview"),
+                        carafe_ui.chart.dotMatrixChart([2.0, 4.0, 3.0, 7.0, 9.0, 6.0, 4.0, 3.0], 3, 5, carafe_ui.chart.ToneOrange, 5, 220.0, 44.0),
+                    ]) |> gap(6.0)
+                )
+            ),
+            carafe_ui.ui.sectionWithTrailing(
+                "My Finances",
+                () -> intoView(
+                    segmentedTabs([
+                        carafe_ui.ui.tabItemIcon(0, carafe_ui.icon.iconHome(), "Summary"),
+                        carafe_ui.ui.tabItemIcon(1, carafe_ui.icon.iconActivity(), "Budget Board"),
+                    ], tabSig) |> tabStyle(carafe_ui.theme.TabGhostPill) |> tabFit |> tabCompact
+                ),
+                () -> carafe.dsl.row([
+                    checkbox("Confirm", chkSig) |> testId("craft-chk"),
+                    toggle("Active", togSig) |> testId("craft-tog"),
+                ]) |> gap(12.0) |> alignMid
+            ),
+            intoView(
+                treeView([
+                    carafe_ui.tree_view.treeGroup("grp-tx", "Transactions", "grp", [
+                        treeBranch("tx-all", "All Transactions", "all", [
+                            treeLeaf("tx-inc", "Income", "inc") |> treeNodeIcon(carafe_ui.icon.iconInbox()) |> carafe_ui.tree_view.treeNodeCount(12),
+                            treeLeaf("tx-exp", "Expenses", "exp") |> treeNodeIcon(carafe_ui.icon.iconInbox()) |> carafe_ui.tree_view.treeNodeCount(8) |> carafe_ui.tree_view.treeNodeStatusDot(hex(0xDC2626)),
+                        ]) |> treeNodeIcon(carafe_ui.icon.iconLayers()),
+                    ]),
+                ], expSig)
+                    |> treeSelected(selTree)
+                    |> carafe_ui.tree_view.treeShowGuides(true)
+                    |> treeTestId("craft-tree")
+            ),
+            intoView(
+                dataTable(tblRows, r -> r, [
+                    dataColumnGrow("Item", 1.0, r -> carafe.dsl.text(r) |> size(T.fontSm) |> ink(T.ink)),
+                ])
+                    |> carafe_ui.data_table.tableStriped
+                    |> carafe_ui.data_table.tableBorderless
+                    |> tableHeight(120.0)
+                    |> tableTestId("craft-tbl")
+            ),
+        ]) |> fillW |> pad(12.0) |> gap(10.0))
+    });
+    assert(match testerFindTag(t, "craft-kpi") { Some(_) -> true, None -> false });
+    assert(match testerFindTag(t, "craft-cnt") { Some(_) -> true, None -> false });
+    assert(match testerFindTag(t, "craft-badge") { Some(_) -> true, None -> false });
+    assert(match testerFindTag(t, "craft-tree") { Some(_) -> true, None -> false });
+    assert(match testerFindTag(t, "craft-tbl") { Some(_) -> true, None -> false });
+    // Toggle ghost pill tab to exercise sliding indicator transition without crashing
+    tabSig := 1;
+    let _ = testerStep(t);
+    assert(get(tabSig) == 1);
+    printLn("[PASS] carafe_ui.craft_unslop_p0_p1_p2 (graphite theme, concentricRadius, iconOpticalStroke, checkbox/toggle/badge/countLabel, surfaceGroup, TabGhostPill, tree guides+groups, borderless striped table, dotMatrixChart)")
+}
+
 def main(): Void = {
     testGenericTabsAndForm();
     testVectorIcons();
@@ -3220,5 +3310,6 @@ def main(): Void = {
     testCompactAndDynamicVariants();
     testWave2LoomPrimitives();
     testWave3Primitives();
+    testCraftUnslopP0P1P2();
     printLn("ALL carafe_ui tests passed.")
 }

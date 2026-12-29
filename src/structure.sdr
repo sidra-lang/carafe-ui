@@ -10,29 +10,73 @@
 
 use std.option.{Option, Some, None}
 use std.control.{(|>)}
+use std.math.{sin, cos, pi}
 use std.list.{listLen, listNth, listAppend}
 use std.vec.{Vec, vecNew, vecPush, vecToList}
 use std.str.intToStr
-use carafe.geom.{CursorPointer, CursorNotAllowed, maxFloat}
+use carafe.geom.{CursorPointer, CursorNotAllowed, Rect, maxFloat}
 use carafe.color.{Color, transparent, withAlpha}
-use carafe.anim.{Instant, easeOut}
+use carafe.anim.{Instant, easeOut, animate, getAnim, reducedMotion}
+use carafe.paint.{Painter, drawLine}
 use carafe.reactive.Env
-use carafe.signal.{Signal, signal, get, set, peek, setEq, (:=)}
+use carafe.signal.{Signal, signal, get, set, peek, setEq, bindLive, withOwner, (:=)}
 use carafe.motion.{transitionSpec, collapsibleReveal}
-use carafe.tree.{TreeNode, setNodeFocusable}
+use carafe.tree.{TreeNode, nodeEnsureOwner, setNodeFocusable, setNodeCustomPaint, setNodeCustomPaintCacheable, markNodePaintDirty}
 use carafe.view.{
     View, withNode,
     fillW, growW, width, height, minWidth, minHeight,
-    pad, padXY, padTRBL, gap, alignMid, alignStretch, justifyMid, clip,
+    pad, padXY, padTRBL, gap, alignMid, alignStretch, justifyMid, clip, pointerEvents,
     bg, hoverBg, border, borderTRBL, radius, opacity,
     size, weight, tabularNums, maxLines, ink, cursor, ariaLabel,
     onClick, onKey, testId
 }
 use carafe.dsl.{Build, empty, emptyBox, col, row, text, when, switchView, buildList, emit}
-use carafe_ui.theme.{T, themeReducedMotion, tok, isTouchScale}
+use carafe_ui.theme.{T, themeReducedMotion, tok, isTouchScale, useTheme}
 use carafe_ui.icon.{IconSpec, icon, iconSize, iconChevronRight, iconChevronDown, iconChevronLeft, iconClose}
 use carafe_ui.a11y.{ariaRole, ariaExpanded, ariaSelected, focusVisibleRing}
 use carafe_ui.ui.{IntoView, intoView}
+
+/// Smoothly rotating GPU vector chevron (`0°` right when collapsed -> `90°` down when expanded)
+/// rendered with anti-aliased `drawLine` SDF primitives (zero atlas churn, respects `reducedMotion`).
+pub def rotatingChevron(openFn: () -> Bool, sz: Float, colTok: () -> Color): View / {Build, Env} = {
+    let prog = animate(
+        () -> if (openFn()) 1.0 else 0.0,
+        if (reducedMotion() || themeReducedMotion()) Instant else easeOut(160.0)
+    );
+    let drawChev = (p: Painter, inner: Rect) -> {
+        let t = getAnim(prog);
+        let theta = t * (pi() * 0.5);
+        let c = cos(theta);
+        let s = sin(theta);
+        let cx = inner.x + inner.w * 0.5;
+        let cy = inner.y + inner.h * 0.5;
+        let half = sz * 0.22;
+        let x1 = 0.0 - half * 0.55;
+        let y1 = 0.0 - half;
+        let x2 = half * 0.65;
+        let y2 = 0.0;
+        let x3 = 0.0 - half * 0.55;
+        let y3 = half;
+        let rx1 = cx + x1 * c - y1 * s;
+        let ry1 = cy + x1 * s + y1 * c;
+        let rx2 = cx + x2 * c - y2 * s;
+        let ry2 = cy + x2 * s + y2 * c;
+        let rx3 = cx + x3 * c - y3 * s;
+        let ry3 = cy + x3 * s + y3 * c;
+        let sw = if (sz <= 13.5) 1.35 else 1.5;
+        let col = colTok();
+        drawLine(p, rx1, ry1, rx2, ry2, sw, col);
+        drawLine(p, rx2, ry2, rx3, ry3, sw, col)
+    };
+    let v = emptyBox() |> width(sz) |> height(sz) |> pointerEvents(false);
+    withNode(v, (n: TreeNode) -> {
+        setNodeCustomPaint(n, Some(drawChev));
+        setNodeCustomPaintCacheable(n, false);
+        withOwner(nodeEnsureOwner(n), () -> bindLive(() -> (getAnim(prog), (useTheme()).isDark), _ -> {
+            markNodePaintDirty(v.tree, v.id)
+        }))
+    })
+}
 
 def stStrListContains(xs: List String, target: String): Bool = {
     let found = cell false;
@@ -186,8 +230,7 @@ instance IntoView AccordionSpec {
                         else empty(),
                     ]) |> growW(1.0) |> minWidth(0.0) |> gap(1.0) |> alignStretch,
                     row([
-                        when(isExpFn, () -> icon(iconChevronDown()) |> iconSize(14.5) |> ink(T.inkMuted)),
-                        when(() -> !(isExpFn()), () -> icon(iconChevronRight()) |> iconSize(14.5) |> ink(T.inkMuted)),
+                        rotatingChevron(isExpFn, 14.5, () -> (useTheme()).colors.inkMuted),
                     ]) |> alignMid |> justifyMid,
                 ])
                     |> fillW
@@ -572,10 +615,11 @@ pub data TagSpec {
     selectedFn: Option (() -> Bool),
     onClickOpt: Option (() -> Void),
     disabledFn: () -> Bool,
+    borderless: Bool,
     tid: String,
 }
 
-/// Construct a flat `tag` (`chip` alias also exported).
+/// Construct a flat `tag` (`chip` alias also exported). Defaults to compact `20px` borderless small-radius fill.
 pub def tag(label: String): TagSpec = tagDyn(() -> label)
 
 /// Construct a reactive-label flat `tag`.
@@ -587,6 +631,7 @@ pub def tagDyn(labelFn: () -> String): TagSpec = TagSpec {
     selectedFn: None,
     onClickOpt: None,
     disabledFn: () -> false,
+    borderless: true,
     tid: "",
 }
 
@@ -606,6 +651,8 @@ pub def tagClosable(onClose: () -> Void): TagSpec -> TagSpec = sp -> TagSpec { .
 pub def tagSelected(flag: () -> Bool): TagSpec -> TagSpec = sp -> TagSpec { ..sp, selectedFn: Some(flag) }
 pub def tagOnClick(cb: () -> Void): TagSpec -> TagSpec = sp -> TagSpec { ..sp, onClickOpt: Some(cb) }
 pub def tagDisabled(flag: () -> Bool): TagSpec -> TagSpec = sp -> TagSpec { ..sp, disabledFn: flag }
+pub def tagBordered(sp: TagSpec): TagSpec = TagSpec { ..sp, borderless: false }
+pub def tagBorderless(sp: TagSpec): TagSpec = TagSpec { ..sp, borderless: true }
 pub def tagTestId(tid: String): TagSpec -> TagSpec = sp -> TagSpec { ..sp, tid: tid }
 
 instance IntoView TagSpec {
@@ -668,12 +715,12 @@ instance IntoView TagSpec {
             text(sp.labelFn) |> maxLines(1) |> size(T.fontXs) |> weight(500) |> ink(fgTok),
             closeBtn,
         ])
-            |> height(tok(th -> if (isTouchScale(th)) 32.0 else 24.0))
-            |> padTRBL(0.0, if (hasClose) 4.0 else 8.0, 0.0, 8.0)
+            |> height(tok(th -> if (isTouchScale(th)) 26.0 else 20.0))
+            |> padTRBL(0.0, if (hasClose) 4.0 else 7.0, 0.0, 7.0)
             |> gap(4.0)
             |> alignMid
             |> bg(bgTok)
-            |> border(1.0, bdTok)
+            |> border(tok(th -> if (!(sp.borderless) || isSel() || th.highContrast) 1.0 else 0.0), bdTok)
             |> radius(T.radiusSm)
             |> opacity(() -> if ((sp.disabledFn)()) 0.5 else 1.0);
         let r1 = if (clickable) {
@@ -786,7 +833,7 @@ instance IntoView BreadcrumbSpec {
                     text(it.bcLabel)
                         |> maxLines(1)
                         |> size(T.fontSm)
-                        |> weight(if (isLast) 600 else 450)
+                        |> weight(if (isLast) 600 else 400)
                         |> ink(if (isLast) T.ink else T.inkMuted),
                 ])
                     |> height(24.0)

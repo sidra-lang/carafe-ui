@@ -4,6 +4,7 @@
 // (`r.envFrame` single source of truth — zero legacy `Context` global registrations).
 
 use std.option.{Option, Some, None}
+use std.math.isFinite
 use carafe.color.{Color, hex, rgba, withAlpha, mixColor}
 use carafe.paint.Shadow
 use carafe.elevation.{floatingShadows, floatingFill, floatingStroke}
@@ -51,6 +52,7 @@ pub data TabStyle {
     TabUnderline,
     TabPill,
     TabBoxed,
+    TabGhostPill,
 } : Eq
 
 /// Visual separator/surface strategy for `listRow`.
@@ -133,7 +135,13 @@ pub data ThemeTypography {
     fontMd: Float,
     fontLg: Float,
     fontXl: Float,
+    fontDisplay: Float,
     lineHeight: Float,
+    lineHeightTight: Float,
+    lineHeightDisplay: Float,
+    trackingDisplay: Float,
+    trackingHeading: Float,
+    trackingEyebrow: Float,
     monoScale: Float,
 } : Eq
 
@@ -180,53 +188,79 @@ instance Live Theme Theme {
     def liveRead(t: Theme): Theme = t
 }
 
-/// Crisp Linear Warm Paper Light palette (multi-step cool paper grays, translucent hairlines, indigo accent).
+/// Crisp Neutral Graphite & Warm Paper Light palette (restrained monochrome primary, ultra-faint hairlines).
 pub def themeLight(): ThemeColors = ThemeColors {
     isDark: false,
-    canvas: hex(0xF7F8F9),
+    canvas: hex(0xFAFAFB),
     surface: hex(0xFFFFFF),
-    surfaceAlt: hex(0xFAFAFB),
-    surfaceHover: hex(0xF4F5F7),
-    surfaceActive: hex(0xEAECEF),
-    border: rgba(0, 0, 0, 19),
-    borderStrong: rgba(0, 0, 0, 34),
-    ink: hex(0x0F1011),
-    inkMuted: hex(0x575B66),
-    inkSubtle: hex(0x828794),
+    surfaceAlt: hex(0xF4F5F7),
+    surfaceHover: hex(0xECEEF1),
+    surfaceActive: hex(0xE2E5EA),
+    border: rgba(0, 0, 0, 15),
+    borderStrong: rgba(0, 0, 0, 28),
+    ink: hex(0x111214),
+    inkMuted: hex(0x5C606B),
+    inkSubtle: hex(0x8A8F9B),
+    accent: hex(0x18191C),
+    accentHover: hex(0x2A2C32),
+    accentActive: hex(0x383B43),
+    accentInk: hex(0xFFFFFF),
+    accentSoft: rgba(24, 25, 28, 14),
+    danger: hex(0xC92A32),
+    success: hex(0x168045),
+    selection: withAlpha(hex(0x2563EB), 42),
+    scrollThumb: rgba(0, 0, 0, 42),
+}
+
+/// Crisp Neutral Obsidian & Graphite Dark palette (deep obsidian layers, translucent hairlines, warm off-white primary).
+pub def themeDark(): ThemeColors = ThemeColors {
+    isDark: true,
+    canvas: hex(0x0B0C0E),
+    surface: hex(0x121316),
+    surfaceAlt: hex(0x17181C),
+    surfaceHover: hex(0x1E2026),
+    surfaceActive: hex(0x262830),
+    border: rgba(255, 255, 255, 16),
+    borderStrong: rgba(255, 255, 255, 30),
+    ink: hex(0xF2F3F5),
+    inkMuted: hex(0x9A9FA8),
+    inkSubtle: hex(0x6B707B),
+    accent: hex(0xEDEEF0),
+    accentHover: hex(0xDCDEE2),
+    accentActive: hex(0xC8CBD2),
+    accentInk: hex(0x111214),
+    accentSoft: rgba(237, 238, 240, 18),
+    danger: hex(0xE55358),
+    success: hex(0x34B374),
+    selection: withAlpha(hex(0x5B9BFF), 62),
+    scrollThumb: rgba(255, 255, 255, 40),
+}
+
+/// Optional Linear-style Indigo Light palette preset (`withThemeColors(themeIndigoLight())`).
+pub def themeIndigoLight(): ThemeColors = ThemeColors {
+    ..themeLight(),
     accent: hex(0x4E5AC0),
     accentHover: hex(0x434EA8),
     accentActive: hex(0x394394),
     accentInk: hex(0xFFFFFF),
-    accentSoft: rgba(78, 90, 192, 26),
-    danger: hex(0xCF222E),
-    success: hex(0x168A4A),
+    accentSoft: rgba(78, 90, 192, 24),
     selection: withAlpha(hex(0x4E5AC0), 46),
-    scrollThumb: rgba(0, 0, 0, 44),
 }
 
-/// Signature Linear Obsidian Dark palette (deep obsidian slate layers, translucent cold-white hairlines, #5E6AD2 indigo).
-pub def themeDark(): ThemeColors = ThemeColors {
-    isDark: true,
-    canvas: hex(0x08090A),
-    surface: hex(0x0F1011),
-    surfaceAlt: hex(0x141518),
-    surfaceHover: hex(0x1B1C20),
-    surfaceActive: hex(0x22242A),
-    border: rgba(255, 255, 255, 18),
-    borderStrong: rgba(255, 255, 255, 32),
-    ink: hex(0xF7F8F8),
-    inkMuted: hex(0x9BA1A6),
-    inkSubtle: hex(0x6B7280),
+/// Optional Linear-style Indigo Dark palette preset (`withThemeColors(themeIndigoDark())`).
+pub def themeIndigoDark(): ThemeColors = ThemeColors {
+    ..themeDark(),
     accent: hex(0x5E6AD2),
     accentHover: hex(0x6C78E0),
     accentActive: hex(0x4E5AC0),
     accentInk: hex(0xFFFFFF),
-    accentSoft: rgba(94, 106, 210, 42),
-    danger: hex(0xE5484D),
-    success: hex(0x30A46C),
+    accentSoft: rgba(94, 106, 210, 38),
     selection: withAlpha(hex(0x5E6AD2), 68),
-    scrollThumb: rgba(255, 255, 255, 42),
 }
+
+/// Optional Linear-style Indigo palette preset for Light or Dark mode.
+pub def themeIndigo(dark: Bool): ThemeColors =
+    if (dark) themeIndigoDark() else themeIndigoLight()
 
 /// WCAG AAA minimalist flat Light High Contrast palette (zero gradients, crisp 1px/1.5px borders).
 pub def themeLightHighContrast(): ThemeColors = ThemeColors {
@@ -277,18 +311,19 @@ pub def themeDarkHighContrast(): ThemeColors = ThemeColors {
 }
 
 /// Built-in metrics preset for `ScaleCompact` (desktop pointer) or `ScaleTouch` (mobile/tablet hit targets).
+/// Radii follow a clean geometric ladder (`6 / 10 / 14` compact, `8 / 12 / 16` touch) paired with `concentricRadius`.
 pub def themeMetricsFor(scale: ThemeScale): ThemeMetrics = match scale {
     ScaleCompact -> ThemeMetrics {
-        radiusSm: 5.0,
-        radiusMd: 6.0,
-        radiusLg: 8.0,
+        radiusSm: 6.0,
+        radiusMd: 10.0,
+        radiusLg: 14.0,
         radiusPill: 999.0,
         fontXs: 11.0,
         fontSm: 12.0,
         fontMd: 13.0,
         fontLg: 15.0,
-        fontXl: 19.0,
-        lineHeight: 1.48,
+        fontXl: 20.0,
+        lineHeight: 1.45,
         spaceXs: 4.0,
         spaceSm: 8.0,
         spaceMd: 12.0,
@@ -304,15 +339,15 @@ pub def themeMetricsFor(scale: ThemeScale): ThemeMetrics = match scale {
         fieldH: 30.0,
     },
     ScaleTouch -> ThemeMetrics {
-        radiusSm: 6.0,
-        radiusMd: 8.0,
-        radiusLg: 12.0,
+        radiusSm: 8.0,
+        radiusMd: 12.0,
+        radiusLg: 16.0,
         radiusPill: 999.0,
         fontXs: 12.0,
         fontSm: 13.5,
         fontMd: 15.0,
         fontLg: 16.5,
-        fontXl: 21.0,
+        fontXl: 22.0,
         lineHeight: 1.45,
         spaceXs: 4.0,
         spaceSm: 8.0,
@@ -329,6 +364,22 @@ pub def themeMetricsFor(scale: ThemeScale): ThemeMetrics = match scale {
         fieldH: 42.0,
     },
 }
+
+/// Verified concentric inner corner radius kernel (`max(2.0, outerR - insetPad)`).
+/// Guarantees finite, non-negative inner corners that visually nest inside `outerR` with `insetPad` spacing.
+pub verified def concentricRadius(outerR: Float, insetPad: Float): Float
+    ensures r -> isFinite(r) && r >= 2.0
+        && (!(isFinite(outerR)) || !(isFinite(insetPad)) ==> r == 2.0)
+        && (isFinite(outerR) && isFinite(insetPad) && outerR >= 0.0 && insetPad >= 0.0 && outerR <= 10000.0 && insetPad <= 10000.0
+            ==> r >= 2.0 && r <= 10000.0)
+= if (!(isFinite(outerR)) || !(isFinite(insetPad))) {
+    2.0
+  } else {
+    let o = if (outerR < 0.0) 0.0 else if (outerR > 10000.0) 10000.0 else outerR;
+    let p = if (insetPad < 0.0) 0.0 else if (insetPad > 10000.0) 10000.0 else insetPad;
+    let diff = o - p;
+    if (!(isFinite(diff)) || diff <= 2.0) 2.0 else diff
+  }
 
 /// Verified mapping from `SizeClass` bucket (`0` Compact, `1` Regular, `2` Expanded)
 /// to `ThemeScale` bucket (`1` Touch, `0` Compact).
@@ -376,7 +427,13 @@ pub def themeTypographyFromMetrics(m: ThemeMetrics): ThemeTypography = ThemeTypo
     fontMd: m.fontMd,
     fontLg: m.fontLg,
     fontXl: m.fontXl,
+    fontDisplay: if (m.fontXl >= 21.0) 28.0 else 26.0,
     lineHeight: m.lineHeight,
+    lineHeightTight: 1.24,
+    lineHeightDisplay: 1.15,
+    trackingDisplay: -0.6,
+    trackingHeading: -0.3,
+    trackingEyebrow: 0.35,
     monoScale: 0.92,
 }
 
@@ -399,13 +456,14 @@ pub def defaultThemeStyle(): ThemeStyle = ThemeStyle {
 /// Derive a complete unified `Theme` from a base `ThemeColors` palette and interaction `ThemeScale`.
 pub def themeFrom(base: ThemeColors, scale: ThemeScale): Theme = {
     let dark = base.isDark;
-    let borderSubtle = if (dark) rgba(255, 255, 255, 14) else rgba(0, 0, 0, 14);
-    let selectedBg = if (dark) hex(0x1B1C20) else hex(0xF0F1F4);
+    let borderSubtle = if (dark) rgba(255, 255, 255, 10) else rgba(0, 0, 0, 10);
+    let selectedBg = if (dark) hex(0x1E2026) else hex(0xEFEFF3);
     let primaryBg = base.accent;
     let primaryHover = base.accentHover;
     let primaryActive = base.accentActive;
     let primaryInk = base.accentInk;
     let m = themeMetricsFor(scale);
+    let panelRad = match scale { ScaleTouch -> 14.0, ScaleCompact -> 12.0 };
     Theme {
         isDark: dark,
         highContrast: false,
@@ -421,22 +479,22 @@ pub def themeFrom(base: ThemeColors, scale: ThemeScale): Theme = {
             primaryHover: primaryHover,
             primaryActive: primaryActive,
             primaryInk: primaryInk,
-            dangerHover: if (dark) rgba(229, 72, 77, 48) else rgba(207, 34, 46, 26),
-            dangerActive: if (dark) rgba(229, 72, 77, 64) else rgba(207, 34, 46, 38),
+            dangerHover: if (dark) rgba(229, 83, 88, 42) else rgba(201, 42, 50, 22),
+            dangerActive: if (dark) rgba(229, 83, 88, 56) else rgba(201, 42, 50, 34),
             dangerInk: base.danger,
-            dangerSoft: if (dark) rgba(229, 72, 77, 28) else rgba(207, 34, 46, 16),
-            dangerBorder: if (dark) rgba(229, 72, 77, 72) else rgba(207, 34, 46, 52),
-            successSoft: if (dark) rgba(48, 164, 108, 30) else rgba(22, 138, 74, 18),
+            dangerSoft: if (dark) rgba(229, 83, 88, 24) else rgba(201, 42, 50, 14),
+            dangerBorder: if (dark) rgba(229, 83, 88, 56) else rgba(201, 42, 50, 40),
+            successSoft: if (dark) rgba(52, 179, 116, 24) else rgba(22, 128, 69, 14),
             warning: if (dark) hex(0xE5A000) else hex(0x9A6700),
-            warningSoft: if (dark) rgba(229, 160, 0, 28) else rgba(154, 103, 0, 18),
+            warningSoft: if (dark) rgba(229, 160, 0, 24) else rgba(154, 103, 0, 14),
         },
         floating: ThemeFloating {
-            panelBg: if (dark) hex(0x16171B) else floatingFill(false),
-            panelBorder: if (dark) rgba(255, 255, 255, 32) else rgba(0, 0, 0, 24),
+            panelBg: if (dark) hex(0x17181C) else floatingFill(false),
+            panelBorder: if (dark) rgba(255, 255, 255, 28) else rgba(0, 0, 0, 20),
             panelBorderWidth: 1.0,
-            panelRadius: 10.0,
+            panelRadius: panelRad,
             panelShadows: floatingShadows(dark),
-            scrim: if (dark) rgba(0, 0, 0, 164) else rgba(15, 16, 17, 84),
+            scrim: if (dark) rgba(0, 0, 0, 156) else rgba(15, 16, 17, 78),
         },
         metrics: m,
         typography: themeTypographyFromMetrics(m),
@@ -851,7 +909,13 @@ pub data ThemeTokens {
     fontMd: Token Float,
     fontLg: Token Float,
     fontXl: Token Float,
+    fontDisplay: Token Float,
     lineHeight: Token Float,
+    lineHeightTight: Token Float,
+    lineHeightDisplay: Token Float,
+    trackingDisplay: Token Float,
+    trackingHeading: Token Float,
+    trackingEyebrow: Token Float,
     spaceXs: Token Float,
     spaceSm: Token Float,
     spaceMd: Token Float,
@@ -873,6 +937,7 @@ pub data ThemeTokens {
     panelBorder: Token Color,
     panelBorderWidth: Token Float,
     panelRadius: Token Float,
+    panelInnerRadius: Token Float,
     scrim: Token Color,
 }
 
@@ -921,7 +986,13 @@ pub def T: ThemeTokens = ThemeTokens {
     fontMd: tok(th -> th.typography.fontMd),
     fontLg: tok(th -> th.typography.fontLg),
     fontXl: tok(th -> th.typography.fontXl),
+    fontDisplay: tok(th -> th.typography.fontDisplay),
     lineHeight: tok(th -> th.typography.lineHeight),
+    lineHeightTight: tok(th -> th.typography.lineHeightTight),
+    lineHeightDisplay: tok(th -> th.typography.lineHeightDisplay),
+    trackingDisplay: tok(th -> th.typography.trackingDisplay),
+    trackingHeading: tok(th -> th.typography.trackingHeading),
+    trackingEyebrow: tok(th -> th.typography.trackingEyebrow),
     spaceXs: tok(th -> th.metrics.spaceXs),
     spaceSm: tok(th -> th.metrics.spaceSm),
     spaceMd: tok(th -> th.metrics.spaceMd),
@@ -943,5 +1014,6 @@ pub def T: ThemeTokens = ThemeTokens {
     panelBorder: tok(th -> th.floating.panelBorder),
     panelBorderWidth: tok(th -> th.floating.panelBorderWidth),
     panelRadius: tok(th -> th.floating.panelRadius),
+    panelInnerRadius: tok(th -> concentricRadius(th.floating.panelRadius, 4.0)),
     scrim: tok(th -> th.floating.scrim),
 }

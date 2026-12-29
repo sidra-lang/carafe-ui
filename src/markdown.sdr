@@ -633,7 +633,7 @@ def applyMdRichStyle(
                 || absFloat(nodeRichCodeScale(n) - effCodeScale) > 0.001
                 || nodeAutospace(n) != s.autospace;
             if (curF.family != nextFam) {
-                setNodeFont(n, FontSpec { family: nextFam, size: curF.size, weight: curF.weight })
+                setNodeFont(n, FontSpec { family: nextFam, size: curF.size, weight: curF.weight, letterSpacing: curF.letterSpacing })
             };
             setNodeLineHeightRatio(n, nextLh);
             setNodeTextColor(n, if (muted) s.mutedColor else s.textColor);
@@ -722,7 +722,7 @@ def mdInlinesBlockEx(
                     || absFloat(nodeLineHeightRatio(n) - nextLh) > 0.0001
                     || nodeAutospace(n) != s.autospace;
                 if (curF.family != nextFam) {
-                    setNodeFont(n, FontSpec { family: nextFam, size: curF.size, weight: curF.weight })
+                    setNodeFont(n, FontSpec { family: nextFam, size: curF.size, weight: curF.weight, letterSpacing: curF.letterSpacing })
                 };
                 setNodeLineHeightRatio(n, nextLh);
                 setNodeAutospace(n, s.autospace);
@@ -807,10 +807,10 @@ def measureMdSpanForTable(
     tabular: Bool,
     defaultEmphCjk: Bool
 ): (Float, Bool) = match sp.style {
-    SpanBold -> (measureText(m, FontSpec { family: base.family, size: base.size, weight: 600 }, sp.text), false),
+    SpanBold -> (measureText(m, FontSpec { family: base.family, size: base.size, weight: 600, letterSpacing: base.letterSpacing }, sp.text), false),
     SpanCode -> {
         let sc = if (codeScale > 0.0) codeScale else 0.89;
-        let cf = FontSpec { family: FontMono, size: maxFloat(10.0, base.size * sc), weight: 400 };
+        let cf = FontSpec { family: FontMono, size: maxFloat(10.0, base.size * sc), weight: 400, letterSpacing: 0.0 };
         (measureText(m, cf, sp.text) + (if (bareCode) 0.0 else 8.0), defaultEmphCjk)
     },
     SpanItalic -> match emphMode {
@@ -819,14 +819,14 @@ def measureMdSpanForTable(
             let parts = cell splitEmphasisByScriptWith(sp.text, defaultEmphCjk);
             let sum = cell 0.0;
             let lastCjk = cell defaultEmphCjk;
-            let baseT = if (tabular) FontSpec { family: fontFamilyWithTabular(base.family), size: base.size, weight: base.weight } else base;
+            let baseT = if (tabular) FontSpec { family: fontFamilyWithTabular(base.family), size: base.size, weight: base.weight, letterSpacing: base.letterSpacing } else base;
             let latFam = fontItalicCompanion(baseT);
             let cjkFam = fontCjkEmphasisCompanion(baseT);
             while (match @parts { Nil -> false, _ -> true }) {
                 match @parts {
                     Cons((seg, isCjk), pr) -> {
                         parts <- pr;
-                        let f = FontSpec { family: if (isCjk) cjkFam else latFam, size: base.size, weight: base.weight };
+                        let f = FontSpec { family: if (isCjk) cjkFam else latFam, size: base.size, weight: base.weight, letterSpacing: base.letterSpacing };
                         sum <- @sum + measureText(m, f, seg);
                         lastCjk <- isCjk
                     },
@@ -836,25 +836,25 @@ def measureMdSpanForTable(
             (@sum, @lastCjk)
         },
         EmphItalic -> {
-            let baseT = if (tabular) FontSpec { family: fontFamilyWithTabular(base.family), size: base.size, weight: base.weight } else base;
+            let baseT = if (tabular) FontSpec { family: fontFamilyWithTabular(base.family), size: base.size, weight: base.weight, letterSpacing: base.letterSpacing } else base;
             let fam = fontItalicCompanion(baseT);
-            (measureText(m, FontSpec { family: fam, size: base.size, weight: base.weight }, sp.text), false)
+            (measureText(m, FontSpec { family: fam, size: base.size, weight: base.weight, letterSpacing: base.letterSpacing }, sp.text), false)
         },
     },
     SpanBoldItalic -> match emphMode {
-        EmphUprightMuted -> (measureText(m, FontSpec { family: base.family, size: base.size, weight: 600 }, sp.text), defaultEmphCjk),
+        EmphUprightMuted -> (measureText(m, FontSpec { family: base.family, size: base.size, weight: 600, letterSpacing: base.letterSpacing }, sp.text), defaultEmphCjk),
         EmphScriptSplit -> {
             let parts = cell splitEmphasisByScriptWith(sp.text, defaultEmphCjk);
             let sum = cell 0.0;
             let lastCjk = cell defaultEmphCjk;
-            let baseT = if (tabular) FontSpec { family: fontFamilyWithTabular(base.family), size: base.size, weight: base.weight } else base;
+            let baseT = if (tabular) FontSpec { family: fontFamilyWithTabular(base.family), size: base.size, weight: base.weight, letterSpacing: base.letterSpacing } else base;
             let latFam = fontItalicCompanion(baseT);
             let cjkFam = fontCjkEmphasisCompanion(baseT);
             while (match @parts { Nil -> false, _ -> true }) {
                 match @parts {
                     Cons((seg, isCjk), pr) -> {
                         parts <- pr;
-                        let f = FontSpec { family: if (isCjk) cjkFam else latFam, size: base.size, weight: 600 };
+                        let f = FontSpec { family: if (isCjk) cjkFam else latFam, size: base.size, weight: 600, letterSpacing: base.letterSpacing };
                         sum <- @sum + measureText(m, f, seg);
                         lastCjk <- isCjk
                     },
@@ -864,13 +864,13 @@ def measureMdSpanForTable(
             (@sum, @lastCjk)
         },
         EmphItalic -> {
-            let baseT = if (tabular) FontSpec { family: fontFamilyWithTabular(base.family), size: base.size, weight: base.weight } else base;
+            let baseT = if (tabular) FontSpec { family: fontFamilyWithTabular(base.family), size: base.size, weight: base.weight, letterSpacing: base.letterSpacing } else base;
             let fam = fontItalicCompanion(baseT);
-            (measureText(m, FontSpec { family: fam, size: base.size, weight: 600 }, sp.text), false)
+            (measureText(m, FontSpec { family: fam, size: base.size, weight: 600, letterSpacing: base.letterSpacing }, sp.text), false)
         },
     },
     SpanChip(spec) -> {
-        let cf = FontSpec { family: base.family, size: maxFloat(10.5, base.size * 0.86), weight: 500 };
+        let cf = FontSpec { family: base.family, size: maxFloat(10.5, base.size * 0.86), weight: 500, letterSpacing: 0.0 };
         let w = measureText(m, cf, sp.text) + 28.0;
         (if (spec.maxWidth > 0.0 && w > spec.maxWidth) spec.maxWidth else w, false)
     },
@@ -967,8 +967,8 @@ def renderMdTable(
         let ts = s.tableStyle;
         let measurer = treeMeasurer(Build.tree());
         let tabFam = if (ts.tabularNums) fontFamilyWithTabular(s.fontFamily) else s.fontFamily;
-        let hdrFont = FontSpec { family: tabFam, size: ts.headerSize, weight: ts.headerWeight };
-        let cellFont = FontSpec { family: tabFam, size: ts.cellSize, weight: 400 };
+        let hdrFont = FontSpec { family: tabFam, size: ts.headerSize, weight: ts.headerWeight, letterSpacing: 0.0 };
+        let cellFont = FontSpec { family: tabFam, size: ts.cellSize, weight: 400, letterSpacing: 0.0 };
         let cellChromeW = ts.cellPadX * 2.0 + 4.0;
         // Precompute column widths via real `measureText` sampling in a single O(R * C) pass
         let colRawW = arrayNew(colCount, 0.0);
