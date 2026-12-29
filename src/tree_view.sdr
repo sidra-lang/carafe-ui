@@ -32,7 +32,7 @@ use carafe.view.{
     onClick, onKey, testId
 }
 use carafe.dsl.{Build, empty, emptyBox, col, row, stack, text, when, switchView, buildList, emit}
-use carafe_ui.theme.{T, tok, useTheme}
+use carafe_ui.theme.{T, tok, useTheme, isTouchScale}
 use carafe_ui.icon.{IconSpec, icon, iconSize, iconChevronRight, iconChevronDown}
 use carafe_ui.structure.{rotatingChevron}
 use carafe_ui.a11y.{
@@ -294,7 +294,7 @@ pub def treeView(
     onSelectRowOpt: None,
     indentStepPx: 18,
     maxIndentDepth: 12,
-    rowH: 30.0,
+    rowH: 0.0,
     showGuides: false,
     ariaLbl: "Tree view",
     tid: "ui-treeview",
@@ -468,11 +468,13 @@ instance IntoView (TreeViewSpec a) {
                         Some(dotC) -> emptyBox() |> width(6.0) |> height(6.0) |> radius(3.0) |> bg(dotC),
                         None -> empty(),
                     };
+                    let effRowH = tok(th -> if (sp.rowH > 0.0) sp.rowH else if (isTouchScale(th)) th.metrics.menuItemH else 30.0);
+                    let effGroupH = tok(th -> maxFloat(26.0, (if (sp.rowH > 0.0) sp.rowH else if (isTouchScale(th)) th.metrics.menuItemH else 30.0) - 2.0));
                     let guideOverlay = if (sp.showGuides && fr.rowDepth > 0 && !(fr.rowIsGroup)) {
                         let depthNow = fr.rowDepth;
                         let stepF = intToFloat(sp.indentStepPx);
                         let isLast = fr.rowIsLastChild;
-                        let gCanvas = emptyBox() |> fillW |> height(sp.rowH) |> pointerEvents(false);
+                        let gCanvas = emptyBox() |> fillW |> height(effRowH) |> pointerEvents(false);
                         withNode(gCanvas, (gn: TreeNode) -> {
                             setNodeCustomPaint(gn, Some((p: Painter, inner: Rect) -> {
                                 let lineCol = (useTheme()).surfaces.borderSubtle;
@@ -511,7 +513,7 @@ instance IntoView (TreeViewSpec a) {
                             if (fr.rowHasChildren) rotatingChevron(isExpFn, 11.5, () -> (useTheme()).colors.inkSubtle) else empty(),
                         ])
                             |> fillW
-                            |> height(maxFloat(26.0, sp.rowH - 2.0))
+                            |> height(effGroupH)
                             |> padTRBL(4.0, 8.0, 2.0, 8.0 + indentPx)
                             |> gap(4.0)
                             |> alignMid
@@ -548,7 +550,7 @@ instance IntoView (TreeViewSpec a) {
                             trailDot,
                         ])
                             |> fillW
-                            |> height(sp.rowH)
+                            |> height(effRowH)
                             |> padTRBL(0.0, 8.0, 0.0, 6.0 + indentPx)
                             |> gap(8.0)
                             |> alignMid
@@ -574,7 +576,7 @@ instance IntoView (TreeViewSpec a) {
                             |> ariaRole("treeitem")
                             |> ariaSelected(isSelFn);
                         if (sp.showGuides && fr.rowDepth > 0) {
-                            stack([guideOverlay, contentRow]) |> fillW |> height(sp.rowH)
+                            stack([guideOverlay, contentRow]) |> fillW |> height(effRowH)
                         } else contentRow
                     };
                     let r1 = if (fr.rowHasChildren) r0 |> ariaExpanded(() -> fr.rowExpanded) else r0;

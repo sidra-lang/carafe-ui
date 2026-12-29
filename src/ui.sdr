@@ -35,7 +35,7 @@ use carafe.view.{
 use carafe.dsl.{Build, empty, emptyBox, spacer, col, row, stack, text, when, switchView}
 use carafe.motion.{transitionSpec, crossfadeReveal, collapsibleReveal}
 use carafe_ui.icon.{IconSpec, icon, iconSize, strokeWidth, iconSearch, iconClose, iconCheck}
-use carafe_ui.a11y.{RovingHorizontal, RovingWrap, rovingHandleKey, ariaRole, ariaChecked}
+use carafe_ui.a11y.{RovingHorizontal, RovingWrap, rovingHandleKey, ariaRole, ariaChecked, ariaSelected}
 use carafe_ui.theme.{
     T, Theme, TabStyle, TabUnderline, TabPill, TabBoxed, TabGhostPill,
     RowStyle, RowHairline, RowNone, RowInset,
@@ -1441,6 +1441,105 @@ pub def (Live s a, Show a) => countLabel(src: s): View / {Build, Env} =
         |> weight(500)
         |> tabularNums
         |> ink(T.inkSubtle)
+
+// ============================================================================
+// Sidebar / Navigation Primitives (Density-Reactive `ScaleCompact` <-> `ScaleTouch`)
+// ============================================================================
+
+/// Sentence Case sidebar navigation group header that scales reactively with `ThemeScale`.
+pub def navGroupHeader(title: String): View / {Build, Env} =
+    row([
+        text(title)
+            |> maxLines(1)
+            |> size(tok(th -> if (isTouchScale(th)) th.metrics.fontXs else 11.0))
+            |> weight(500)
+            |> ink(T.inkSubtle),
+    ])
+        |> fillW
+        |> minHeight(tok(th -> if (isTouchScale(th)) 32.0 else 24.0))
+        |> padTRBL(10.0, 10.0, 3.0, 10.0)
+        |> alignMid
+
+/// Pipeable builder spec for a density-reactive sidebar/rail navigation button (`navItem`).
+/// Height automatically tracks `T.menuItemH` (`28px` Compact / `44px` Touch) so switching density
+/// immediately satisfies `>= 44px` touch hit targets without coupling to viewport breakpoints.
+pub data NavItemSpec {
+    labelFn: () -> String,
+    onPressFn: () -> Void,
+    iconOpt: Option IconSpec,
+    badgeFn: () -> String,
+    activeFn: () -> Bool,
+    tid: String,
+}
+
+/// Construct a density-reactive sidebar navigation item (`navItem("Overview", onSelect) |> navIcon(iconHome()) |> intoView`).
+pub def navItem(label: String, onPress: () -> Void): NavItemSpec = NavItemSpec {
+    labelFn: () -> label,
+    onPressFn: onPress,
+    iconOpt: None,
+    badgeFn: () -> "",
+    activeFn: () -> false,
+    tid: "",
+}
+
+/// Construct a density-reactive sidebar navigation item with a reactive label callback.
+pub def navItemDyn(labelFn: () -> String, onPress: () -> Void): NavItemSpec = NavItemSpec {
+    labelFn: labelFn,
+    onPressFn: onPress,
+    iconOpt: None,
+    badgeFn: () -> "",
+    activeFn: () -> false,
+    tid: "",
+}
+
+pub def navIcon(ic: IconSpec): NavItemSpec -> NavItemSpec = sp -> NavItemSpec { ..sp, iconOpt: Some(ic) }
+pub def navBadge(txt: String): NavItemSpec -> NavItemSpec = sp -> NavItemSpec { ..sp, badgeFn: () -> txt }
+pub def navBadgeDyn(fn: () -> String): NavItemSpec -> NavItemSpec = sp -> NavItemSpec { ..sp, badgeFn: fn }
+pub def navActive(fn: () -> Bool): NavItemSpec -> NavItemSpec = sp -> NavItemSpec { ..sp, activeFn: fn }
+pub def navActiveVal(flag: Bool): NavItemSpec -> NavItemSpec = sp -> NavItemSpec { ..sp, activeFn: () -> flag }
+pub def navTestId(tid: String): NavItemSpec -> NavItemSpec = sp -> NavItemSpec { ..sp, tid: tid }
+
+instance IntoView NavItemSpec {
+    def intoView(sp: NavItemSpec): View / {Build, Env} = {
+        let iconSlotSz = tok(th -> if (isTouchScale(th)) 20.0 else 16.0);
+        let iconGlyphSz = tok(th -> if (isTouchScale(th)) 17.0 else 14.5);
+        let labelSz = tok(th -> if (isTouchScale(th)) th.metrics.fontMd else 12.5);
+        let lead = match sp.iconOpt {
+            Some(ic) -> row([
+                icon(ic)
+                    |> iconSize(iconGlyphSz)
+                    |> ink(tok(th -> if (sp.activeFn()) th.colors.ink else th.colors.inkSubtle)),
+            ]) |> width(iconSlotSz) |> height(iconSlotSz) |> alignMid |> justifyMid,
+            None -> empty(),
+        };
+        let v0 = row([
+            lead,
+            text(sp.labelFn)
+                |> growW(1.0)
+                |> minWidth(0.0)
+                |> maxLines(1)
+                |> size(labelSz)
+                |> weight(500)
+                |> ink(tok(th -> if (sp.activeFn()) th.colors.ink else th.colors.inkMuted)),
+            when(() -> strLen(sp.badgeFn()) > 0, () -> countLabel(sp.badgeFn)),
+        ])
+            |> fillW
+            |> height(T.menuItemH)
+            |> padXY(10.0, 0.0)
+            |> gap(9.0)
+            |> alignMid
+            |> bg(tok(th -> if (sp.activeFn()) th.surfaces.surfaceSelected else transparent()))
+            |> hoverBg(T.surfaceHover)
+            |> activeBg(T.surfaceActive)
+            |> focusBorder(T.focusBorder)
+            |> radius(T.radiusSm)
+            |> cursor(CursorPointer)
+            |> ariaLabel(sp.labelFn())
+            |> ariaSelected(sp.activeFn)
+            |> onClick(sp.onPressFn);
+        if (strLen(sp.tid) > 0) v0 |> testId(sp.tid) else v0
+    }
+}
 
 /// Flat open-whitespace empty-state builder spec.
 pub data EmptyStateSpec {

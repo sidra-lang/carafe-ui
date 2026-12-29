@@ -3282,6 +3282,69 @@ def testCraftUnslopP0P1P2(): Void = {
     printLn("[PASS] carafe_ui.craft_unslop_p0_p1_p2 (graphite theme, concentricRadius, iconOpticalStroke, checkbox/toggle/badge/countLabel, surfaceGroup, TabGhostPill, tree guides+groups, borderless striped table, dotMatrixChart)")
 }
 
+def testTouchDensityNavAndTreeSizing(): Void = {
+    setThemeScale(ScaleCompact);
+    let activeIdx = signal(0);
+    let expSig = signal(["root"]);
+    let t = testerNewDsl(320.0, 480.0, () ->
+        carafe.dsl.col([
+            carafe_ui.ui.navGroupHeader("Foundation"),
+            intoView(
+                carafe_ui.ui.navItem("Tokens & Core", () -> activeIdx := 0)
+                    |> carafe_ui.ui.navIcon(carafe_ui.icon.iconSliders())
+                    |> carafe_ui.ui.navBadge("8")
+                    |> carafe_ui.ui.navActive(() -> get(activeIdx) == 0)
+                    |> carafe_ui.ui.navTestId("density-nav-tokens")
+            ),
+            intoView(
+                carafe_ui.ui.navItem("Icons", () -> activeIdx := 1)
+                    |> carafe_ui.ui.navIcon(carafe_ui.icon.iconLayoutGrid())
+                    |> carafe_ui.ui.navBadge("174")
+                    |> carafe_ui.ui.navActive(() -> get(activeIdx) == 1)
+                    |> carafe_ui.ui.navTestId("density-nav-icons")
+            ),
+            intoView(
+                treeView([
+                    treeBranch("root", "src/", "src", [
+                        treeLeaf("leaf", "theme.sdr", "theme") |> treeNodeIcon(carafe_ui.icon.iconFileCode()),
+                    ]) |> treeNodeIcon(carafe_ui.icon.iconFolderOpen()),
+                ], expSig) |> treeTestId("density-tree")
+            ),
+        ]) |> fillW |> pad(10.0) |> gap(4.0)
+    );
+    let compactNav = testerBounds(t, "density-nav-tokens");
+    let compactTreeLeaf = testerBounds(t, "density-tree-item-leaf");
+    assert(absFloat(compactNav.h - 28.0) < 0.5);
+    assert(absFloat(compactTreeLeaf.h - 30.0) < 0.5);
+    match testerFindTag(t, "density-nav-tokens") {
+        Some(n) -> assert(absFloat(nodeRadius(n) - 6.0) < 0.5),
+        None -> assert(false),
+    };
+
+    // Switch Density -> Touch at runtime (even on desktop viewport width)
+    setThemeScale(ScaleTouch);
+    let _ = testerStep(t);
+    let touchNav = testerBounds(t, "density-nav-tokens");
+    let touchNav2 = testerBounds(t, "density-nav-icons");
+    let touchTreeLeaf = testerBounds(t, "density-tree-item-leaf");
+    assert(touchNav.h >= 44.0 && absFloat(touchNav.h - 44.0) < 0.5);
+    assert(touchNav2.h >= 44.0 && touchNav.h > compactNav.h);
+    assert(touchTreeLeaf.h >= 44.0 && touchTreeLeaf.h > compactTreeLeaf.h);
+    match testerFindTag(t, "density-nav-tokens") {
+        Some(n) -> assert(absFloat(nodeRadius(n) - 8.0) < 0.5),
+        None -> assert(false),
+    };
+
+    // Switch Density back -> Compact
+    setThemeScale(ScaleCompact);
+    let _ = testerStep(t);
+    let backNav = testerBounds(t, "density-nav-tokens");
+    let backTreeLeaf = testerBounds(t, "density-tree-item-leaf");
+    assert(absFloat(backNav.h - 28.0) < 0.5);
+    assert(absFloat(backTreeLeaf.h - 30.0) < 0.5);
+    printLn("[PASS] carafe_ui.touch_density_nav_and_tree (navItem 28px<->44px, radius 6px<->8px, treeView 30px<->44px)")
+}
+
 def main(): Void = {
     testGenericTabsAndForm();
     testVectorIcons();
@@ -3311,5 +3374,6 @@ def main(): Void = {
     testWave2LoomPrimitives();
     testWave3Primitives();
     testCraftUnslopP0P1P2();
+    testTouchDensityNavAndTreeSizing();
     printLn("ALL carafe_ui tests passed.")
 }

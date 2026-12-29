@@ -75,6 +75,7 @@ use carafe_ui.{
     listRow, subtitle, rowDivider, rowPress,
     tabItem, tabItemIcon, segmentedTabs, segmentedTabsOn, tabStyle, tabFit, disclosure, emptyState, emptySubtitle, emptyIcon,
     badge, badgeAccent, badgeSuccess, badgeDanger, badgeBordered, countLabel,
+    navItem, navIcon, navBadge, navActiveVal, navTestId, navGroupHeader,
     displayNumber, eyebrow, sectionWithTrailing, surfaceGroup, surfaceGroupCard,
     AsyncLoading, AsyncError, AsyncEmpty, AsyncReady, asyncView,
     checkbox, toggle, toggleOn, stepperInt, stepperFloat, segmented, kbd, divider,
@@ -1118,7 +1119,7 @@ def renderMiniWorkspace(st: GalleryState, isMobile: Bool, availW: Float): View /
         else empty(),
     ])
         |> fillW
-        |> height(if (isMobile) 44.0 else 36.0)
+        |> height(tok(th -> if (isTouchScale(th)) 44.0 else 36.0))
         |> padXY(14.0, 0.0)
         |> gap(12.0)
         |> alignMid
@@ -1171,23 +1172,23 @@ def renderMiniWorkspace(st: GalleryState, isMobile: Bool, availW: Float): View /
                 let rowV = row([
                     priorityIcon(it.priority),
                     row([statusCircle(it.status)])
-                        |> width(if (isMobile) 32.0 else 22.0)
-                        |> height(if (isMobile) 32.0 else 22.0)
+                        |> width(tok(th -> if (isTouchScale(th)) 32.0 else 22.0))
+                        |> height(tok(th -> if (isTouchScale(th)) 32.0 else 22.0))
                         |> alignMid |> justifyMid
-                        |> radius(6.0)
+                        |> radius(T.radiusSm)
                         |> hoverBg(T.surfaceActive)
                         |> cursor(CursorPointer)
                         |> ariaLabel("Cycle status for " + rowId)
                         |> onClick(() -> cycleMiniIssueStatus(st, rowId)),
-                    text(it.id) |> maxLines(1) |> mono |> size(if (isMobile) 12.0 else 11.0) |> ink(T.inkSubtle),
+                    text(it.id) |> maxLines(1) |> mono |> size(tok(th -> if (isTouchScale(th)) 12.0 else 11.0)) |> ink(T.inkSubtle),
                     text(it.title) |> growW(1.0) |> minWidth(0.0) |> maxLines(1)
-                        |> size(if (isMobile) 14.5 else 12.5)
+                        |> size(tok(th -> if (isTouchScale(th)) 14.5 else 12.5))
                         |> weight(if (isSel) 600 else 500)
                         |> ink(if (it.status == StDone) T.inkMuted else T.ink),
                     if (!isMobile) labelPill(it.label) else empty(),
                 ])
                     |> fillW
-                    |> height(if (isMobile) 52.0 else 40.0)
+                    |> height(tok(th -> if (isTouchScale(th)) 52.0 else 40.0))
                     |> padXY(if (isMobile) 12.0 else 12.0, 0.0)
                     |> gap(if (isMobile) 9.0 else 8.0)
                     |> alignMid
@@ -2094,7 +2095,6 @@ def renderDataStructure(st: GalleryState, isMobile: Bool, stageW: Float): View /
                             treeView(sampleTreeRoots(), st.treeExpanded)
                                 |> treeSelected(st.treeSel)
                                 |> treeIndent(16)
-                                |> treeRowHeight(28.0)
                                 |> treeShowGuides(showGuides)
                         ),
                     ]) |> fillW |> pad(8.0) |> bg(T.surface) |> border(1.0, T.lineSubtle) |> radius(T.radiusMd)
@@ -2557,52 +2557,35 @@ def renderIcons(st: GalleryState, isMobile: Bool, stageW: Float): View / {Build,
 // Grouped Linear Sidebar (228px desktop / 292px mobile) & Top Bar (44px / 52px)
 // ============================================================================
 
-def navGroupHeader(title: String, isMobile: Bool): View / {Build, Env} =
-    row([
-        text(title) |> size(if (isMobile) 12.0 else 11.0) |> weight(500) |> ink(T.inkSubtle),
-    ]) |> fillW |> padTRBL(if (isMobile) 14.0 else 10.0, if (isMobile) 12.0 else 10.0, if (isMobile) 4.0 else 3.0, if (isMobile) 12.0 else 10.0) |> alignMid
-
-def navItem(st: GalleryState, s: GallerySection, active: GallerySection, isMobile: Bool): View / {Build, Env} = {
-    let isAct = active == s;
-    let nb = sectionNavBadge(s);
-    row([
-        row([
-            dslIcon(sectionIcon(s), if (isMobile) 17.0 else 14.5) |> ink(tok(th -> if (isAct) th.colors.ink else th.colors.inkSubtle)),
-        ]) |> width(if (isMobile) 20.0 else 16.0) |> height(if (isMobile) 20.0 else 16.0) |> alignMid |> justifyMid,
-        text(sectionTitle(s)) |> growW(1.0) |> minWidth(0.0) |> maxLines(1)
-            |> size(if (isMobile) 15.0 else 12.5)
-            |> weight(500)
-            |> ink(tok(th -> if (isAct) th.colors.ink else th.colors.inkMuted)),
-        when(() -> strLen(nb) > 0, () -> countLabel(nb)),
-    ])
-        |> fillW
-        |> height(if (isMobile) 44.0 else 28.0)
-        |> padXY(if (isMobile) 12.0 else 9.0, 0.0)
-        |> gap(if (isMobile) 12.0 else 8.0)
-        |> alignMid
-        |> bg(tok(th -> if (isAct) th.surfaces.surfaceSelected else transparent()))
-        |> hoverBg(T.surfaceHover)
-        |> radius(if (isMobile) 8.0 else 6.0)
-        |> cursor(CursorPointer)
-        |> onClick(() -> {
+def galleryNavItem(st: GalleryState, s: GallerySection, active: GallerySection, isMobile: Bool): View / {Build, Env} =
+    intoView(
+        navItem(sectionTitle(s), () -> {
             st.activeSec := s;
             if (isMobile) { st.drawerOpen := false }
         })
-}
+            |> navIcon(sectionIcon(s))
+            |> navBadge(sectionNavBadge(s))
+            |> navActiveVal(active == s)
+            |> navTestId("gallery-nav-" + sectionId(s))
+    )
 
 def renderSidebarBody(st: GalleryState, isMobile: Bool): View / {Build, Env} =
     col([
         row([
             row([
-                dslIcon(iconCarafe(), if (isMobile) 16.5 else 14.5) |> ink(T.inkInverse),
-            ]) |> width(if (isMobile) 26.0 else 22.0) |> height(if (isMobile) 26.0 else 22.0) |> alignMid |> justifyMid |> bg(T.ink) |> radius(if (isMobile) 6.0 else 5.0),
-            text("Carafe UI") |> size(if (isMobile) 16.0 else 13.0) |> weight(600) |> ink(T.ink),
+                icon(iconCarafe()) |> iconSize(tok(th -> if (isTouchScale(th)) 16.5 else 14.5)) |> ink(T.inkInverse),
+            ])
+                |> width(tok(th -> if (isTouchScale(th)) 26.0 else 22.0))
+                |> height(tok(th -> if (isTouchScale(th)) 26.0 else 22.0))
+                |> alignMid |> justifyMid |> bg(T.ink)
+                |> radius(tok(th -> if (isTouchScale(th)) 6.0 else 5.0)),
+            text("Carafe UI") |> size(tok(th -> if (isTouchScale(th)) 16.0 else 13.0)) |> weight(600) |> ink(T.ink),
             spacer(),
             if (isMobile)
                 intoView(iconButton(iconClose(), () -> st.drawerOpen := false) |> ghost |> md |> ariaLabelOf("Close menu"))
             else
                 intoView(badge("v0.1")),
-        ]) |> fillW |> height(if (isMobile) 52.0 else 44.0) |> padXY(if (isMobile) 12.0 else 12.0, 0.0) |> gap(if (isMobile) 10.0 else 8.0) |> alignMid |> borderTRBL(0.0, 0.0, 1.0, 0.0, T.lineSubtle),
+        ]) |> fillW |> height(tok(th -> if (isTouchScale(th)) 52.0 else 44.0)) |> padXY(12.0, 0.0) |> gap(8.0) |> alignMid |> borderTRBL(0.0, 0.0, 1.0, 0.0, T.lineSubtle),
         col([
             intoView(searchField(st.navQuery, "Filter…")),
         ]) |> fillW |> padTRBL(if (isMobile) 12.0 else 10.0, if (isMobile) 12.0 else 10.0, if (isMobile) 6.0 else 4.0, if (isMobile) 12.0 else 10.0),
@@ -2614,33 +2597,33 @@ def renderSidebarBody(st: GalleryState, isMobile: Bool): View / {Build, Env} =
                     let hits = buildList(() -> {
                         for s in allSections() {
                             if (selectContainsFold(sectionTitle(s), q)) {
-                                emit(navItem(st, s, active, isMobile))
+                                emit(galleryNavItem(st, s, active, isMobile))
                             }
                         }
                     });
                     col(hits) |> fillW |> padXY(if (isMobile) 12.0 else 10.0, 6.0) |> gap(if (isMobile) 3.0 else 2.0) |> alignStretch
                 } else {
                     col([
-                        navGroupHeader("Overview", isMobile),
-                        navItem(st, SecOverview, active, isMobile),
-                        navGroupHeader("Foundation", isMobile),
-                        navItem(st, SecTokens, active, isMobile),
-                        navItem(st, SecIcons, active, isMobile),
-                        navGroupHeader("Components", isMobile),
-                        navItem(st, SecOverlays, active, isMobile),
-                        navItem(st, SecFeedback, active, isMobile),
-                        navItem(st, SecForms, active, isMobile),
-                        navItem(st, SecData, active, isMobile),
-                        navItem(st, SecCharts, active, isMobile),
-                        navItem(st, SecMarkdown, active, isMobile),
+                        navGroupHeader("Overview"),
+                        galleryNavItem(st, SecOverview, active, isMobile),
+                        navGroupHeader("Foundation"),
+                        galleryNavItem(st, SecTokens, active, isMobile),
+                        galleryNavItem(st, SecIcons, active, isMobile),
+                        navGroupHeader("Components"),
+                        galleryNavItem(st, SecOverlays, active, isMobile),
+                        galleryNavItem(st, SecFeedback, active, isMobile),
+                        galleryNavItem(st, SecForms, active, isMobile),
+                        galleryNavItem(st, SecData, active, isMobile),
+                        galleryNavItem(st, SecCharts, active, isMobile),
+                        galleryNavItem(st, SecMarkdown, active, isMobile),
                     ]) |> fillW |> padXY(if (isMobile) 12.0 else 10.0, 4.0) |> gap(if (isMobile) 3.0 else 2.0) |> alignStretch
                 }
             }) |> fillW,
         ]) |> growH(1.0) |> fillW,
         row([
             emptyBox() |> width(7.0) |> height(7.0) |> bg(T.success) |> radius(999.0),
-            text("Web + Native · 120Hz") |> size(if (isMobile) 12.5 else 11.0) |> ink(T.inkSubtle),
-        ]) |> fillW |> height(if (isMobile) 46.0 else 36.0) |> padXY(14.0, 0.0) |> gap(8.0) |> alignMid |> borderTRBL(1.0, 0.0, 0.0, 0.0, T.lineSubtle),
+            text("Web + Native · 120Hz") |> size(tok(th -> if (isTouchScale(th)) 12.5 else 11.0)) |> ink(T.inkSubtle),
+        ]) |> fillW |> height(tok(th -> if (isTouchScale(th)) 46.0 else 36.0)) |> padXY(14.0, 0.0) |> gap(8.0) |> alignMid |> borderTRBL(1.0, 0.0, 0.0, 0.0, T.lineSubtle),
     ])
         |> fillH
         |> alignStretch
@@ -2711,20 +2694,20 @@ def renderTopBar(st: GalleryState, isMobile: Bool): View / {Build, Env} = {
         } else {
             row([
                 row([
-                    dslIcon(iconSearch(), 12.5) |> ink(T.inkSubtle),
-                    text("Search…") |> growW(1.0) |> size(12.0) |> ink(T.inkSubtle),
+                    icon(iconSearch()) |> iconSize(tok(th -> if (isTouchScale(th)) 15.0 else 12.5)) |> ink(T.inkSubtle),
+                    text("Search…") |> growW(1.0) |> size(T.fontSm) |> ink(T.inkSubtle),
                     kbd("⌘"),
                     kbd("K"),
                 ])
                     |> width(192.0)
-                    |> height(26.0)
+                    |> height(T.controlSmH)
                     |> padXY(8.0, 0.0)
                     |> gap(5.0)
                     |> alignMid
                     |> bg(T.surfaceSubtle)
                     |> hoverBg(T.surfaceHover)
                     |> border(1.0, T.line)
-                    |> radius(6.0)
+                    |> radius(T.radiusSm)
                     |> cursor(CursorPointer)
                     |> ariaLabel("Search components")
                     |> onClick(() -> st.paletteOpen := true),
@@ -2737,17 +2720,17 @@ def renderTopBar(st: GalleryState, isMobile: Bool): View / {Build, Env} = {
         },
         popover(st.settingsOpen, a11yAnchor, pSpec, () -> st.settingsOpen := false, (_close, _prog) ->
             col([
-                text("DISPLAY & ACCESSIBILITY") |> size(if (isMobile) 11.5 else 10.0) |> weight(600) |> ink(T.inkSubtle),
+                text("DISPLAY & ACCESSIBILITY") |> size(tok(th -> if (isTouchScale(th)) 11.5 else 10.0)) |> weight(600) |> ink(T.inkSubtle),
                 divider(),
                 toggle("High Contrast (AAA)", highContrastSignal()),
                 toggle("Reduced Motion", reducedMotionSignal()),
                 row([
-                    text("Accent") |> size(if (isMobile) 14.5 else 12.0) |> ink(T.ink),
+                    text("Accent") |> size(T.fontSm) |> ink(T.ink),
                     spacer(),
                     intoView(buttonDyn(() -> if (get(st.accentPreset) == "indigo") "Indigo" else "Graphite", () -> toggleAccentPreset(st)) |> (if (isMobile) md else sm) |> subtle),
                 ]) |> fillW |> alignMid,
                 row([
-                    text("Density") |> size(if (isMobile) 14.5 else 12.0) |> ink(T.ink),
+                    text("Density") |> size(T.fontSm) |> ink(T.ink),
                     spacer(),
                     intoView(buttonDyn(() -> match get(themeScaleSignal()) {
                         ScaleCompact -> "Compact",
@@ -2763,7 +2746,7 @@ def renderTopBar(st: GalleryState, isMobile: Bool): View / {Build, Env} = {
         ),
     ])
         |> fillW
-        |> height(if (isMobile) 52.0 else 44.0)
+        |> height(tok(th -> if (isTouchScale(th)) 52.0 else 44.0))
         |> padXY(if (isMobile) 8.0 else 24.0, 0.0)
         |> gap(if (isMobile) 6.0 else 8.0)
         |> alignMid

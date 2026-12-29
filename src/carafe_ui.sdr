@@ -137,6 +137,7 @@ pub use carafe_ui.ui.{
     TabItem, tabItem, tabItemIcon, tabItemDyn, tabItemCount, tabItemWith, tabWithIcon, TabRenderState, headlessTabs, headlessTabsOn,
     SegmentedTabsSpec, segmentedTabs, segmentedTabsOn, tabStyle, tabFit, tabEqualWidth, tabCompact,
     section, sectionDyn, sectionWithTrailing, sectionDivider, countLabel,
+    NavItemSpec, navItem, navItemDyn, navIcon, navBadge, navBadgeDyn, navActive, navActiveVal, navTestId, navGroupHeader,
     EmptyStateSpec, emptyState, emptyStateDyn, emptySubtitle, emptySubtitleDyn, emptyIcon, emptyAction,
     BadgeTone, BadgeNeutral, BadgeAccent, BadgeSuccess, BadgeWarning, BadgeDanger,
     BadgeSpec, badge, badgeDyn, badgeAccent, badgeSuccess, badgeWarning, badgeDanger, badgeDot, badgeBorderless, badgeBordered, badgeTabular, badgeColors, badgeDotColor, badgeRadius,

@@ -836,7 +836,7 @@ instance IntoView BreadcrumbSpec {
                         |> weight(if (isLast) 600 else 400)
                         |> ink(if (isLast) T.ink else T.inkMuted),
                 ])
-                    |> height(24.0)
+                    |> height(tok(th -> if (isTouchScale(th)) 36.0 else 24.0))
                     |> padXY(4.0, 0.0)
                     |> gap(4.0)
                     |> alignMid
