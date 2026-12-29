@@ -1,9 +1,10 @@
 // carafe-ui Design System Gallery (`gallery/src/main.sdr`)
-// Linear-grade pure-Sidra WasmGC + WebGL2 showcase:
-//   - Obsidian Dark default (#08090A / #0F1011 / #141518 / #1B1C20 / #5E6AD2) + Paper Light
-//   - Interactive Linear Mini-Workspace right on the overview page
+// Neutral-Graphite pure-Sidra WasmGC + WebGL2 showcase:
+//   - Neutral Graphite default (#18191C Light / #EDEEF0 Dark) with optional Indigo preset
+//   - Concentric radius ladder (`concentricRadius`), AutoLayer 120Hz sliding controls, optical icons
+//   - Interactive Mini-Workspace right on the overview page
 //   - Three-part Workbench craft showcase blocks with syntax-highlighted Sidra code wells
-//   - Grouped 228px sidebar + 44px top bar with Search... ⌘K + compact A11y popover
+//   - Grouped 228px sidebar + 44px top bar with Search... ⌘K + compact Display & A11y popover
 //   - Zero gradients, zero flat shadows, zero host FFI, zero horizontal overflow (375px–1440px+)
 
 use std.option.{Option, Some, None}
@@ -44,7 +45,7 @@ use carafe.view.{
     fill, fillW, fillH, growW, growH, width, height, minWidth,
     pad, padXY, padTRBL, gap, alignStart, alignMid, alignStretch, justifyMid, justifyBetween,
     clip, bg, hoverBg, border, borderTRBL, radius,
-    size, lineHeight, weight, bold, mono, tabularNums, wrap, maxLines, selectable, ink,
+    size, lineHeight, tracking, weight, bold, mono, tabularNums, wrap, maxLines, selectable, ink,
     onClick, cursor, ariaLabel
 }
 use carafe.overlay.{
@@ -56,11 +57,13 @@ use carafe.list.{fixedVirtualListSpec}
 use carafe.host.{envHost, systemDarkMode}
 use carafe_ui.{
     T, Token, ScaleCompact, ScaleTouch, FieldPlain, FieldOutlined,
+    TabUnderline, TabPill, TabGhostPill,
+    themeLight, themeDark, themeIndigo, themeSignal, concentricRadius,
     setDarkTheme, setHighContrast, setThemeReducedMotion, setThemeScale,
     highContrastSignal, reducedMotionSignal, themeScaleSignal,
     isTouchScale, themeScaleForSizeClass, useTheme,
     tok,
-    IconSpec, icon, iconSize, iconCarafe, allBuiltinIcons,
+    IconSpec, icon, iconSize, iconOpticalStroke, iconCarafe, allBuiltinIcons,
     iconSparkles, iconLayers, iconBell, iconSliders, iconTable, iconBarChart, iconFileText, iconLayoutGrid,
     iconSun, iconMoon, iconEye, iconMenu, iconClose, iconSearch,
     iconPlus, iconEdit, iconCopy, iconTrash, iconDownload, iconShare,
@@ -70,8 +73,9 @@ use carafe_ui.{
     intoView, primary, subtle, ghost, danger, sm, md, lg, disabledVal, loadingVal, ariaLabelOf,
     button, buttonDyn, btnIcon, iconButton, iconButtonDyn, textField, searchField, multiline, autoGrow, fieldStyle, fieldMono, fieldMinH, fieldMaxH,
     listRow, subtitle, rowDivider, rowPress,
-    tabItem, segmentedTabs, disclosure, emptyState, emptySubtitle, emptyIcon,
-    badge, badgeAccent, badgeSuccess, badgeDanger,
+    tabItem, tabItemIcon, segmentedTabs, segmentedTabsOn, tabStyle, tabFit, disclosure, emptyState, emptySubtitle, emptyIcon,
+    badge, badgeAccent, badgeSuccess, badgeDanger, badgeBordered, countLabel,
+    displayNumber, eyebrow, sectionWithTrailing, surfaceGroup, surfaceGroupCard,
     AsyncLoading, AsyncError, AsyncEmpty, AsyncReady, asyncView,
     checkbox, toggle, toggleOn, stepperInt, stepperFloat, segmented, kbd, divider,
     progress, progressVal, progressIndeterminate, progressIndeterminateWhen, progressMax, progressTone,
@@ -79,7 +83,7 @@ use carafe_ui.{
     progressRing, progressShowLabel, progressLabel,
     spinner, skeletonLine, skeletonCircle, skeletonLines,
     alert, banner, alertInfo, alertSuccess, alertWarning, alertDanger,
-    alertDescription, alertAction, alertDismissible, alertOpen,
+    alertDescription, alertAction, alertDismissible, alertOpen, alertAccentBar,
     installCarafeThemeBridge, themeFloatingSurface, themedToastHost,
     dialog, alertDialog, dialogDescription, dialogBody, dialogPrimary, dialogDanger, dialogCancelLabel, dialogWidth,
     dropdownMenu, menuItemIcon, menuDangerIcon, menuDivider, menuGroupLabel, menuCheckbox, menuRadio, menuSubmenu, menuShortcut, menuWidth, menuAlign,
@@ -98,8 +102,8 @@ use carafe_ui.{
     passwordField, otpInput, otpLength, otpOnComplete,
     Choice, choicePicker,
     DataColumn, SortState, sortStateNone, dataColumn, dataColumnGrow, colAlignRight, colSortable,
-    dataTable, tableSortState, tableMultiSelect, tableHeight, tableStriped,
-    treeLeaf, treeBranch, treeNodeIcon, treeView, treeSelected, treeIndent, treeRowHeight,
+    dataTable, tableSortState, tableMultiSelect, tableHeight, tableStriped, tableBorderless,
+    treeLeaf, treeBranch, treeGroup, treeNodeIcon, treeNodeCount, treeNodeStatusDot, treeView, treeSelected, treeIndent, treeRowHeight, treeShowGuides,
     commandItem, cmdGroup, cmdSubtitle, cmdKeywords, cmdShortcut, cmdIcon,
     commandPalette, palettePlaceholder, paletteEmptyText, paletteWidth, paletteScopeBar,
     accordionItem, accSubtitle, accIcon, accordion, accordionSingle, accordionMultiple,
@@ -109,8 +113,8 @@ use carafe_ui.{
     breadcrumbItem, breadcrumbCurrent, breadcrumb, breadcrumbMaxVisible,
     pagination, paginationSiblings,
     ChartSeries, ChartItem, ScatterPoint, ScatterSeries,
-    ToneBlue, ToneGreen, ToneAmber, TonePurple, ToneOrange,
-    sparkline, barChart, hbarChart, lineChart, areaChart, donutChart, scatterChart,
+    ToneBlue, ToneGreen, ToneAmber, TonePurple, ToneOrange, ToneMutedInk,
+    sparkline, dotMatrixChart, barChart, hbarChart, lineChart, areaChart, donutChart, scatterChart,
     markdownView,
     syntaxPaletteForTheme, highlightCode,
     codeBlock, codeBlockTitle, codeBlockLineNumbers, copyChip,
@@ -168,7 +172,7 @@ def sectionTitle(s: GallerySection): String = match s {
 
 def sectionNavBadge(s: GallerySection): String = match s {
     SecIcons -> "174",
-    SecCharts -> "7",
+    SecCharts -> "8",
     SecOverlays -> "5",
     SecFeedback -> "4",
     _ -> "",
@@ -176,14 +180,14 @@ def sectionNavBadge(s: GallerySection): String = match s {
 
 def sectionSubtitle(s: GallerySection): String = match s {
     SecOverview -> "Agent-friendly, strongly-typed UI components built to run identically across Web and native iOS, macOS, and Windows at 120Hz.",
-    SecTokens -> "Multi-step Obsidian Dark & Paper Light elevation palette, buttons, keycaps, badges, segmented controls, and tabs.",
+    SecTokens -> "Neutral Graphite & optional Indigo palettes, concentric radius ladder, display typography, recessed surface groups, and 120Hz sliding controls.",
     SecOverlays -> "Floating surfaces with restrained diffuse shadows and hairline borders: dialogs, menus, tooltips, and toasts.",
-    SecFeedback -> "Progress bars and rings, thin-ring spinners, solid-pulse skeletons, and alerts linked to reducedMotion.",
+    SecFeedback -> "Progress bars and rings, thin-ring spinners, solid-pulse skeletons, and hairline alerts linked to reducedMotion.",
     SecForms -> "Inputs, searchable pickers, sliders, date/time pickers, password, OTP, and generic derived Choice.",
-    SecData -> "Virtualized DataTable, hierarchical TreeView, Accordion, AvatarGroup, Tags, Breadcrumb, and Pagination.",
-    SecCharts -> "Seven zero-gradient GPU DisplayList charts with hover crosshair and tooltip readouts.",
+    SecData -> "Virtualized borderless/striped DataTable, TreeView with 1px rounded L-guides and status slots, Accordion, Avatars, Tags, Breadcrumb, and Pagination.",
+    SecCharts -> "Eight zero-gradient GPU DisplayList charts including muted dot-matrix KPIs, sparklines, and interactive hover readouts.",
     SecMarkdown -> "Flat minimalist CommonMark/GFM renderer backed by sidra-lang/markdown.sdr.",
-    SecIcons -> "174 optical-stroke 1.5px 24x24 vector icons. Click any icon to copy its Sidra function name.",
+    SecIcons -> "174 vector icons with verified optical stroke calibration (1.35px at 12–13px, 1.50px at 16px, 1.65px at 20px+). Click any icon to copy.",
 }
 
 def sectionIcon(s: GallerySection): IconSpec = match s {
@@ -320,32 +324,32 @@ data MiniIssue {
 def initialMiniIssues(): List MiniIssue = [
     MiniIssue {
         id: "SDR-142",
-        title: "Ship 174 optical-stroke vector icons",
+        title: "Calibrate optical stroke across 12–32px icons",
         status: StDone,
         priority: "High",
         label: "icons",
         modulePath: "carafe_ui.icon",
-        desc: "All 174 icons live on a 24x24 optical grid with 1.5px strokes rendered directly into the shared GPU white-mask atlas.",
+        desc: "Verified iconOpticalStroke keeps 12–13px icons crisp at 1.35px, 16px at 1.50px, and 20px+ at 1.65px inside the GPU white-mask atlas.",
         assignee: "Alice Chen",
     },
     MiniIssue {
         id: "SDR-139",
-        title: "Fix switchView scrollBox clipping on Safari",
+        title: "Add 120Hz AutoLayer sliding pill on segmented controls",
         status: StDone,
         priority: "Urgent",
         label: "layout",
-        modulePath: "gallery/src/main.sdr",
-        desc: "Root switchView transparent slot now enforces |> fill |> clip so scrollClip matches the viewport height [0, 44, 390, 800].",
+        modulePath: "carafe_ui.ui",
+        desc: "motionSpring sliding active pill runs strictly on GPU compositor transforms (0 Base repaints in motion, 0 active layers at rest).",
         assignee: "Bob Lin",
     },
     MiniIssue {
         id: "SDR-136",
-        title: "Upgrade Obsidian Dark & Paper Light tokens",
+        title: "Default Neutral Graphite palette & concentric radii",
         status: StInProgress,
         priority: "High",
         label: "theme",
         modulePath: "carafe_ui.theme",
-        desc: "Multi-step obsidian dark layers (#08090A / #0F1011 / #141518 / #1B1C20) with translucent cold-white hairlines and #5E6AD2 indigo.",
+        desc: "Neutral Graphite primary (#18191C Light / #EDEEF0 Dark) with optional themeIndigo preset and verified concentricRadius geometry.",
         assignee: "Carol Xu",
     },
     MiniIssue {
@@ -411,38 +415,42 @@ def sampleTableRows(): List PkgRow = [
 ]
 
 def sampleTreeRoots(): List (carafe_ui.TreeNodeData String) = [
-    treeBranch("src", "src/", "dir:src", [
-        treeLeaf("theme", "theme.sdr", "file:theme") |> treeNodeIcon(iconFileCode()),
-        treeLeaf("icon", "icon.sdr (174)", "file:icon") |> treeNodeIcon(iconFileCode()),
-        treeLeaf("ui", "ui.sdr", "file:ui") |> treeNodeIcon(iconFileCode()),
-        treeBranch("components", "components/", "dir:components", [
-            treeLeaf("feedback", "feedback.sdr", "file:feedback") |> treeNodeIcon(iconFileCode()),
-            treeLeaf("overlay", "overlay.sdr", "file:overlay") |> treeNodeIcon(iconFileCode()),
-            treeLeaf("data_table", "data_table.sdr", "file:data_table") |> treeNodeIcon(iconFileCode()),
-            treeLeaf("tree_view", "tree_view.sdr", "file:tree_view") |> treeNodeIcon(iconFileCode()),
-            treeLeaf("structure", "structure.sdr", "file:structure") |> treeNodeIcon(iconFileCode()),
-        ]) |> treeNodeIcon(iconFolder()),
-    ]) |> treeNodeIcon(iconFolderOpen()),
-    treeBranch("gallery", "gallery/", "dir:gallery", [
-        treeLeaf("g-toml", "sidra.toml", "file:g-toml") |> treeNodeIcon(iconFile()),
-        treeLeaf("g-main", "src/main.sdr", "file:g-main") |> treeNodeIcon(iconFileCode()),
-        treeLeaf("g-html", "web/index.html", "file:g-html") |> treeNodeIcon(iconFile()),
-    ]) |> treeNodeIcon(iconFolder()),
-    treeLeaf("readme", "README.md", "file:readme") |> treeNodeIcon(iconFileText()),
+    treeGroup("grp-core", "Core packages", "group:core", [
+        treeBranch("src", "src/", "dir:src", [
+            treeLeaf("theme", "theme.sdr", "file:theme") |> treeNodeIcon(iconFileCode()) |> treeNodeStatusDot(hex(0x168A4A)),
+            treeLeaf("icon", "icon.sdr", "file:icon") |> treeNodeIcon(iconFileCode()) |> treeNodeCount(174),
+            treeLeaf("ui", "ui.sdr", "file:ui") |> treeNodeIcon(iconFileCode()) |> treeNodeStatusDot(hex(0x30A46C)),
+            treeBranch("components", "components/", "dir:components", [
+                treeLeaf("feedback", "feedback.sdr", "file:feedback") |> treeNodeIcon(iconFileCode()),
+                treeLeaf("overlay", "overlay.sdr", "file:overlay") |> treeNodeIcon(iconFileCode()),
+                treeLeaf("data_table", "data_table.sdr", "file:data_table") |> treeNodeIcon(iconFileCode()),
+                treeLeaf("tree_view", "tree_view.sdr", "file:tree_view") |> treeNodeIcon(iconFileCode()) |> treeNodeStatusDot(hex(0xF59E0B)),
+                treeLeaf("structure", "structure.sdr", "file:structure") |> treeNodeIcon(iconFileCode()),
+            ]) |> treeNodeIcon(iconFolder()) |> treeNodeCount(5),
+        ]) |> treeNodeIcon(iconFolderOpen()) |> treeNodeCount(8),
+    ]),
+    treeGroup("grp-docs", "Showcase & docs", "group:docs", [
+        treeBranch("gallery", "gallery/", "dir:gallery", [
+            treeLeaf("g-toml", "sidra.toml", "file:g-toml") |> treeNodeIcon(iconFile()),
+            treeLeaf("g-main", "src/main.sdr", "file:g-main") |> treeNodeIcon(iconFileCode()) |> treeNodeStatusDot(hex(0x168A4A)),
+            treeLeaf("g-html", "web/index.html", "file:g-html") |> treeNodeIcon(iconFile()),
+        ]) |> treeNodeIcon(iconFolder()) |> treeNodeCount(3),
+        treeLeaf("readme", "README.md", "file:readme") |> treeNodeIcon(iconFileText()),
+    ]),
 ]
 
 def sampleMarkdown(): String =
     "# carafe-ui\n\n"
     + "Declarative, strongly-typed component library that runs identically across **Web (WasmGC + WebGL2)** and native **iOS, macOS (Metal), and Windows (D3D11)** — fast 120Hz motion, tiny bundle size, and predictable behavior for both humans and AI agents.\n\n"
     + "> [!NOTE]\n"
-    + "> Linear Obsidian Dark (`#08090A` / `#0F1011` / `#141518` / `#5E6AD2`) and Paper Light (`#F7F8F9` / `#FFFFFF` / `#4E5AC0`). Zero gradients; zero flat shadows.\n\n"
+    + "> Neutral Graphite default (`#18191C` Light / `#EDEEF0` Dark) with optional Indigo preset (`themeIndigo`). Zero gradients; zero flat shadows; verified concentric radii.\n\n"
     + "## Release Matrix\n\n"
     + "| Wave | Highlights | Status |\n"
     + "| :--- | :--- | :--- |\n"
     + "| Wave 1 | `a11y`, `feedback`, `Dialog`, `Menu`, `Tooltip` | Done |\n"
     + "| Wave 2 | `Select`, `Combobox`, `Slider`, `Date/Time`, `OTP` | Done |\n"
     + "| Wave 3 | `DataTable`, `TreeView`, `CommandPalette`, `Structure` | Done |\n"
-    + "| Wave 4 | **174 icons**, Obsidian Dark, Mini-Workspace | Live |\n\n"
+    + "| Craft P0–P2 | Graphite tokens, `concentricRadius`, 120Hz `AutoLayer` sliding tabs, `dotMatrixChart` | Live |\n\n"
     + "## Quick Usage\n\n"
     + "```sidra\n"
     + "use carafe_ui.{button, primary, sm, iconPlus, intoView}\n"
@@ -461,6 +469,7 @@ data GalleryState {
     settingsOpen: Signal Bool,
     toastCtrl: ToastController,
     darkMode: Signal Bool,
+    accentPreset: Signal String,
     // Mini-Workspace state
     miniIssues: Signal (List MiniIssue),
     miniRev: Signal Int,
@@ -477,6 +486,9 @@ data GalleryState {
     stepFloat: Signal Float,
     segVal: Signal String,
     tabVal: Signal String,
+    pillTabVal: Signal String,
+    ghostTabVal: Signal String,
+    kpiRange: Signal String,
     discOpen: Signal Bool,
     asyncMode: Signal String,
     // Overlays
@@ -490,6 +502,7 @@ data GalleryState {
     progVal: Signal Float,
     progIndet: Signal Bool,
     alertVisible: Signal Bool,
+    alertBarOn: Signal Bool,
     // Forms
     txtVal: Signal String,
     searchDemo: Signal String,
@@ -511,8 +524,11 @@ data GalleryState {
     tableRows: Signal (List PkgRow),
     tableSort: Signal SortState,
     tableMulti: Signal (List Int),
+    tableBorderlessOn: Signal Bool,
+    tableStripedOn: Signal Bool,
     treeExpanded: Signal (List String),
     treeSel: Signal (Option String),
+    treeGuidesOn: Signal Bool,
     accExpanded: Signal (List String),
     accMulti: Signal Bool,
     selectedTag: Signal String,
@@ -542,6 +558,7 @@ def makeGalleryState(initDark: Bool): GalleryState = GalleryState {
     settingsOpen: signal(false),
     toastCtrl: toastController(),
     darkMode: signal(initDark),
+    accentPreset: signal("graphite"),
     miniIssues: signal(initialMiniIssues()),
     miniRev: signal(0),
     miniNextNum: cell 143,
@@ -556,6 +573,9 @@ def makeGalleryState(initDark: Bool): GalleryState = GalleryState {
     stepFloat: signal(1.5),
     segVal: signal("day"),
     tabVal: signal("overview"),
+    pillTabVal: signal("motion"),
+    ghostTabVal: signal("all"),
+    kpiRange: signal("30d"),
     discOpen: signal(false),
     asyncMode: signal("ready"),
     dialogOpen: signal(false),
@@ -567,7 +587,8 @@ def makeGalleryState(initDark: Bool): GalleryState = GalleryState {
     progVal: signal(68.0),
     progIndet: signal(false),
     alertVisible: signal(true),
-    txtVal: signal("Linear Obsidian"),
+    alertBarOn: signal(false),
+    txtVal: signal("Neutral Graphite"),
     searchDemo: signal(""),
     multiVal: signal("Agent-friendly declarative UI.\nUnified Web + Native.\n120Hz fluid & tiny."),
     selVal: signal(Some("sidra")),
@@ -586,8 +607,11 @@ def makeGalleryState(initDark: Bool): GalleryState = GalleryState {
     tableRows: signal(sampleTableRows()),
     tableSort: signal(sortStateNone()),
     tableMulti: signal([1, 3]),
-    treeExpanded: signal(["src", "components"]),
+    tableBorderlessOn: signal(true),
+    tableStripedOn: signal(true),
+    treeExpanded: signal(["grp-core", "src", "components", "grp-docs"]),
     treeSel: signal(Some("icon")),
+    treeGuidesOn: signal(true),
     accExpanded: signal(["a1"]),
     accMulti: signal(false),
     selectedTag: signal("Agent-Friendly"),
@@ -621,12 +645,34 @@ def notify(st: GalleryState, msg: String): Void = {
     ()
 }
 
+def applyPalette(dark: Bool, preset: String): Void = {
+    let cols = if (preset == "indigo") themeIndigo(dark)
+        else if (dark) themeDark()
+        else themeLight();
+    themeSignal() := cols
+}
+
 def toggleDark(st: GalleryState): Void = {
     let next = !(peek(st.darkMode));
+    let preset = peek(st.accentPreset);
     batch(() -> {
-        setDarkTheme(next);
+        applyPalette(next, preset);
         st.darkMode := next
     })
+}
+
+def setAccentPreset(st: GalleryState, preset: String): Void = {
+    let dark = peek(st.darkMode);
+    batch(() -> {
+        st.accentPreset := preset;
+        applyPalette(dark, preset)
+    })
+}
+
+def toggleAccentPreset(st: GalleryState): Void = {
+    let next = if (peek(st.accentPreset) == "indigo") "graphite" else "indigo";
+    setAccentPreset(st, next);
+    notify(st, if (next == "indigo") "Accent: Indigo (Optional)" else "Accent: Neutral Graphite (Default)")
 }
 
 def toggleHC(): Void = {
@@ -851,9 +897,9 @@ def workbenchCard(
 
 def statusCircle(status: IssueStatus): View / {Build, Env} = match status {
     StDone ->
-        row([dslIcon(iconCheck(), 10.0) |> ink(hex(0xFFFFFF))])
+        row([dslIcon(iconCheck(), 10.0) |> ink(T.accentInk)])
             |> width(15.0) |> height(15.0) |> alignMid |> justifyMid
-            |> bg(hex(0x5E6AD2)) |> radius(999.0),
+            |> bg(T.accent) |> radius(999.0),
     StInProgress ->
         row([emptyBox() |> width(6.0) |> height(6.0) |> bg(hex(0xF59E0B)) |> radius(999.0)])
             |> width(15.0) |> height(15.0) |> alignMid |> justifyMid
@@ -881,16 +927,15 @@ def labelPill(lbl: String): View / {Build, Env} = {
         else if (lbl == "a11y") hex(0xE5484D)
         else hex(0x60A5FA);
     row([
-        emptyBox() |> width(6.0) |> height(6.0) |> bg(dotColor) |> radius(999.0),
+        emptyBox() |> width(5.0) |> height(5.0) |> bg(dotColor) |> radius(999.0),
         text(lbl) |> maxLines(1) |> size(10.5) |> weight(500) |> ink(T.inkMuted),
     ])
         |> height(20.0)
         |> padXY(7.0, 0.0)
         |> gap(5.0)
         |> alignMid
-        |> bg(tok(th -> if (th.isDark) hex(0x1B1C20) else hex(0xF4F5F7)))
-        |> border(1.0, T.line)
-        |> radius(999.0)
+        |> bg(tok(th -> if (th.isDark) hex(0x1B1C20) else hex(0xF3F4F6)))
+        |> radius(T.radiusSm)
 }
 
 data MiniListKey {
@@ -1358,14 +1403,17 @@ def tokenSwatchCard(st: GalleryState, label: String, tokenName: String, hexVal: 
 
 def renderTokens(st: GalleryState, isMobile: Bool, stageW: Float): View / {Build, Env} = {
     let swatchCols = if (stageW < 460.0) 2 else if (stageW < 680.0) 3 else 4;
-    let swGrid = switchView(st.darkMode, dark -> {
+    let swGrid = switchView(() -> (get(st.darkMode), get(st.accentPreset)), pair -> {
+        let (dark, preset) = pair;
+        let isIndigo = preset == "indigo";
+        let accentHex = if (isIndigo) (if (dark) "#5E6AD2" else "#4E5AC0") else (if (dark) "#EDEEF0" else "#18191C");
         let cards = [
-            tokenSwatchCard(st, "Sidebar", "T.canvas", if (dark) "#08090A" else "#F7F8F9", T.canvas),
-            tokenSwatchCard(st, "Main", "T.surface", if (dark) "#0F1011" else "#FFFFFF", T.surface),
-            tokenSwatchCard(st, "Stage", "T.surfaceSubtle", if (dark) "#141518" else "#FAFAFB", T.surfaceSubtle),
-            tokenSwatchCard(st, "Control", "T.surfaceHover", if (dark) "#1B1C20" else "#F4F5F7", T.surfaceHover),
-            tokenSwatchCard(st, "Primary", "T.accent", if (dark) "#5E6AD2" else "#4E5AC0", T.accent),
-            tokenSwatchCard(st, "Text", "T.ink", if (dark) "#F7F8F8" else "#0F1011", T.ink),
+            tokenSwatchCard(st, "Sidebar", "T.canvas", if (dark) "#090A0B" else "#F7F8F9", T.canvas),
+            tokenSwatchCard(st, "Main", "T.surface", if (dark) "#101113" else "#FFFFFF", T.surface),
+            tokenSwatchCard(st, "Stage", "T.surfaceSubtle", if (dark) "#16171A" else "#F4F5F6", T.surfaceSubtle),
+            tokenSwatchCard(st, "Control", "T.surfaceHover", if (dark) "#1D1E22" else "#EDEEF0", T.surfaceHover),
+            tokenSwatchCard(st, if (isIndigo) "Indigo" else "Graphite", "T.accent", accentHex, T.accent),
+            tokenSwatchCard(st, "Text", "T.ink", if (dark) "#EDEEF0" else "#111214", T.ink),
             tokenSwatchCard(st, "Success", "T.success", if (dark) "#30A46C" else "#168A4A", T.success),
             tokenSwatchCard(st, "Danger", "T.danger", if (dark) "#E5484D" else "#CF222E", T.danger),
         ];
@@ -1377,25 +1425,105 @@ def renderTokens(st: GalleryState, isMobile: Bool, stageW: Float): View / {Build
         col(rows) |> fillW |> gap(10.0) |> alignStretch
     }) |> fillW;
 
+    let concentricOuterR = tok(th -> th.metrics.radiusLg);
+    let concentricInnerR = tok(th -> concentricRadius(th.metrics.radiusLg, 6.0));
+    let kpiTwoCol = stageW >= 480.0;
+    let kpiCardA = surfaceGroupCard(
+        col([
+            row([
+                eyebrow("MONTHLY REVENUE"),
+                spacer(),
+                countLabel("+14.2%"),
+            ]) |> fillW |> alignMid,
+            displayNumber("$24,580"),
+            text("Tight -0.025em display tracking & tabular digits") |> fillW |> wrap |> size(11.5) |> ink(T.inkSubtle),
+        ]) |> fillW |> gap(4.0) |> alignStretch
+    );
+    let kpiCardB = surfaceGroupCard(
+        col([
+            row([
+                eyebrow("CONCENTRIC GEOMETRY"),
+                spacer(),
+                countLabel(() -> if (isTouchScale(useTheme())) "16 → 10px" else "14 → 8px"),
+            ]) |> fillW |> alignMid,
+            displayNumber(() -> if (isTouchScale(useTheme())) "8 / 12 / 16" else "6 / 10 / 14"),
+            text("R_inner = concentricRadius(outerR, 6.0) — zero awkward corner pinch") |> fillW |> wrap |> size(11.5) |> ink(T.inkSubtle),
+        ]) |> fillW |> gap(4.0) |> alignStretch
+    );
+
     col([
         workbenchCard(
             st,
-            "Elevation & Semantic Tokens",
+            "Neutral Graphite Default & Optional Indigo",
             "carafe_ui.theme",
-            "Multi-step obsidian dark & paper light surface ladder with translucent hairlines. Click any swatch to copy its hex.",
-            "use carafe_ui.{T, defaultThemeDark, setDarkTheme, setHighContrast}\nlet panel = col(body) |> bg(T.surfaceSubtle) |> border(1.0, T.line)",
+            "Neutral Graphite primary (#18191C Light / #EDEEF0 Dark) with ultra-faint hairlines; switch live to optional themeIndigo() to compare.",
+            "use carafe_ui.{T, themeLight, themeDark, themeIndigo, themeSignal}\nthemeSignal() := themeIndigo(dark) // optional opt-in preset",
             isMobile,
-            swGrid
+            col([
+                wrapRow([
+                    (240.0, intoView(
+                        segmentedTabsOn(
+                            [tabItem("graphite", "Graphite (Default)"), tabItem("indigo", "Indigo")],
+                            () -> get(st.accentPreset),
+                            p -> setAccentPreset(st, p)
+                        ) |> tabStyle(TabPill) |> tabFit
+                    )),
+                    (150.0, text("Click any swatch to copy") |> size(11.5) |> ink(T.inkSubtle)),
+                ], stageW, 10.0),
+                swGrid,
+            ]) |> fillW |> gap(12.0) |> alignStretch
         ),
         workbenchCard(
             st,
-            "Buttons, Keycaps & Badges",
+            "Display Typography, Concentric Radii & Surface Group",
+            "carafe_ui.ui · carafe_ui.theme",
+            "Recessed soft-well surfaceGroup housing concentric surfaceGroupCard children, paired with sectionWithTrailing, displayNumber, eyebrow, and quiet countLabel.",
+            "sectionWithTrailing(\"Overview\", () -> intoView(tabs), () ->\n    surfaceGroup(row([surfaceGroupCard(kpiA), surfaceGroupCard(kpiB)]) |> gap(6.0))\n)\n// R_inner = concentricRadius(outerR, insetPad)",
+            isMobile,
+            col([
+                sectionWithTrailing(
+                    "Financial Snapshot",
+                    () -> segmented([("7D", "7d"), ("30D", "30d"), ("1Y", "1y")], st.kpiRange),
+                    () -> surfaceGroup(
+                        if (kpiTwoCol)
+                            row([
+                                col([kpiCardA]) |> growW(1.0) |> minWidth(0.0),
+                                col([kpiCardB]) |> growW(1.0) |> minWidth(0.0),
+                            ]) |> fillW |> gap(6.0) |> alignStretch
+                        else
+                            col([kpiCardA, kpiCardB]) |> fillW |> gap(6.0) |> alignStretch
+                    )
+                ),
+                row([
+                    row([
+                        row([
+                            text("Inner R") |> size(11.0) |> weight(500) |> ink(T.inkMuted),
+                        ])
+                            |> padXY(12.0, 7.0)
+                            |> bg(T.surface)
+                            |> border(1.0, T.lineSubtle)
+                            |> radius(concentricInnerR),
+                    ])
+                        |> pad(6.0)
+                        |> bg(T.surfaceHover)
+                        |> border(1.0, T.line)
+                        |> radius(concentricOuterR),
+                    col([
+                        text("Verified concentricRadius(outerR, pad)") |> size(12.0) |> weight(500) |> ink(T.ink),
+                        text("Applied across TabPill, DropdownMenu, Select, CommandPalette & surfaceGroupCard.") |> fillW |> wrap |> size(11.5) |> ink(T.inkMuted),
+                    ]) |> growW(1.0) |> minWidth(0.0) |> gap(2.0) |> alignStretch,
+                ]) |> fillW |> gap(12.0) |> alignMid,
+            ]) |> fillW |> gap(14.0) |> alignStretch
+        ),
+        workbenchCard(
+            st,
+            "Buttons, Keycaps, Badges & Quiet CountLabel",
             "carafe_ui.ui",
             if (isMobile)
-                "Touch-sized Linear Mobile proportions (sm 34px / md 40px / lg 44px, 8px radius) with 40px icon hit targets."
+                "Touch-sized controls with tactile AutoLayer press scale, compact borderless badges, and backgroundless tabular countLabel."
             else
-                "Micro jewel-like proportions (sm 26px / md 30px / lg 34px, 6px radius), 1px cold-white hairlines, and crisp kbd caps.",
-            "button(\"Create\", onAdd) |> primary |> sm |> btnIcon(iconPlus()) |> intoView\nbutton(\"Filter\", onFilter) |> subtle |> sm |> intoView\nrow([kbd(\"⌘\"), kbd(\"K\")]) |> gap(4.0)",
+                "Crisp controls with tactile AutoLayer press scale, compact 20px borderless badges (opt-in badgeBordered), and quiet tabular countLabel.",
+            "button(\"Create\", onAdd) |> primary |> sm |> btnIcon(iconPlus()) |> intoView\nbadge(\"Verified\") |> badgeSuccess |> intoView\ncountLabel(\"174\") // quiet backgroundless tabular counter",
             isMobile,
             col([
                 wrapRowCentered([
@@ -1418,32 +1546,46 @@ def renderTokens(st: GalleryState, isMobile: Bool, stageW: Float): View / {Build
                 ], stageW, if (isMobile) 10.0 else 8.0),
                 wrapRowCentered([
                     (66.0, intoView(badge("Neutral"))),
-                    (62.0, intoView(badge("Indigo") |> badgeAccent)),
+                    (64.0, intoView(badge("Accent") |> badgeAccent)),
                     (70.0, intoView(badge("Verified") |> badgeSuccess)),
                     (64.0, intoView(badge("Urgent") |> badgeDanger)),
+                    (74.0, intoView(badge("Bordered") |> badgeBordered)),
+                    (86.0, row([text("Items") |> size(11.5) |> ink(T.inkMuted), countLabel("174")]) |> gap(5.0) |> alignMid),
                 ], stageW, 8.0),
             ]) |> fillW |> gap(14.0) |> alignStretch
         ),
         workbenchCard(
             st,
-            "Segmented, Tabs, Toggles & Steppers",
+            "120Hz Sliding Segmented, Tabs, Checkbox & Toggles",
             "carafe_ui.ui",
-            "Elevated monochrome segmented controls, underline tabs, crisp toggles, and integer/float steppers.",
-            "segmented([(\"Day\", \"day\"), (\"Week\", \"week\"), (\"Month\", \"month\")], sig)\nsegmentedTabs([tabItem(\"overview\", \"Overview\"), tabItem(\"a11y\", \"A11y\")], tabSig) |> intoView",
+            "AutoLayer motionSpring sliding active pill (0 Base repaints, 0 layers at rest), 1.5px TabUnderline, TabGhostPill with leading icons, vector iconCheck checkbox, and capsule toggle.",
+            "segmentedTabs([tabItemIcon(\"motion\", iconSparkles(), \"Motion\"), tabItemIcon(\"tokens\", iconSliders(), \"Tokens\")], sig)\n    |> tabStyle(TabPill) |> tabFit |> intoView\nsegmented([(\"Day\", \"day\"), (\"Week\", \"week\"), (\"Month\", \"month\")], segSig)",
             isMobile,
             col([
                 intoView(segmentedTabs([
-                    tabItem("overview", "Overview"),
-                    tabItem("tokens", "Tokens"),
-                    tabItem("a11y", "Accessibility"),
-                ], st.tabVal)),
+                    tabItemIcon("overview", iconLayers(), "Overview"),
+                    tabItemIcon("tokens", iconSliders(), "Tokens"),
+                    tabItemIcon("a11y", iconShieldCheck(), "Accessibility"),
+                ], st.tabVal) |> tabStyle(TabUnderline)),
                 wrapRow([
-                    (180.0, checkbox("Strict effect lint", st.checkA)),
+                    (240.0, intoView(segmentedTabs([
+                        tabItemIcon("motion", iconSparkles(), "Motion"),
+                        tabItemIcon("radii", iconLayoutGrid(), "Radii"),
+                        tabItemIcon("type", iconFileText(), "Type"),
+                    ], st.pillTabVal) |> tabStyle(TabPill) |> tabFit)),
+                    (220.0, intoView(segmentedTabs([
+                        tabItem("all", "All"),
+                        tabItem("active", "Active"),
+                        tabItem("muted", "Muted"),
+                    ], st.ghostTabVal) |> tabStyle(TabGhostPill) |> tabFit)),
+                ], stageW, 12.0),
+                wrapRow([
+                    (180.0, checkbox("Vector iconCheck()", st.checkA)),
                     (190.0, checkbox("Zero flat shadows", st.checkB)),
                 ], stageW, 12.0),
                 wrapRow([
                     (185.0, toggle("120Hz GPU cache", st.toggleA)),
-                    (185.0, toggle("Auto-save snapshot", st.toggleB)),
+                    (185.0, toggle("Capsule knob toggle", st.toggleB)),
                     (205.0, toggleOn("Controlled toggleOn", () -> get(st.ctrlToggle), () -> st.ctrlToggle ~= (b -> !b))),
                 ], stageW, 12.0),
                 wrapRow([
@@ -1698,27 +1840,35 @@ def renderFeedback(st: GalleryState, isMobile: Bool, stageW: Float): View / {Bui
             st,
             "Alert & Banner",
             "carafe_ui.feedback",
-            "Inline semantic info, success, warning, and danger strips with action and dismiss support.",
-            "alert(\"Saved\") |> alertSuccess |> alertDescription(\"...\") |> intoView\nbanner(\"WCAG AAA enabled\") |> alertInfo |> intoView",
+            "Clean 1px hairline framing by default (no heavy left bar), with opt-in alertAccentBar(true) and dismissible support.",
+            "alert(\"Saved\") |> alertSuccess |> alertDescription(\"...\") |> intoView\nalert(\"With bar\") |> alertInfo |> alertAccentBar(true) |> intoView",
             isMobile,
             col([
-                intoView(
-                    alert("Tip: Press Cmd+K anytime")
-                        |> alertInfo
-                        |> alertDescription("Jump to any section or open the Accessibility popover.")
-                        |> alertOpen(st.alertVisible)
-                        |> alertDismissible(() -> notify(st, "Alert dismissed"))
-                ),
-                intoView(
-                    alert("Deployment complete")
-                        |> alertSuccess
-                        |> alertDescription("sidra verify --timeout 15000 proved 100 obligations.")
-                ),
-                intoView(
-                    alert("Reduced motion available")
-                        |> alertWarning
-                        |> alertAction("Toggle", () -> toggleRM())
-                ),
+                toggle("Show optional left accent bar (alertAccentBar)", st.alertBarOn),
+                switchView(st.alertBarOn, showBar ->
+                    col([
+                        intoView(
+                            alert("Tip: Press Cmd+K anytime")
+                                |> alertInfo
+                                |> alertAccentBar(showBar)
+                                |> alertDescription("Jump to any section or switch Graphite / Indigo in the Display popover.")
+                                |> alertOpen(st.alertVisible)
+                                |> alertDismissible(() -> notify(st, "Alert dismissed"))
+                        ),
+                        intoView(
+                            alert("Deployment complete")
+                                |> alertSuccess
+                                |> alertAccentBar(showBar)
+                                |> alertDescription("sidra verify --timeout 15000 proved 134 obligations.")
+                        ),
+                        intoView(
+                            alert("Reduced motion available")
+                                |> alertWarning
+                                |> alertAccentBar(showBar)
+                                |> alertAction("Toggle", () -> toggleRM())
+                        ),
+                    ]) |> fillW |> gap(10.0) |> alignStretch
+                ) |> fillW,
                 intoView(banner("Banner strip — crisp bottom hairline, zero rounding") |> alertDanger),
                 collapsibleReveal(
                     () -> !(get(st.alertVisible)),
@@ -1904,48 +2054,58 @@ def renderDataStructure(st: GalleryState, isMobile: Bool, stageW: Float): View /
     col([
         workbenchCard(
             st,
-            "DataTable",
+            "DataTable (Borderless & Striped)",
             "carafe_ui.data_table",
-            "Virtualized scrolling, sortable headers, and multi-row selection. Horizontally scrollable on narrow viewports.",
-            "dataTable(rowsSig, r -> r.id, columns)\n    |> tableSortState(sortSig) |> tableMultiSelect(selSig) |> intoView",
+            "Virtualized scrolling, sortable headers, multi-row selection, frameless tableBorderless mode, and alternating striped rows.",
+            "dataTable(rowsSig, r -> r.id, columns)\n    |> tableBorderless |> tableStriped |> tableSortState(sortSig) |> intoView",
             isMobile,
             col([
-                text(() -> "Selected rows: " + intToStr(listLen(get(st.tableMulti))))
-                    |> size(11.0) |> ink(T.inkSubtle),
-                scrollBoxX([
-                    col([
-                        intoView(
-                            dataTable(st.tableRows, (r: PkgRow) -> r.id, cols)
-                                |> tableSortState(st.tableSort)
-                                |> tableMultiSelect(st.tableMulti)
-                                |> tableHeight(252.0)
-                                |> tableStriped
-                        ),
-                    ]) |> width(tableW),
-                ]) |> fillW,
-            ]) |> fillW |> gap(8.0) |> alignStretch
+                wrapRow([
+                    (170.0, toggle("Borderless", st.tableBorderlessOn)),
+                    (150.0, toggle("Striped rows", st.tableStripedOn)),
+                    (140.0, row([text("Selected") |> size(11.5) |> ink(T.inkSubtle), countLabel(() -> intToStr(listLen(get(st.tableMulti))))]) |> gap(5.0) |> alignMid),
+                ], stageW, 12.0),
+                switchView(() -> (get(st.tableBorderlessOn), get(st.tableStripedOn)), opts -> {
+                    let (isBorderless, isStriped) = opts;
+                    let base = dataTable(st.tableRows, (r: PkgRow) -> r.id, cols)
+                        |> tableSortState(st.tableSort)
+                        |> tableMultiSelect(st.tableMulti)
+                        |> tableHeight(252.0);
+                    let s1 = if (isBorderless) base |> tableBorderless else base;
+                    let s2 = if (isStriped) s1 |> tableStriped else s1;
+                    scrollBoxX([
+                        col([intoView(s2)]) |> width(tableW),
+                    ]) |> fillW
+                }) |> fillW,
+            ]) |> fillW |> gap(10.0) |> alignStretch
         ),
         workbenchCard(
             st,
-            "TreeView",
+            "TreeView (1px L-Guides, Groups & Status Slots)",
             "carafe_ui.tree_view",
-            "Hierarchical collapsible tree with RovingController keyboard nav (Arrows, Home/End, Enter).",
-            "treeView(roots, expandedSig) |> treeSelected(selSig) |> treeIndent(16) |> intoView",
+            "Sentence Case treeGroup headers, 1px rounded L-guides (treeShowGuides), 16px icon optical slots, GPU rotating chevrons, and trailing count/statusDot slots.",
+            "treeView(roots, expandedSig)\n    |> treeShowGuides(true) |> treeSelected(selSig) |> treeIndent(16) |> intoView",
             isMobile,
             col([
-                intoView(
-                    treeView(sampleTreeRoots(), st.treeExpanded)
-                        |> treeSelected(st.treeSel)
-                        |> treeIndent(16)
-                        |> treeRowHeight(28.0)
-                ),
-            ]) |> fillW |> pad(8.0) |> bg(T.surface) |> border(1.0, T.lineSubtle) |> radius(6.0)
+                toggle("Show 1px rounded L-guides (treeShowGuides)", st.treeGuidesOn),
+                switchView(st.treeGuidesOn, showGuides ->
+                    col([
+                        intoView(
+                            treeView(sampleTreeRoots(), st.treeExpanded)
+                                |> treeSelected(st.treeSel)
+                                |> treeIndent(16)
+                                |> treeRowHeight(28.0)
+                                |> treeShowGuides(showGuides)
+                        ),
+                    ]) |> fillW |> pad(8.0) |> bg(T.surface) |> border(1.0, T.lineSubtle) |> radius(T.radiusMd)
+                ) |> fillW,
+            ]) |> fillW |> gap(10.0) |> alignStretch
         ),
         workbenchCard(
             st,
             "Accordion",
             "carafe_ui.structure",
-            "Single and multiple expansion modes with smooth crossfadeReveal transitions.",
+            "Single and multiple expansion modes with smooth crossfadeReveal and GPU rotatingChevron indicator.",
             "accordion(items, expandedSig) |> accordionMultiple |> intoView",
             isMobile,
             col([
@@ -2098,30 +2258,57 @@ def renderCharts(st: GalleryState, isMobile: Bool, stageW: Float): View / {Build
         },
     ];
     let sparkW = minFloat(120.0, maxFloat(80.0, stageW * 0.35));
+    let matrixW = minFloat(220.0, maxFloat(140.0, stageW * 0.45));
+    let weeklyActivity = [3.0, 5.0, 4.0, 7.0, 6.0, 8.0, 5.0, 9.0, 10.0, 8.0, 11.0, 9.0];
     col([
         workbenchCard(
             st,
-            "Sparkline",
+            "Dot-Matrix & Sparkline Micro-Charts",
             "carafe_ui.chart",
-            "Compact inline GPU polyline for KPI rows and tables.",
-            "sparkline([24.0, 38.0, 53.0, 72.0, 118.0, 174.0], TonePurple, 120.0, 28.0)",
+            "Zero-clutter dotMatrixChart with muted low-contrast columns, focal highlight window, and ToneMutedInk monochrome sparklines.",
+            "dotMatrixChart(values, 8, 11, ToneMutedInk, 6, 200.0, 46.0)\nsparkline([24.0, 38.0, 53.0, 72.0, 118.0, 174.0], ToneMutedInk, 120.0, 28.0)",
             isMobile,
-            wrapRowCentered([
-                (190.0, col([
-                    text("Icons growth") |> size(11.0) |> ink(T.inkSubtle),
-                    row([
-                        text("174") |> size(20.0) |> bold |> tabularNums |> ink(T.ink),
-                        sparkline([24.0, 38.0, 53.0, 72.0, 118.0, 174.0], TonePurple, sparkW, 28.0) |> width(sparkW),
-                    ]) |> gap(12.0) |> alignMid,
-                ]) |> gap(4.0)),
-                (190.0, col([
-                    text("Test pass rate") |> size(11.0) |> ink(T.inkSubtle),
-                    row([
-                        text("100%") |> size(20.0) |> bold |> tabularNums |> ink(T.ink),
-                        sparkline([82.0, 88.0, 94.0, 97.0, 99.0, 100.0], ToneGreen, sparkW, 28.0) |> width(sparkW),
-                    ]) |> gap(12.0) |> alignMid,
-                ]) |> gap(4.0)),
-            ], stageW, 20.0)
+            col([
+                wrapRowCentered([
+                    (230.0, surfaceGroupCard(
+                        col([
+                            row([eyebrow("WEEKLY COMMITS"), spacer(), countLabel("W9–W12")]) |> fillW |> alignMid,
+                            row([
+                                displayNumber("85"),
+                                spacer(),
+                                dotMatrixChart(weeklyActivity, 8, 11, ToneMutedInk, 6, matrixW * 0.65, 38.0),
+                            ]) |> fillW |> gap(10.0) |> alignMid,
+                        ]) |> fillW |> gap(6.0) |> alignStretch
+                    )),
+                    (230.0, surfaceGroupCard(
+                        col([
+                            row([eyebrow("VERIFIED OBLIGATIONS"), spacer(), countLabel("100%")]) |> fillW |> alignMid,
+                            row([
+                                displayNumber("134"),
+                                spacer(),
+                                dotMatrixChart([4.0, 5.0, 6.0, 6.0, 7.0, 8.0, 9.0, 10.0, 10.0, 11.0, 12.0, 12.0], 9, 11, ToneGreen, 6, matrixW * 0.65, 38.0),
+                            ]) |> fillW |> gap(10.0) |> alignMid,
+                        ]) |> fillW |> gap(6.0) |> alignStretch
+                    )),
+                ], stageW, 12.0),
+                divider(),
+                wrapRowCentered([
+                    (190.0, col([
+                        eyebrow("ICONS GROWTH"),
+                        row([
+                            text("174") |> size(20.0) |> weight(600) |> tabularNums |> ink(T.ink),
+                            sparkline([24.0, 38.0, 53.0, 72.0, 118.0, 174.0], ToneMutedInk, sparkW, 28.0) |> width(sparkW),
+                        ]) |> gap(12.0) |> alignMid,
+                    ]) |> gap(4.0)),
+                    (190.0, col([
+                        eyebrow("TEST PASS RATE"),
+                        row([
+                            text("100%") |> size(20.0) |> weight(600) |> tabularNums |> ink(T.ink),
+                            sparkline([82.0, 88.0, 94.0, 97.0, 99.0, 100.0], ToneGreen, sparkW, 28.0) |> width(sparkW),
+                        ]) |> gap(12.0) |> alignMid,
+                    ]) |> gap(4.0)),
+                ], stageW, 20.0),
+            ]) |> fillW |> gap(14.0) |> alignStretch
         ),
         workbenchCard(
             st,
@@ -2268,17 +2455,25 @@ def renderIcons(st: GalleryState, isMobile: Bool, stageW: Float): View / {Build,
             st,
             "174 Optical-Stroke Icons",
             "carafe_ui.icon",
-            "1.5px stroke on a crisp 24x24 optical grid. Click any icon tile to copy its Sidra function name.",
-            "use carafe_ui.{icon, iconSize, iconSparkles}\nicon(iconSparkles()) |> iconSize(20.0) |> ink(T.ink)",
+            "Verified iconOpticalStroke automatically calibrates stroke width (1.35px at 12–13px, 1.50px at 16px, 1.65px at 20px+). Click any tile to copy.",
+            "use carafe_ui.{icon, iconSize, iconOpticalStroke, iconSparkles}\nicon(iconSparkles()) |> iconSize(12.0) // auto 1.35px optical stroke",
             isMobile,
             col([
                 col([
                     intoView(searchField(st.iconQuery, "Search 174 icons (arrow, git, lock, chart)…")),
                     wrapRow([
-                        (42.0, intoView(button("16", () -> st.iconPx := 16.0) |> sm |> subtle)),
-                        (42.0, intoView(button("20", () -> st.iconPx := 20.0) |> sm |> subtle)),
-                        (42.0, intoView(button("24", () -> st.iconPx := 24.0) |> sm |> subtle)),
-                        (42.0, intoView(button("32", () -> st.iconPx := 32.0) |> sm |> subtle)),
+                        (40.0, intoView(button("12", () -> st.iconPx := 12.0) |> sm |> subtle)),
+                        (40.0, intoView(button("13", () -> st.iconPx := 13.0) |> sm |> subtle)),
+                        (40.0, intoView(button("16", () -> st.iconPx := 16.0) |> sm |> subtle)),
+                        (40.0, intoView(button("20", () -> st.iconPx := 20.0) |> sm |> subtle)),
+                        (40.0, intoView(button("24", () -> st.iconPx := 24.0) |> sm |> subtle)),
+                        (40.0, intoView(button("32", () -> st.iconPx := 32.0) |> sm |> subtle)),
+                        (180.0, text(() -> {
+                            let sz = get(st.iconPx);
+                            let sw = iconOpticalStroke(sz, 1.5);
+                            let swLabel = if (sw < 1.42) "1.35px" else if (sw > 1.58) "1.65px" else "1.50px";
+                            "Optical stroke: " + swLabel
+                        }) |> maxLines(1) |> mono |> tabularNums |> size(11.0) |> ink(T.inkMuted)),
                     ], stageW, 6.0),
                 ]) |> fillW |> gap(8.0) |> alignStretch,
                 wrapRow(catItems, stageW, 6.0),
@@ -2364,21 +2559,21 @@ def renderIcons(st: GalleryState, isMobile: Bool, stageW: Float): View / {Build,
 
 def navGroupHeader(title: String, isMobile: Bool): View / {Build, Env} =
     row([
-        text(title) |> size(if (isMobile) 12.0 else 10.0) |> weight(600) |> ink(T.inkSubtle),
+        text(title) |> size(if (isMobile) 12.0 else 11.0) |> weight(500) |> ink(T.inkSubtle),
     ]) |> fillW |> padTRBL(if (isMobile) 14.0 else 10.0, if (isMobile) 12.0 else 10.0, if (isMobile) 4.0 else 3.0, if (isMobile) 12.0 else 10.0) |> alignMid
 
 def navItem(st: GalleryState, s: GallerySection, active: GallerySection, isMobile: Bool): View / {Build, Env} = {
     let isAct = active == s;
     let nb = sectionNavBadge(s);
     row([
-        dslIcon(sectionIcon(s), if (isMobile) 18.0 else 13.5) |> ink(tok(th -> if (isAct) th.colors.accent else th.colors.inkSubtle)),
+        row([
+            dslIcon(sectionIcon(s), if (isMobile) 17.0 else 14.5) |> ink(tok(th -> if (isAct) th.colors.ink else th.colors.inkSubtle)),
+        ]) |> width(if (isMobile) 20.0 else 16.0) |> height(if (isMobile) 20.0 else 16.0) |> alignMid |> justifyMid,
         text(sectionTitle(s)) |> growW(1.0) |> minWidth(0.0) |> maxLines(1)
-            |> size(if (isMobile) 15.0 else 12.0)
-            |> weight(if (isAct) 600 else 500)
+            |> size(if (isMobile) 15.0 else 12.5)
+            |> weight(500)
             |> ink(tok(th -> if (isAct) th.colors.ink else th.colors.inkMuted)),
-        when(() -> strLen(nb) > 0, () ->
-            text(nb) |> size(if (isMobile) 12.0 else 10.0) |> mono |> tabularNums |> ink(T.inkSubtle)
-        ),
+        when(() -> strLen(nb) > 0, () -> countLabel(nb)),
     ])
         |> fillW
         |> height(if (isMobile) 44.0 else 28.0)
@@ -2426,12 +2621,12 @@ def renderSidebarBody(st: GalleryState, isMobile: Bool): View / {Build, Env} =
                     col(hits) |> fillW |> padXY(if (isMobile) 12.0 else 10.0, 6.0) |> gap(if (isMobile) 3.0 else 2.0) |> alignStretch
                 } else {
                     col([
-                        navGroupHeader("OVERVIEW", isMobile),
+                        navGroupHeader("Overview", isMobile),
                         navItem(st, SecOverview, active, isMobile),
-                        navGroupHeader("FOUNDATION", isMobile),
+                        navGroupHeader("Foundation", isMobile),
                         navItem(st, SecTokens, active, isMobile),
                         navItem(st, SecIcons, active, isMobile),
-                        navGroupHeader("COMPONENTS", isMobile),
+                        navGroupHeader("Components", isMobile),
                         navItem(st, SecOverlays, active, isMobile),
                         navItem(st, SecFeedback, active, isMobile),
                         navItem(st, SecForms, active, isMobile),
@@ -2468,6 +2663,10 @@ def buildPaletteItems(st: GalleryState): List carafe_ui.CommandItem = {
             |> cmdGroup("Appearance")
             |> cmdIcon(iconMoon())
             |> cmdKeywords("theme dark light obsidian paper"),
+        commandItem("toggle-accent", "Toggle Accent: Graphite / Indigo", () -> toggleAccentPreset(st))
+            |> cmdGroup("Appearance")
+            |> cmdIcon(iconSparkles())
+            |> cmdKeywords("accent graphite indigo neutral palette theme"),
         commandItem("toggle-hc", "Toggle High Contrast (WCAG AAA)", () -> toggleHC())
             |> cmdGroup("Accessibility")
             |> cmdIcon(iconEye())
@@ -2542,6 +2741,11 @@ def renderTopBar(st: GalleryState, isMobile: Bool): View / {Build, Env} = {
                 divider(),
                 toggle("High Contrast (AAA)", highContrastSignal()),
                 toggle("Reduced Motion", reducedMotionSignal()),
+                row([
+                    text("Accent") |> size(if (isMobile) 14.5 else 12.0) |> ink(T.ink),
+                    spacer(),
+                    intoView(buttonDyn(() -> if (get(st.accentPreset) == "indigo") "Indigo" else "Graphite", () -> toggleAccentPreset(st)) |> (if (isMobile) md else sm) |> subtle),
+                ]) |> fillW |> alignMid,
                 row([
                     text("Density") |> size(if (isMobile) 14.5 else 12.0) |> ink(T.ink),
                     spacer(),
@@ -2695,10 +2899,14 @@ pub def carafe_set_reduced_motion(enabled: Bool): Void = {
 }
 
 pub def carafe_set_dark_mode(dark: Bool): Void = {
-    setDarkTheme(dark);
     match @globalStateRef {
-        Some(st) -> { let _ = setEq(st.darkMode, dark); () },
-        None -> (),
+        Some(st) -> {
+            let preset = peek(st.accentPreset);
+            applyPalette(dark, preset);
+            let _ = setEq(st.darkMode, dark);
+            ()
+        },
+        None -> setDarkTheme(dark),
     }
 }
 
