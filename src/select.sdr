@@ -17,22 +17,22 @@ use carafe.reactive.Env
 use carafe.signal.{Signal, signal, get, set, peek, setEq}
 use carafe.overlay.{PopoverSpec, popoverSpec, popover}
 use carafe.view.{
-    View, PopoverAlign, PopoverStart,
-    popoverAnchor,
-    fillW, growW, width, height, minWidth, minHeight, maxHeight,
-    pad, padXY, padTRBL, gap, alignMid, alignStretch, justifyMid, clip,
-    bg, hoverBg, border, borderTRBL, radius,
-    size, weight, maxLines, ink, cursor, ariaLabel,
-    onClick, onHover, onKey, testId
+  View, PopoverAlign, PopoverStart,
+  popoverAnchor,
+  fillW, growW, width, height, minWidth, minHeight, maxHeight,
+  pad, padXY, padTRBL, gap, alignMid, alignStretch, justifyMid, clip,
+  bg, hoverBg, border, borderTRBL, radius,
+  size, weight, maxLines, ink, cursor, ariaLabel,
+  onClick, onHover, onKey, testId
 }
 use carafe.dsl.{Build, empty, col, row, stack, text, when, switchView, buildList, emit}
 use carafe_ui.theme.{T, FieldPlain, tok}
 use carafe_ui.icon.{icon, iconSize, iconChevronDown, iconCheck, iconClose, iconSearch}
 use carafe_ui.a11y.{
-    RovingVertical, RovingWrap,
-    rovingHandleKey, rovingController, rovingSetEnabledFn, rovingSetCount,
-    rovingSetActive, rovingClearActive, rovingActiveIndex, ariaRole, ariaSelected,
-    listContainsEq, listRemoveEq, listToggleEq
+  RovingVertical, RovingWrap,
+  rovingHandleKey, rovingController, rovingSetEnabledFn, rovingSetCount,
+  rovingSetActive, rovingClearActive, rovingActiveIndex, ariaRole, ariaSelected,
+  listContainsEq, listRemoveEq, listToggleEq
 }
 use carafe_ui.overlay.{installCarafeThemeBridge, popoverFieldTrigger, focusableOverlayPanel}
 use carafe_ui.ui.{IntoView, intoView, DisableTarget, textField, fieldStyle, fieldInputTestId}
@@ -43,29 +43,29 @@ use carafe_ui.ui.{IntoView, intoView, DisableTarget, textField, fieldStyle, fiel
 
 /// Single selectable option shared by `select`, `combobox`, and `multiCombobox`.
 pub data SelectOption a {
-    optValue: a,
-    optLabel: String,
-    optDesc: String,
-    optIsDisabled: Bool,
-    optItemTid: String,
+  optValue: a,
+  optLabel: String,
+  optDesc: String,
+  optIsDisabled: Bool,
+  optItemTid: String,
 }
 
 /// Construct an enabled `SelectOption`.
 pub def selectOption(value: a, label: String): SelectOption a = SelectOption {
-    optValue: value,
-    optLabel: label,
-    optDesc: "",
-    optIsDisabled: false,
-    optItemTid: "",
+  optValue: value,
+  optLabel: label,
+  optDesc: "",
+  optIsDisabled: false,
+  optItemTid: "",
 }
 
 /// Construct a disabled `SelectOption`.
 pub def selectOptionDisabled(value: a, label: String): SelectOption a = SelectOption {
-    optValue: value,
-    optLabel: label,
-    optDesc: "",
-    optIsDisabled: true,
-    optItemTid: "",
+  optValue: value,
+  optLabel: label,
+  optDesc: "",
+  optIsDisabled: true,
+  optItemTid: "",
 }
 
 /// Attach a muted description line under the option label.
@@ -75,133 +75,133 @@ pub def selectOptionDesc(desc: String): SelectOption a -> SelectOption a = o -> 
 pub def selectOptionTestId(tid: String): SelectOption a -> SelectOption a = o -> SelectOption { ..o, optItemTid: tid }
 
 def asciiLowerByte(b: Int): Int =
-    if (b >= 65 && b <= 90) b + 32 else b
+  if (b >= 65 && b <= 90) b + 32 else b
 
 /// Zero-allocation case-insensitive ASCII substring match (UTF-8 non-ASCII bytes match verbatim).
 pub def selectContainsFold(haystack: String, needle: String): Bool = {
-    let nLen = strLen(needle);
-    if (nLen == 0) true
+  let nLen = strLen(needle);
+  if (nLen == 0) true
+  else {
+    let hLen = strLen(haystack);
+    if (nLen > hLen) false
     else {
-        let hLen = strLen(haystack);
-        if (nLen > hLen) false
-        else {
-            let maxStart = hLen - nLen;
-            let i = cell 0;
-            let found = cell false;
-            while (@i <= maxStart && !(@found)) {
-                let j = cell 0;
-                let ok = cell true;
-                while (@j < nLen && @ok) {
-                    let hb = asciiLowerByte(strByteAt(haystack, @i + @j) & 255);
-                    let nb = asciiLowerByte(strByteAt(needle, @j) & 255);
-                    if (hb != nb) { ok <- false };
-                    j <- @j + 1
-                };
-                if (@ok) { found <- true };
-                i <- @i + 1
-            };
-            @found
-        }
+      let maxStart = hLen - nLen;
+      let i = cell 0;
+      let found = cell false;
+      while (@i <= maxStart && !(@found)) {
+        let j = cell 0;
+        let ok = cell true;
+        while (@j < nLen && @ok) {
+          let hb = asciiLowerByte(strByteAt(haystack, @i + @j) & 255);
+          let nb = asciiLowerByte(strByteAt(needle, @j) & 255);
+          if (hb != nb) { ok <- false };
+          j <- @j + 1
+        };
+        if (@ok) { found <- true };
+        i <- @i + 1
+      };
+      @found
     }
+  }
 }
 
 /// Filter `options` in real time against `query` (matches label or description, case-insensitive).
 pub def filterSelectOptions(options: List (SelectOption a), query: String): List (SelectOption a) = {
-    if (strLen(query) == 0) options
-    else {
-        let out: Vec (SelectOption a) = vecNew();
-        for o in options {
-            if (selectContainsFold(o.optLabel, query) || selectContainsFold(o.optDesc, query)) {
-                vecPush(out, o)
-            }
-        };
-        vecToList(out)
-    }
+  if (strLen(query) == 0) options
+  else {
+    let out: Vec (SelectOption a) = vecNew();
+    for o in options {
+      if (selectContainsFold(o.optLabel, query) || selectContainsFold(o.optDesc, query)) {
+        vecPush(out, o)
+      }
+    };
+    vecToList(out)
+  }
 }
 
 def (Eq a) => selectFindLabel(options: List (SelectOption a), target: a): Option String = {
-    let found: Cell (Option String) = cell None;
-    for o in options {
-        match @found {
-            None if (o.optValue == target) -> found <- Some(o.optLabel),
-            _ -> (),
-        }
-    };
-    @found
+  let found: Cell (Option String) = cell None;
+  for o in options {
+    match @found {
+      None if (o.optValue == target) -> found <- Some(o.optLabel),
+      _ -> (),
+    }
+  };
+  @found
 }
 
 def selectListDropLast(xs: List a): List a = {
-    let n = len(xs);
-    if (n <= 1) Nil
-    else {
-        let out: Vec a = vecNew();
-        let i = cell 0;
-        for x in xs {
-            if (@i < n - 1) { vecPush(out, x) };
-            i <- @i + 1
-        };
-        vecToList(out)
-    }
+  let n = len(xs);
+  if (n <= 1) Nil
+  else {
+    let out: Vec a = vecNew();
+    let i = cell 0;
+    for x in xs {
+      if (@i < n - 1) { vecPush(out, x) };
+      i <- @i + 1
+    };
+    vecToList(out)
+  }
 }
 
 def selectEnabledAt(options: List (SelectOption a), idx: Int): Bool = match lookup(options, idx) {
-    Some(o) -> !(o.optIsDisabled),
-    None -> false,
+  Some(o) -> !(o.optIsDisabled),
+  None -> false,
 }
 
 def renderOptionRow(
-    opt: SelectOption a,
-    idx: Int,
-    isActive: () -> Bool,
-    isSelected: () -> Bool,
-    onHoverIdx: Int -> Void,
-    onPick: () -> Void
-): View / {Build, Env} = {
-    let dis = opt.optIsDisabled;
-    let fgTok = tok(th ->
-        if (dis) th.colors.inkSubtle
-        else th.colors.ink
-    );
-    let bgTok = tok(th ->
-        if (!dis && isActive()) th.colors.surfaceHover
-        else if (isSelected()) th.surfaces.surfaceSelected
-        else transparent()
-    );
-    let r0 = row([
-        col([
-            text(opt.optLabel)
-                |> fillW
-                |> maxLines(1)
-                |> size(T.fontSm)
-                |> weight(500)
-                |> ink(fgTok),
-            if (strLen(opt.optDesc) > 0)
-                text(opt.optDesc)
-                    |> fillW
-                    |> maxLines(1)
-                    |> size(T.fontXs)
-                    |> ink(T.inkSubtle)
-            else empty(),
-        ]) |> growW(1.0) |> minWidth(0.0) |> gap(1.0) |> alignStretch,
-        when(isSelected, () ->
-            icon(iconCheck()) |> iconSize(13.5) |> ink(T.accent)
-        ),
-    ])
+  opt: SelectOption a,
+  idx: Int,
+  isActive: () -> Bool,
+  isSelected: () -> Bool,
+  onHoverIdx: Int -> Void,
+  onPick: () -> Void
+): View / { Build, Env } = {
+  let dis = opt.optIsDisabled;
+  let fgTok = tok(th ->
+    if (dis) th.colors.inkSubtle
+    else th.colors.ink
+  );
+  let bgTok = tok(th ->
+    if (!dis && isActive()) th.colors.surfaceHover
+    else if (isSelected()) th.surfaces.surfaceSelected
+    else transparent()
+  );
+  let r0 = row([
+    col([
+      text(opt.optLabel)
+      |> fillW
+      |> maxLines(1)
+      |> size(T.fontSm)
+      |> weight(500)
+      |> ink(fgTok),
+      if (strLen(opt.optDesc) > 0)
+        text(opt.optDesc)
         |> fillW
-        |> minHeight(T.menuItemH)
-        |> padXY(10.0, 4.0)
-        |> gap(8.0)
-        |> alignMid
-        |> bg(bgTok)
-        |> hoverBg(tok(th -> if (dis) transparent() else th.colors.surfaceHover))
-        |> radius(T.panelInnerRadius)
-        |> cursor(if (dis) CursorNotAllowed else CursorPointer)
-        |> onHover(h -> if (h && !dis) onHoverIdx(idx))
-        |> onClick(() -> if (!dis) onPick())
-        |> ariaLabel(opt.optLabel)
-        |> ariaRole("option")
-        |> ariaSelected(isSelected);
-    if (strLen(opt.optItemTid) > 0) r0 |> testId(opt.optItemTid) else r0
+        |> maxLines(1)
+        |> size(T.fontXs)
+        |> ink(T.inkSubtle)
+      else empty(),
+    ]) |> growW(1.0) |> minWidth(0.0) |> gap(1.0) |> alignStretch,
+    when(isSelected, () ->
+      icon(iconCheck()) |> iconSize(13.5) |> ink(T.accent)
+    ),
+  ])
+    |> fillW
+    |> minHeight(T.menuItemH)
+    |> padXY(10.0, 4.0)
+    |> gap(8.0)
+    |> alignMid
+    |> bg(bgTok)
+    |> hoverBg(tok(th -> if (dis) transparent() else th.colors.surfaceHover))
+    |> radius(T.panelInnerRadius)
+    |> cursor(if (dis) CursorNotAllowed else CursorPointer)
+    |> onHover(h -> if (h && !dis) onHoverIdx(idx))
+    |> onClick(() -> if (!dis) onPick())
+    |> ariaLabel(opt.optLabel)
+    |> ariaRole("option")
+    |> ariaSelected(isSelected);
+  if (strLen(opt.optItemTid) > 0) r0 |> testId(opt.optItemTid) else r0
 }
 
 // ============================================================================
@@ -210,44 +210,44 @@ def renderOptionRow(
 
 /// Pipeable builder spec for single-select `select`.
 pub data SelectSpec a {
-    options: List (SelectOption a),
-    selectedFn: () -> Option a,
-    onSelectFn: Option a -> Void,
-    placeholder: String,
-    clearableFlag: Bool,
-    panelW: Float,
-    align: PopoverAlign,
-    disabledFn: () -> Bool,
-    invalidFn: () -> Bool,
-    ariaLbl: String,
-    triggerTid: String,
-    panelTid: String,
-    scrimTid: String,
+  options: List (SelectOption a),
+  selectedFn: () -> Option a,
+  onSelectFn: Option a -> Void,
+  placeholder: String,
+  clearableFlag: Bool,
+  panelW: Float,
+  align: PopoverAlign,
+  disabledFn: () -> Bool,
+  invalidFn: () -> Bool,
+  ariaLbl: String,
+  triggerTid: String,
+  panelTid: String,
+  scrimTid: String,
 }
 
 /// Construct a single-select `select` bound to `Signal (Option a)`.
 pub def (Eq a) => select(options: List (SelectOption a), selected: Signal (Option a)): SelectSpec a =
-    selectOn(options, () -> get(selected), v -> { let _ = setEq(selected, v); () })
+  selectOn(options, () -> get(selected), v -> { let _ = setEq(selected, v); () })
 
 /// Construct a controlled single-select `select`.
 pub def (Eq a) => selectOn(
-    options: List (SelectOption a),
-    selected: () -> Option a,
-    onSelect: Option a -> Void
+  options: List (SelectOption a),
+  selected: () -> Option a,
+  onSelect: Option a -> Void
 ): SelectSpec a = SelectSpec {
-    options: options,
-    selectedFn: selected,
-    onSelectFn: onSelect,
-    placeholder: "Select…",
-    clearableFlag: false,
-    panelW: 240.0,
-    align: PopoverStart,
-    disabledFn: () -> false,
-    invalidFn: () -> false,
-    ariaLbl: "Select",
-    triggerTid: "ui-select-trigger",
-    panelTid: "ui-select-panel",
-    scrimTid: "ui-select-scrim",
+  options: options,
+  selectedFn: selected,
+  onSelectFn: onSelect,
+  placeholder: "Select…",
+  clearableFlag: false,
+  panelW: 240.0,
+  align: PopoverStart,
+  disabledFn: () -> false,
+  invalidFn: () -> false,
+  ariaLbl: "Select",
+  triggerTid: "ui-select-trigger",
+  panelTid: "ui-select-panel",
+  scrimTid: "ui-select-scrim",
 }
 
 pub def selectPlaceholder(p: String): SelectSpec a -> SelectSpec a = sp -> SelectSpec { ..sp, placeholder: p }
@@ -260,138 +260,138 @@ pub def selectTestId(tid: String): SelectSpec a -> SelectSpec a = sp -> SelectSp
 pub def selectPanelTestId(tid: String): SelectSpec a -> SelectSpec a = sp -> SelectSpec { ..sp, panelTid: tid }
 
 instance DisableTarget (SelectSpec a) {
-    def withDisabled(sp: SelectSpec a, f: () -> Bool): SelectSpec a = SelectSpec { ..sp, disabledFn: f }
+  def withDisabled(sp: SelectSpec a, f: () -> Bool): SelectSpec a = SelectSpec { ..sp, disabledFn: f }
 }
 
 instance (Eq a) => IntoView (SelectSpec a) {
-    def intoView(sp: SelectSpec a): View / {Build, Env} = {
-        installCarafeThemeBridge();
-        let openSig = signal(false);
-        let anchor = popoverAnchor();
-        let total = len(sp.options);
-        let rc = rovingController(total, RovingVertical, RovingWrap);
-        rovingSetEnabledFn(rc, idx -> selectEnabledAt(sp.options, idx));
-        let openMenu = () -> {
-            if (!((sp.disabledFn)())) {
-                rovingClearActive(rc);
-                let _ = setEq(openSig, true);
-                ()
-            }
-        };
-        let closeMenu = () -> {
-            let _ = setEq(openSig, false);
-            ()
-        };
-        let pickAt = (idx: Int) -> match lookup(sp.options, idx) {
-            Some(o) if (!(o.optIsDisabled)) -> {
-                (sp.onSelectFn)(Some(o.optValue));
-                closeMenu()
-            },
-            _ -> (),
-        };
-        let handleTriggerKey = (key: String, _shift: Bool, _cmd: Bool) -> {
-            if ((sp.disabledFn)()) false
-            else if (key == "Enter" || key == " " || key == "ArrowDown" || key == "ArrowUp") {
-                openMenu();
-                true
-            } else false
-        };
-        let handlePanelKey = (key: String, _shift: Bool, _cmd: Bool) -> {
-            if (key == "Escape") {
-                closeMenu();
-                true
-            } else if (key == "Enter" || key == " ") {
-                let cur = rovingActiveIndex(rc);
-                if (cur >= 0) {
-                    pickAt(cur);
-                    true
-                } else false
-            } else {
-                let cur = rovingActiveIndex(rc);
-                match rovingHandleKey(RovingVertical, RovingWrap, cur, total, idx -> selectEnabledAt(sp.options, idx), key) {
-                    Some(nextIdx) -> {
-                        rovingSetActive(rc, nextIdx);
-                        true
-                    },
-                    None -> false,
-                }
-            }
-        };
-        let displayLabelFn = () -> match (sp.selectedFn)() {
-            Some(v) -> match selectFindLabel(sp.options, v) {
-                Some(lbl) -> lbl,
-                None -> sp.placeholder,
-            },
-            None -> sp.placeholder,
-        };
-        let hasSelectionFn = () -> match (sp.selectedFn)() { Some(_) -> true, None -> false };
-        let trigger = popoverFieldTrigger(
-            [
-                text(displayLabelFn)
-                    |> growW(1.0)
-                    |> minWidth(0.0)
-                    |> maxLines(1)
-                    |> size(T.fontMd)
-                    |> ink(tok(th -> if (hasSelectionFn()) th.colors.ink else th.colors.inkSubtle)),
-                if (sp.clearableFlag) when(() -> !((sp.disabledFn)()) && hasSelectionFn(), () ->
-                    row([icon(iconClose()) |> iconSize(12.5) |> ink(T.inkSubtle)])
-                        |> width(20.0)
-                        |> height(20.0)
-                        |> alignMid
-                        |> justifyMid
-                        |> hoverBg(T.surfaceHover)
-                        |> radius(T.radiusSm)
-                        |> cursor(CursorPointer)
-                        |> ariaLabel("Clear selection")
-                        |> onClick(() -> (sp.onSelectFn)(None))
-                        |> testId(sp.triggerTid + "-clear")
-                ) else empty(),
-                icon(iconChevronDown()) |> iconSize(14.5) |> ink(T.inkSubtle),
-            ],
-            openSig, anchor, sp.disabledFn, sp.invalidFn,
-            true, false, "combobox", sp.ariaLbl, sp.triggerTid,
-            () -> if (peek(openSig)) closeMenu() else openMenu(),
-            handleTriggerKey
-        );
-        let basePop = popoverSpec();
-        let pSpec = PopoverSpec {
-            ..basePop,
-            align: sp.align,
-            panelWidth: sp.panelW,
-            gapY: 6.0,
-            panelTestId: "",
-            scrimTestId: sp.scrimTid,
-        };
-        let overlay = popover(openSig, anchor, pSpec, closeMenu, (_close, availH) -> {
-            let maxListH = maxFloat(96.0, minFloat(280.0, availH - 16.0));
-            let rows = buildList(() -> {
-                let i = cell 0;
-                for opt in sp.options {
-                    let idx = @i;
-                    let optVal = opt.optValue;
-                    emit(renderOptionRow(
-                        opt,
-                        idx,
-                        () -> rovingActiveIndex(rc) == idx,
-                        () -> match (sp.selectedFn)() { Some(cur) -> cur == optVal, None -> false },
-                        hoverIdx -> rovingSetActive(rc, hoverIdx),
-                        () -> pickAt(idx)
-                    ));
-                    i <- idx + 1
-                }
-            });
-            let panel0 = col(rows)
-                |> fillW
-                |> maxHeight(maxListH)
-                |> pad(4.0)
-                |> gap(2.0)
-                |> alignStretch
-                |> onKey(handlePanelKey)
-                |> ariaRole("listbox");
-            focusableOverlayPanel(panel0, sp.panelTid)
-        });
-        stack([trigger, overlay]) |> fillW
-    }
+  def intoView(sp: SelectSpec a): View / { Build, Env } = {
+    installCarafeThemeBridge();
+    let openSig = signal(false);
+    let anchor = popoverAnchor();
+    let total = len(sp.options);
+    let rc = rovingController(total, RovingVertical, RovingWrap);
+    rovingSetEnabledFn(rc, idx -> selectEnabledAt(sp.options, idx));
+    let openMenu = () -> {
+      if (!((sp.disabledFn)())) {
+        rovingClearActive(rc);
+        let _ = setEq(openSig, true);
+        ()
+      }
+    };
+    let closeMenu = () -> {
+      let _ = setEq(openSig, false);
+      ()
+    };
+    let pickAt = (idx: Int) -> match lookup(sp.options, idx) {
+      Some(o) if (!(o.optIsDisabled)) -> {
+        (sp.onSelectFn)(Some(o.optValue));
+        closeMenu()
+      },
+      _ -> (),
+    };
+    let handleTriggerKey = (key: String, _shift: Bool, _cmd: Bool) -> {
+      if ((sp.disabledFn)()) false
+      else if (key == "Enter" || key == " " || key == "ArrowDown" || key == "ArrowUp") {
+        openMenu();
+        true
+      } else false
+    };
+    let handlePanelKey = (key: String, _shift: Bool, _cmd: Bool) -> {
+      if (key == "Escape") {
+        closeMenu();
+        true
+      } else if (key == "Enter" || key == " ") {
+        let cur = rovingActiveIndex(rc);
+        if (cur >= 0) {
+          pickAt(cur);
+          true
+        } else false
+      } else {
+        let cur = rovingActiveIndex(rc);
+        match rovingHandleKey(RovingVertical, RovingWrap, cur, total, idx -> selectEnabledAt(sp.options, idx), key) {
+          Some(nextIdx) -> {
+            rovingSetActive(rc, nextIdx);
+            true
+          },
+          None -> false,
+        }
+      }
+    };
+    let displayLabelFn = () -> match (sp.selectedFn)() {
+      Some(v) -> match selectFindLabel(sp.options, v) {
+        Some(lbl) -> lbl,
+        None -> sp.placeholder,
+      },
+      None -> sp.placeholder,
+    };
+    let hasSelectionFn = () -> match (sp.selectedFn)() { Some(_) -> true, None -> false };
+    let trigger = popoverFieldTrigger(
+      [
+        text(displayLabelFn)
+        |> growW(1.0)
+        |> minWidth(0.0)
+        |> maxLines(1)
+        |> size(T.fontMd)
+        |> ink(tok(th -> if (hasSelectionFn()) th.colors.ink else th.colors.inkSubtle)),
+        if (sp.clearableFlag) when(() -> !((sp.disabledFn)()) && hasSelectionFn(), () ->
+          row([icon(iconClose()) |> iconSize(12.5) |> ink(T.inkSubtle)])
+          |> width(20.0)
+          |> height(20.0)
+          |> alignMid
+          |> justifyMid
+          |> hoverBg(T.surfaceHover)
+          |> radius(T.radiusSm)
+          |> cursor(CursorPointer)
+          |> ariaLabel("Clear selection")
+          |> onClick(() -> (sp.onSelectFn)(None))
+          |> testId(sp.triggerTid + "-clear")
+        ) else empty(),
+        icon(iconChevronDown()) |> iconSize(14.5) |> ink(T.inkSubtle),
+      ],
+      openSig, anchor, sp.disabledFn, sp.invalidFn,
+      true, false, "combobox", sp.ariaLbl, sp.triggerTid,
+      () -> if (peek(openSig)) closeMenu() else openMenu(),
+      handleTriggerKey
+    );
+    let basePop = popoverSpec();
+    let pSpec = PopoverSpec {
+      ..basePop,
+      align: sp.align,
+      panelWidth: sp.panelW,
+      gapY: 6.0,
+      panelTestId: "",
+      scrimTestId: sp.scrimTid,
+    };
+    let overlay = popover(openSig, anchor, pSpec, closeMenu, (_close, availH) -> {
+      let maxListH = maxFloat(96.0, minFloat(280.0, availH - 16.0));
+      let rows = buildList(() -> {
+        let i = cell 0;
+        for opt in sp.options {
+          let idx = @i;
+          let optVal = opt.optValue;
+          emit(renderOptionRow(
+            opt,
+            idx,
+            () -> rovingActiveIndex(rc) == idx,
+            () -> match (sp.selectedFn)() { Some(cur) -> cur == optVal, None -> false },
+            hoverIdx -> rovingSetActive(rc, hoverIdx),
+            () -> pickAt(idx)
+          ));
+          i <- idx + 1
+        }
+      });
+      let panel0 = col(rows)
+        |> fillW
+        |> maxHeight(maxListH)
+        |> pad(4.0)
+        |> gap(2.0)
+        |> alignStretch
+        |> onKey(handlePanelKey)
+        |> ariaRole("listbox");
+      focusableOverlayPanel(panel0, sp.panelTid)
+    });
+    stack([trigger, overlay]) |> fillW
+  }
 }
 
 // ============================================================================
@@ -399,190 +399,190 @@ instance (Eq a) => IntoView (SelectSpec a) {
 // ============================================================================
 
 def (Eq a) => renderSearchableSelectPopover(
-    options: List (SelectOption a),
-    searchPlaceholder: String,
-    emptyText: String,
-    panelW: Float,
-    disabledFn: () -> Bool,
-    invalidFn: () -> Bool,
-    fixedTriggerH: Bool,
-    ariaLbl: String,
-    triggerTid: String,
-    searchTid: String,
-    panelTid: String,
-    isOptSelected: a -> Bool,
-    onPickOpt: (SelectOption a, () -> Void) -> Void,
-    onBackspaceEmpty: () -> Bool,
-    buildTriggerChildren: () -> List View / {Build, Env}
-): View / {Build, Env} = {
-    installCarafeThemeBridge();
-    let openSig = signal(false);
-    let querySig = signal("");
-    let anchor = popoverAnchor();
-    let rc = rovingController(len(options), RovingVertical, RovingWrap);
-    let curFiltered = () -> filterSelectOptions(options, peek(querySig));
-    let syncRoving = (list: List (SelectOption a)) -> {
-        rovingSetCount(rc, len(list));
-        rovingSetEnabledFn(rc, idx -> selectEnabledAt(list, idx));
-        rovingClearActive(rc)
-    };
-    let openMenu = () -> {
-        if (!(disabledFn())) {
-            let _ = setEq(querySig, "");
-            syncRoving(options);
-            let _ = setEq(openSig, true);
-            ()
-        }
-    };
-    let closeMenu = () -> {
-        let _ = setEq(openSig, false);
-        let _ = setEq(querySig, "");
-        ()
-    };
-    let handleKey = (key: String, _shift: Bool, _cmd: Bool) -> {
-        let filtered = curFiltered();
-        let count = len(filtered);
-        if (key == "Escape") {
-            closeMenu();
+  options: List (SelectOption a),
+  searchPlaceholder: String,
+  emptyText: String,
+  panelW: Float,
+  disabledFn: () -> Bool,
+  invalidFn: () -> Bool,
+  fixedTriggerH: Bool,
+  ariaLbl: String,
+  triggerTid: String,
+  searchTid: String,
+  panelTid: String,
+  isOptSelected: a -> Bool,
+  onPickOpt: (SelectOption a, () -> Void) -> Void,
+  onBackspaceEmpty: () -> Bool,
+  buildTriggerChildren: () -> List View / { Build, Env }
+): View / { Build, Env } = {
+  installCarafeThemeBridge();
+  let openSig = signal(false);
+  let querySig = signal("");
+  let anchor = popoverAnchor();
+  let rc = rovingController(len(options), RovingVertical, RovingWrap);
+  let curFiltered = () -> filterSelectOptions(options, peek(querySig));
+  let syncRoving = (list: List (SelectOption a)) -> {
+    rovingSetCount(rc, len(list));
+    rovingSetEnabledFn(rc, idx -> selectEnabledAt(list, idx));
+    rovingClearActive(rc)
+  };
+  let openMenu = () -> {
+    if (!(disabledFn())) {
+      let _ = setEq(querySig, "");
+      syncRoving(options);
+      let _ = setEq(openSig, true);
+      ()
+    }
+  };
+  let closeMenu = () -> {
+    let _ = setEq(openSig, false);
+    let _ = setEq(querySig, "");
+    ()
+  };
+  let handleKey = (key: String, _shift: Bool, _cmd: Bool) -> {
+    let filtered = curFiltered();
+    let count = len(filtered);
+    if (key == "Escape") {
+      closeMenu();
+      true
+    } else if (key == "Backspace" && strLen(peek(querySig)) == 0) {
+      onBackspaceEmpty()
+    } else if (key == "Enter") {
+      let cur = rovingActiveIndex(rc);
+      match lookup(filtered, cur) {
+        Some(o) if (!(o.optIsDisabled)) -> {
+          onPickOpt(o, closeMenu);
+          true
+        },
+        _ -> false,
+      }
+    } else if (key == "ArrowDown" || key == "ArrowUp" || key == "Home" || key == "End") {
+      if (count <= 0) false
+      else {
+        rovingSetCount(rc, count);
+        rovingSetEnabledFn(rc, idx -> selectEnabledAt(filtered, idx));
+        match rovingHandleKey(RovingVertical, RovingWrap, rovingActiveIndex(rc), count, idx -> selectEnabledAt(filtered, idx), key) {
+          Some(nextIdx) -> {
+            rovingSetActive(rc, nextIdx);
             true
-        } else if (key == "Backspace" && strLen(peek(querySig)) == 0) {
-            onBackspaceEmpty()
-        } else if (key == "Enter") {
-            let cur = rovingActiveIndex(rc);
-            match lookup(filtered, cur) {
-                Some(o) if (!(o.optIsDisabled)) -> {
-                    onPickOpt(o, closeMenu);
-                    true
-                },
-                _ -> false,
-            }
-        } else if (key == "ArrowDown" || key == "ArrowUp" || key == "Home" || key == "End") {
-            if (count <= 0) false
-            else {
-                rovingSetCount(rc, count);
-                rovingSetEnabledFn(rc, idx -> selectEnabledAt(filtered, idx));
-                match rovingHandleKey(RovingVertical, RovingWrap, rovingActiveIndex(rc), count, idx -> selectEnabledAt(filtered, idx), key) {
-                    Some(nextIdx) -> {
-                        rovingSetActive(rc, nextIdx);
-                        true
-                    },
-                    None -> false,
-                }
-            }
-        } else false
-    };
-    let trigger = popoverFieldTrigger(
-        buildTriggerChildren(),
-        openSig, anchor, disabledFn, invalidFn,
-        fixedTriggerH, false, "combobox", ariaLbl, triggerTid,
-        () -> if (peek(openSig)) closeMenu() else openMenu(),
-        (key, _sh, _cm) -> {
-            if (!(disabledFn()) && (key == "Enter" || key == " " || key == "ArrowDown")) {
-                openMenu();
-                true
-            } else false
+          },
+          None -> false,
         }
-    );
-    let basePop = popoverSpec();
-    let pSpec = PopoverSpec {
-        ..basePop,
-        panelWidth: panelW,
-        gapY: 6.0,
-        panelTestId: "",
-        scrimTestId: panelTid + "-scrim",
-    };
-    let overlay = popover(openSig, anchor, pSpec, closeMenu, (_close, availH) -> {
-        let maxListH = maxFloat(80.0, minFloat(240.0, availH - 58.0));
-        let searchRow = row([
-            icon(iconSearch()) |> iconSize(14.0) |> ink(T.inkSubtle),
-            intoView(textField(querySig, searchPlaceholder) |> fieldStyle(FieldPlain) |> fieldInputTestId(searchTid))
-                |> growW(1.0)
-                |> minWidth(0.0),
-        ])
-            |> fillW
-            |> gap(6.0)
-            |> alignMid
-            |> padTRBL(2.0, 6.0, 6.0, 8.0)
-            |> borderTRBL(0.0, 0.0, 1.0, 0.0, T.lineSubtle);
-        let listView = switchView(querySig, q -> {
-            let filtered = filterSelectOptions(options, q);
-            syncRoving(filtered);
-            match filtered {
-                Nil -> row([
-                    text(emptyText) |> size(T.fontSm) |> ink(T.inkSubtle),
-                ]) |> fillW |> padXY(10.0, 14.0) |> alignMid |> justifyMid,
-                _ -> {
-                    let rows = buildList(() -> {
-                        let i = cell 0;
-                        for opt in filtered {
-                            let idx = @i;
-                            let optVal = opt.optValue;
-                            emit(renderOptionRow(
-                                opt,
-                                idx,
-                                () -> rovingActiveIndex(rc) == idx,
-                                () -> isOptSelected(optVal),
-                                hoverIdx -> rovingSetActive(rc, hoverIdx),
-                                () -> onPickOpt(opt, closeMenu)
-                            ));
-                            i <- idx + 1
-                        }
-                    });
-                    col(rows) |> fillW |> maxHeight(maxListH) |> gap(2.0) |> alignStretch
-                },
+      }
+    } else false
+  };
+  let trigger = popoverFieldTrigger(
+    buildTriggerChildren(),
+    openSig, anchor, disabledFn, invalidFn,
+    fixedTriggerH, false, "combobox", ariaLbl, triggerTid,
+    () -> if (peek(openSig)) closeMenu() else openMenu(),
+    (key, _sh, _cm) -> {
+      if (!(disabledFn()) && (key == "Enter" || key == " " || key == "ArrowDown")) {
+        openMenu();
+        true
+      } else false
+    }
+  );
+  let basePop = popoverSpec();
+  let pSpec = PopoverSpec {
+    ..basePop,
+    panelWidth: panelW,
+    gapY: 6.0,
+    panelTestId: "",
+    scrimTestId: panelTid + "-scrim",
+  };
+  let overlay = popover(openSig, anchor, pSpec, closeMenu, (_close, availH) -> {
+    let maxListH = maxFloat(80.0, minFloat(240.0, availH - 58.0));
+    let searchRow = row([
+      icon(iconSearch()) |> iconSize(14.0) |> ink(T.inkSubtle),
+      intoView(textField(querySig, searchPlaceholder) |> fieldStyle(FieldPlain) |> fieldInputTestId(searchTid))
+      |> growW(1.0)
+      |> minWidth(0.0),
+    ])
+      |> fillW
+      |> gap(6.0)
+      |> alignMid
+      |> padTRBL(2.0, 6.0, 6.0, 8.0)
+      |> borderTRBL(0.0, 0.0, 1.0, 0.0, T.lineSubtle);
+    let listView = switchView(querySig, q -> {
+      let filtered = filterSelectOptions(options, q);
+      syncRoving(filtered);
+      match filtered {
+        Nil -> row([
+          text(emptyText) |> size(T.fontSm) |> ink(T.inkSubtle),
+        ]) |> fillW |> padXY(10.0, 14.0) |> alignMid |> justifyMid,
+        _ -> {
+          let rows = buildList(() -> {
+            let i = cell 0;
+            for opt in filtered {
+              let idx = @i;
+              let optVal = opt.optValue;
+              emit(renderOptionRow(
+                opt,
+                idx,
+                () -> rovingActiveIndex(rc) == idx,
+                () -> isOptSelected(optVal),
+                hoverIdx -> rovingSetActive(rc, hoverIdx),
+                () -> onPickOpt(opt, closeMenu)
+              ));
+              i <- idx + 1
             }
-        }) |> fillW;
-        let panel0 = col([searchRow, listView])
-            |> fillW
-            |> pad(5.0)
-            |> alignStretch
-            |> onKey(handleKey)
-            |> ariaRole("listbox");
-        focusableOverlayPanel(panel0, panelTid)
-    });
-    stack([trigger, overlay]) |> fillW
+          });
+          col(rows) |> fillW |> maxHeight(maxListH) |> gap(2.0) |> alignStretch
+        },
+      }
+    }) |> fillW;
+    let panel0 = col([searchRow, listView])
+      |> fillW
+      |> pad(5.0)
+      |> alignStretch
+      |> onKey(handleKey)
+      |> ariaRole("listbox");
+    focusableOverlayPanel(panel0, panelTid)
+  });
+  stack([trigger, overlay]) |> fillW
 }
 
 /// Pipeable builder spec for searchable single-select `combobox`.
 pub data ComboboxSpec a {
-    options: List (SelectOption a),
-    selectedFn: () -> Option a,
-    onSelectFn: Option a -> Void,
-    placeholder: String,
-    searchPlaceholder: String,
-    emptyText: String,
-    panelW: Float,
-    disabledFn: () -> Bool,
-    invalidFn: () -> Bool,
-    ariaLbl: String,
-    triggerTid: String,
-    searchTid: String,
-    panelTid: String,
+  options: List (SelectOption a),
+  selectedFn: () -> Option a,
+  onSelectFn: Option a -> Void,
+  placeholder: String,
+  searchPlaceholder: String,
+  emptyText: String,
+  panelW: Float,
+  disabledFn: () -> Bool,
+  invalidFn: () -> Bool,
+  ariaLbl: String,
+  triggerTid: String,
+  searchTid: String,
+  panelTid: String,
 }
 
 /// Construct a searchable single-select `combobox` bound to `Signal (Option a)`.
 pub def (Eq a) => combobox(options: List (SelectOption a), selected: Signal (Option a)): ComboboxSpec a =
-    comboboxOn(options, () -> get(selected), v -> { let _ = setEq(selected, v); () })
+  comboboxOn(options, () -> get(selected), v -> { let _ = setEq(selected, v); () })
 
 /// Construct a controlled searchable single-select `combobox`.
 pub def (Eq a) => comboboxOn(
-    options: List (SelectOption a),
-    selected: () -> Option a,
-    onSelect: Option a -> Void
+  options: List (SelectOption a),
+  selected: () -> Option a,
+  onSelect: Option a -> Void
 ): ComboboxSpec a = ComboboxSpec {
-    options: options,
-    selectedFn: selected,
-    onSelectFn: onSelect,
-    placeholder: "Select…",
-    searchPlaceholder: "Search…",
-    emptyText: "No matches",
-    panelW: 260.0,
-    disabledFn: () -> false,
-    invalidFn: () -> false,
-    ariaLbl: "Combobox",
-    triggerTid: "ui-combobox-trigger",
-    searchTid: "ui-combobox-search",
-    panelTid: "ui-combobox-panel",
+  options: options,
+  selectedFn: selected,
+  onSelectFn: onSelect,
+  placeholder: "Select…",
+  searchPlaceholder: "Search…",
+  emptyText: "No matches",
+  panelW: 260.0,
+  disabledFn: () -> false,
+  invalidFn: () -> false,
+  ariaLbl: "Combobox",
+  triggerTid: "ui-combobox-trigger",
+  searchTid: "ui-combobox-search",
+  panelTid: "ui-combobox-panel",
 }
 
 pub def comboboxPlaceholder(p: String): ComboboxSpec a -> ComboboxSpec a = sp -> ComboboxSpec { ..sp, placeholder: p }
@@ -595,76 +595,76 @@ pub def comboboxSearchTestId(tid: String): ComboboxSpec a -> ComboboxSpec a = sp
 pub def comboboxPanelTestId(tid: String): ComboboxSpec a -> ComboboxSpec a = sp -> ComboboxSpec { ..sp, panelTid: tid }
 
 instance DisableTarget (ComboboxSpec a) {
-    def withDisabled(sp: ComboboxSpec a, f: () -> Bool): ComboboxSpec a = ComboboxSpec { ..sp, disabledFn: f }
+  def withDisabled(sp: ComboboxSpec a, f: () -> Bool): ComboboxSpec a = ComboboxSpec { ..sp, disabledFn: f }
 }
 
 instance (Eq a) => IntoView (ComboboxSpec a) {
-    def intoView(sp: ComboboxSpec a): View / {Build, Env} = {
-        let displayLabelFn = () -> match (sp.selectedFn)() {
-            Some(v) -> match selectFindLabel(sp.options, v) {
-                Some(lbl) -> lbl,
-                None -> sp.placeholder,
-            },
-            None -> sp.placeholder,
-        };
-        let hasSel = () -> match (sp.selectedFn)() { Some(_) -> true, None -> false };
-        renderSearchableSelectPopover(
-            sp.options, sp.searchPlaceholder, sp.emptyText, sp.panelW,
-            sp.disabledFn, sp.invalidFn, true, sp.ariaLbl, sp.triggerTid, sp.searchTid, sp.panelTid,
-            optVal -> match (sp.selectedFn)() { Some(cur) -> cur == optVal, None -> false },
-            (o, closeMenu) -> {
-                if (!(o.optIsDisabled)) {
-                    (sp.onSelectFn)(Some(o.optValue));
-                    closeMenu()
-                }
-            },
-            () -> false,
-            () -> [
-                text(displayLabelFn)
-                    |> growW(1.0)
-                    |> minWidth(0.0)
-                    |> maxLines(1)
-                    |> size(T.fontMd)
-                    |> ink(tok(th -> if (hasSel()) th.colors.ink else th.colors.inkSubtle)),
-                icon(iconChevronDown()) |> iconSize(14.5) |> ink(T.inkSubtle),
-            ]
-        )
-    }
+  def intoView(sp: ComboboxSpec a): View / { Build, Env } = {
+    let displayLabelFn = () -> match (sp.selectedFn)() {
+      Some(v) -> match selectFindLabel(sp.options, v) {
+        Some(lbl) -> lbl,
+        None -> sp.placeholder,
+      },
+      None -> sp.placeholder,
+    };
+    let hasSel = () -> match (sp.selectedFn)() { Some(_) -> true, None -> false };
+    renderSearchableSelectPopover(
+      sp.options, sp.searchPlaceholder, sp.emptyText, sp.panelW,
+      sp.disabledFn, sp.invalidFn, true, sp.ariaLbl, sp.triggerTid, sp.searchTid, sp.panelTid,
+      optVal -> match (sp.selectedFn)() { Some(cur) -> cur == optVal, None -> false },
+      (o, closeMenu) -> {
+        if (!(o.optIsDisabled)) {
+          (sp.onSelectFn)(Some(o.optValue));
+          closeMenu()
+        }
+      },
+      () -> false,
+      () -> [
+        text(displayLabelFn)
+        |> growW(1.0)
+        |> minWidth(0.0)
+        |> maxLines(1)
+        |> size(T.fontMd)
+        |> ink(tok(th -> if (hasSel()) th.colors.ink else th.colors.inkSubtle)),
+        icon(iconChevronDown()) |> iconSize(14.5) |> ink(T.inkSubtle),
+      ]
+    )
+  }
 }
 
 /// Pipeable builder spec for multi-select Tag/Chip `multiCombobox`.
 pub data MultiComboboxSpec a {
-    options: List (SelectOption a),
-    selectedSig: Signal (List a),
-    placeholder: String,
-    searchPlaceholder: String,
-    emptyText: String,
-    panelW: Float,
-    disabledFn: () -> Bool,
-    invalidFn: () -> Bool,
-    ariaLbl: String,
-    triggerTid: String,
-    searchTid: String,
-    panelTid: String,
+  options: List (SelectOption a),
+  selectedSig: Signal (List a),
+  placeholder: String,
+  searchPlaceholder: String,
+  emptyText: String,
+  panelW: Float,
+  disabledFn: () -> Bool,
+  invalidFn: () -> Bool,
+  ariaLbl: String,
+  triggerTid: String,
+  searchTid: String,
+  panelTid: String,
 }
 
 /// Construct a searchable multi-select `multiCombobox` rendering removable Tag/Chips.
 pub def (Eq a) => multiCombobox(
-    options: List (SelectOption a),
-    selected: Signal (List a)
+  options: List (SelectOption a),
+  selected: Signal (List a)
 ): MultiComboboxSpec a = MultiComboboxSpec {
-    options: options,
-    selectedSig: selected,
-    placeholder: "Select items…",
-    searchPlaceholder: "Filter…",
-    emptyText: "No matches",
-    panelW: 280.0,
-    disabledFn: () -> false,
-    invalidFn: () -> false,
-    ariaLbl: "Multi-select combobox",
-    triggerTid: "ui-mcombo-trigger",
-    searchTid: "ui-mcombo-search",
-    panelTid: "ui-mcombo-panel",
+  options: options,
+  selectedSig: selected,
+  placeholder: "Select items…",
+  searchPlaceholder: "Filter…",
+  emptyText: "No matches",
+  panelW: 280.0,
+  disabledFn: () -> false,
+  invalidFn: () -> false,
+  ariaLbl: "Multi-select combobox",
+  triggerTid: "ui-mcombo-trigger",
+  searchTid: "ui-mcombo-search",
+  panelTid: "ui-mcombo-panel",
 }
 
 pub def multiComboboxPlaceholder(p: String): MultiComboboxSpec a -> MultiComboboxSpec a = sp -> MultiComboboxSpec { ..sp, placeholder: p }
@@ -677,79 +677,79 @@ pub def multiComboboxSearchTestId(tid: String): MultiComboboxSpec a -> MultiComb
 pub def multiComboboxPanelTestId(tid: String): MultiComboboxSpec a -> MultiComboboxSpec a = sp -> MultiComboboxSpec { ..sp, panelTid: tid }
 
 instance DisableTarget (MultiComboboxSpec a) {
-    def withDisabled(sp: MultiComboboxSpec a, f: () -> Bool): MultiComboboxSpec a = MultiComboboxSpec { ..sp, disabledFn: f }
+  def withDisabled(sp: MultiComboboxSpec a, f: () -> Bool): MultiComboboxSpec a = MultiComboboxSpec { ..sp, disabledFn: f }
 }
 
 instance (Eq a) => IntoView (MultiComboboxSpec a) {
-    def intoView(sp: MultiComboboxSpec a): View / {Build, Env} = {
-        let removeChip = (v: a) -> {
-            if (!((sp.disabledFn)())) {
-                set(sp.selectedSig, listRemoveEq(peek(sp.selectedSig), v))
-            }
-        };
-        renderSearchableSelectPopover(
-            sp.options, sp.searchPlaceholder, sp.emptyText, sp.panelW,
-            sp.disabledFn, sp.invalidFn, false, sp.ariaLbl, sp.triggerTid, sp.searchTid, sp.panelTid,
-            optVal -> listContainsEq(get(sp.selectedSig), optVal),
-            (o, _closeMenu) -> {
-                if (!(o.optIsDisabled) && !((sp.disabledFn)())) {
-                    set(sp.selectedSig, listToggleEq(peek(sp.selectedSig), o.optValue))
-                }
-            },
-            () -> {
-                let curSel = peek(sp.selectedSig);
-                if (len(curSel) > 0) {
-                    set(sp.selectedSig, selectListDropLast(curSel));
-                    true
-                } else false
-            },
-            () -> {
-                let chipsArea = switchView(sp.selectedSig, selList -> match selList {
-                    Nil -> text(sp.placeholder) |> maxLines(1) |> size(T.fontMd) |> ink(T.inkSubtle),
-                    _ -> {
-                        let chips = buildList(() -> {
-                            let ci = cell 0;
-                            for val in selList {
-                                let lbl = match selectFindLabel(sp.options, val) {
-                                    Some(l) -> l,
-                                    None -> "",
-                                };
-                                let chipTid = sp.triggerTid + "-chip-" + intToStr(@ci);
-                                emit(
-                                    row([
-                                        text(lbl) |> maxLines(1) |> size(T.fontXs) |> weight(500) |> ink(T.ink),
-                                        row([icon(iconClose()) |> iconSize(10.5) |> ink(T.inkSubtle)])
-                                            |> width(16.0)
-                                            |> height(16.0)
-                                            |> alignMid
-                                            |> justifyMid
-                                            |> hoverBg(T.surfaceActive)
-                                            |> radius(T.radiusSm)
-                                            |> cursor(CursorPointer)
-                                            |> ariaLabel("Remove " + lbl)
-                                            |> onClick(() -> removeChip(val))
-                                            |> testId(chipTid + "-remove"),
-                                    ])
-                                        |> height(22.0)
-                                        |> padTRBL(0.0, 3.0, 0.0, 7.0)
-                                        |> gap(3.0)
-                                        |> alignMid
-                                        |> bg(T.surfaceSubtle)
-                                        |> border(1.0, T.line)
-                                        |> radius(T.radiusSm)
-                                        |> testId(chipTid)
-                                );
-                                ci <- @ci + 1
-                            }
-                        });
-                        row(chips) |> gap(4.0) |> alignMid
-                    },
-                }) |> growW(1.0) |> minWidth(0.0) |> clip;
-                [
-                    chipsArea,
-                    icon(iconChevronDown()) |> iconSize(14.5) |> ink(T.inkSubtle),
-                ]
-            }
-        )
-    }
+  def intoView(sp: MultiComboboxSpec a): View / { Build, Env } = {
+    let removeChip = (v: a) -> {
+      if (!((sp.disabledFn)())) {
+        set(sp.selectedSig, listRemoveEq(peek(sp.selectedSig), v))
+      }
+    };
+    renderSearchableSelectPopover(
+      sp.options, sp.searchPlaceholder, sp.emptyText, sp.panelW,
+      sp.disabledFn, sp.invalidFn, false, sp.ariaLbl, sp.triggerTid, sp.searchTid, sp.panelTid,
+      optVal -> listContainsEq(get(sp.selectedSig), optVal),
+      (o, _closeMenu) -> {
+        if (!(o.optIsDisabled) && !((sp.disabledFn)())) {
+          set(sp.selectedSig, listToggleEq(peek(sp.selectedSig), o.optValue))
+        }
+      },
+      () -> {
+        let curSel = peek(sp.selectedSig);
+        if (len(curSel) > 0) {
+          set(sp.selectedSig, selectListDropLast(curSel));
+          true
+        } else false
+      },
+      () -> {
+        let chipsArea = switchView(sp.selectedSig, selList -> match selList {
+          Nil -> text(sp.placeholder) |> maxLines(1) |> size(T.fontMd) |> ink(T.inkSubtle),
+          _ -> {
+            let chips = buildList(() -> {
+              let ci = cell 0;
+              for val in selList {
+                let lbl = match selectFindLabel(sp.options, val) {
+                  Some(l) -> l,
+                  None -> "",
+                };
+                let chipTid = sp.triggerTid + "-chip-" + intToStr(@ci);
+                emit(
+                  row([
+                    text(lbl) |> maxLines(1) |> size(T.fontXs) |> weight(500) |> ink(T.ink),
+                    row([icon(iconClose()) |> iconSize(10.5) |> ink(T.inkSubtle)])
+                    |> width(16.0)
+                    |> height(16.0)
+                    |> alignMid
+                    |> justifyMid
+                    |> hoverBg(T.surfaceActive)
+                    |> radius(T.radiusSm)
+                    |> cursor(CursorPointer)
+                    |> ariaLabel("Remove " + lbl)
+                    |> onClick(() -> removeChip(val))
+                    |> testId(chipTid + "-remove"),
+                  ])
+                  |> height(22.0)
+                  |> padTRBL(0.0, 3.0, 0.0, 7.0)
+                  |> gap(3.0)
+                  |> alignMid
+                  |> bg(T.surfaceSubtle)
+                  |> border(1.0, T.line)
+                  |> radius(T.radiusSm)
+                  |> testId(chipTid)
+                );
+                ci <- @ci + 1
+              }
+            });
+            row(chips) |> gap(4.0) |> alignMid
+          },
+        }) |> growW(1.0) |> minWidth(0.0) |> clip;
+        [
+          chipsArea,
+          icon(iconChevronDown()) |> iconSize(14.5) |> ink(T.inkSubtle),
+        ]
+      }
+    )
+  }
 }

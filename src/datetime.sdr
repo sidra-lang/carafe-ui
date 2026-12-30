@@ -15,12 +15,12 @@ use carafe.reactive.Env
 use carafe.signal.{Signal, signal, get, peek, setEq}
 use carafe.overlay.{PopoverSpec, popoverSpec, popover}
 use carafe.view.{
-    View, popoverAnchor,
-    fillW, growW, width, height, minWidth, pad, padXY, padTRBL, gap,
-    alignMid, alignStretch, justifyMid, justifyBetween,
-    bg, hoverBg, border, radius, opacity,
-    size, weight, tabularNums, maxLines, ink, cursor, ariaLabel,
-    onClick, onKey, testId
+  View, popoverAnchor,
+  fillW, growW, width, height, minWidth, pad, padXY, padTRBL, gap,
+  alignMid, alignStretch, justifyMid, justifyBetween,
+  bg, hoverBg, border, radius, opacity,
+  size, weight, tabularNums, maxLines, ink, cursor, ariaLabel,
+  onClick, onKey, testId
 }
 use carafe.dsl.{Build, emptyBox, col, row, stack, text, switchView, buildList, emit}
 use carafe_ui.theme.{T, tok}
@@ -35,32 +35,32 @@ use carafe_ui.ui.{IntoView, DisableTarget}
 
 /// Plain Gregorian calendar date (`month` in `1..12`, `day` in `1..daysInMonth(year, month)`).
 pub data DateVal {
-    year: Int,
-    month: Int,
-    day: Int,
+  year: Int,
+  month: Int,
+  day: Int,
 } : Eq
 
 /// Plain wall-clock time (`hour` in `0..23`, `minute` in `0..59`).
 pub data TimeVal {
-    hour: Int,
-    minute: Int,
+  hour: Int,
+  minute: Int,
 } : Eq
 
 /// Exact Gregorian leap-year rule.
 pub verified def isLeapYear(year: Int): Bool
-    ensures ok -> (ok <==> ((year % 4 == 0 && year % 100 != 0) || year % 400 == 0))
+  ensures ok -> (ok <==> ((year % 4 == 0 && year % 100 != 0) || year % 400 == 0))
 = (year % 4 == 0 && year % 100 != 0) || (year % 400 == 0)
 
 /// Exact number of days in Gregorian month `month` (`1..12`) for `year`.
 pub verified def daysInMonth(year: Int, month: Int): Int
-    requires month >= 1 && month <= 12
-    ensures d ->
-        ((month == 1 || month == 3 || month == 5 || month == 7 || month == 8 || month == 10 || month == 12) ==> d == 31)
-        && ((month == 4 || month == 6 || month == 9 || month == 11) ==> d == 30)
-        && (month == 2 && isLeapYear(year) ==> d == 29)
-        && (month == 2 && !(isLeapYear(year)) ==> d == 28)
-        && d >= 28 && d <= 31
-= if (month == 2) {
+  requires month >= 1 && month <= 12
+  ensures d ->
+  ((month == 1 || month == 3 || month == 5 || month == 7 || month == 8 || month == 10 || month == 12) ==> d == 31)
+  && ((month == 4 || month == 6 || month == 9 || month == 11) ==> d == 30)
+  && (month == 2 && isLeapYear(year) ==> d == 29)
+  && (month == 2 && !(isLeapYear(year)) ==> d == 28)
+  && d >= 28 && d <= 31
+  = if (month == 2) {
     if (isLeapYear(year)) 29 else 28
   } else if (month == 4 || month == 6 || month == 9 || month == 11) {
     30
@@ -70,178 +70,178 @@ pub verified def daysInMonth(year: Int, month: Int): Int
 
 /// Clamp arbitrary `(year, month, day)` triple to a valid Gregorian calendar date.
 pub verified def clampDateTriple(year: Int, month: Int, day: Int): (Int, Int, Int)
-    ensures res -> match res {
-        (y, m, d) -> y == year && m >= 1 && m <= 12 && d >= 1 && d <= daysInMonth(y, m)
-    }
+  ensures res -> match res {
+    (y, m, d) -> y == year && m >= 1 && m <= 12 && d >= 1 && d <= daysInMonth(y, m)
+  }
 = {
-    let m = if (month < 1) 1 else if (month > 12) 12 else month;
-    let maxD = daysInMonth(year, m);
-    let d = if (day < 1) 1 else if (day > maxD) maxD else day;
-    (year, m, d)
+  let m = if (month < 1) 1 else if (month > 12) 12 else month;
+  let maxD = daysInMonth(year, m);
+  let d = if (day < 1) 1 else if (day > maxD) maxD else day;
+  (year, m, d)
 }
 
 /// Shift `(year, month)` by `delta` months with exact cross-year carry/borrow conservation.
 pub verified def dateShiftMonth(year: Int, month: Int, delta: Int): (Int, Int)
-    requires year >= 1 && year <= 9999 && month >= 1 && month <= 12 && delta >= -1200 && delta <= 1200
-    ensures res -> match res {
-        (ny, nm) -> nm >= 1 && nm <= 12
-            && ny * 12 + (nm - 1) == year * 12 + (month - 1) + delta
-    }
+  requires year >= 1 && year <= 9999 && month >= 1 && month <= 12 && delta >= -1200 && delta <= 1200
+  ensures res -> match res {
+    (ny, nm) -> nm >= 1 && nm <= 12
+      && ny * 12 + (nm - 1) == year * 12 + (month - 1) + delta
+  }
 = {
-    let total = year * 12 + (month - 1) + delta;
-    let ny = if (total >= 0) total / 12 else (total - 11) / 12;
-    let nm0 = total - ny * 12;
-    (ny, nm0 + 1)
+  let total = year * 12 + (month - 1) + delta;
+  let ny = if (total >= 0) total / 12 else (total - 11) / 12;
+  let nm0 = total - ny * 12;
+  (ny, nm0 + 1)
 }
 
 /// Compute Gregorian day-of-week (`0 = Sun`, `1 = Mon`, ..., `6 = Sat`) via Sakamoto's algorithm.
 pub verified def dayOfWeekInt(year: Int, month: Int, day: Int): Int
-    requires year >= 1 && year <= 9999 && month >= 1 && month <= 12 && day >= 1 && day <= 31
-    ensures w -> w >= 0 && w <= 6
+  requires year >= 1 && year <= 9999 && month >= 1 && month <= 12 && day >= 1 && day <= 31
+  ensures w -> w >= 0 && w <= 6
 = {
-    let y = if (month < 3) year - 1 else year;
-    let offset =
-        if (month == 1) 0
-        else if (month == 2) 3
-        else if (month == 3) 2
-        else if (month == 4) 5
-        else if (month == 5) 0
-        else if (month == 6) 3
-        else if (month == 7) 5
-        else if (month == 8) 1
-        else if (month == 9) 4
-        else if (month == 10) 6
-        else if (month == 11) 2
-        else 4;
-    let raw = y + y / 4 - y / 100 + y / 400 + offset + day;
-    let m = raw % 7;
-    if (m < 0) m + 7 else m
+  let y = if (month < 3) year - 1 else year;
+  let offset =
+    if (month == 1) 0
+    else if (month == 2) 3
+    else if (month == 3) 2
+    else if (month == 4) 5
+    else if (month == 5) 0
+    else if (month == 6) 3
+    else if (month == 7) 5
+    else if (month == 8) 1
+    else if (month == 9) 4
+    else if (month == 10) 6
+    else if (month == 11) 2
+    else 4;
+  let raw = y + y / 4 - y / 100 + y / 400 + offset + day;
+  let m = raw % 7;
+  if (m < 0) m + 7 else m
 }
 
 /// Clamp a `DateVal` to a valid calendar date.
 pub def clampDate(d: DateVal): DateVal = {
-    let (y, m, dd) = clampDateTriple(d.year, d.month, d.day);
-    DateVal { year: y, month: m, day: dd }
+  let (y, m, dd) = clampDateTriple(d.year, d.month, d.day);
+  DateVal { year: y, month: m, day: dd }
 }
 
 /// Compare two valid dates (`-1` if `a < b`, `0` if equal, `1` if `a > b`).
 pub def dateCompare(a: DateVal, b: DateVal): Int = {
-    let ca = clampDate(a);
-    let cb = clampDate(b);
-    if (ca.year != cb.year) (if (ca.year < cb.year) -1 else 1)
-    else if (ca.month != cb.month) (if (ca.month < cb.month) -1 else 1)
-    else if (ca.day != cb.day) (if (ca.day < cb.day) -1 else 1)
-    else 0
+  let ca = clampDate(a);
+  let cb = clampDate(b);
+  if (ca.year != cb.year) (if (ca.year < cb.year) -1 else 1)
+  else if (ca.month != cb.month) (if (ca.month < cb.month) -1 else 1)
+  else if (ca.day != cb.day) (if (ca.day < cb.day) -1 else 1)
+  else 0
 }
 
 /// Check whether `d` falls within optional `[minD, maxD]` inclusive bounds.
 pub def dateInBounds(d: DateVal, minD: Option DateVal, maxD: Option DateVal): Bool = {
-    let afterMin = match minD {
-        Some(lo) -> dateCompare(d, lo) >= 0,
-        None -> true,
-    };
-    let beforeMax = match maxD {
-        Some(hi) -> dateCompare(d, hi) <= 0,
-        None -> true,
-    };
-    afterMin && beforeMax
+  let afterMin = match minD {
+    Some(lo) -> dateCompare(d, lo) >= 0,
+    None -> true,
+  };
+  let beforeMax = match maxD {
+    Some(hi) -> dateCompare(d, hi) <= 0,
+    None -> true,
+  };
+  afterMin && beforeMax
 }
 
 /// Clamp `d` within optional `[minD, maxD]` bounds.
 pub def dateClampBounds(d: DateVal, minD: Option DateVal, maxD: Option DateVal): DateVal = {
-    let c = clampDate(d);
-    let afterMin = match minD {
-        Some(lo) -> if (dateCompare(c, lo) < 0) clampDate(lo) else c,
-        None -> c,
-    };
-    match maxD {
-        Some(hi) -> if (dateCompare(afterMin, hi) > 0) clampDate(hi) else afterMin,
-        None -> afterMin,
-    }
+  let c = clampDate(d);
+  let afterMin = match minD {
+    Some(lo) -> if (dateCompare(c, lo) < 0) clampDate(lo) else c,
+    None -> c,
+  };
+  match maxD {
+    Some(hi) -> if (dateCompare(afterMin, hi) > 0) clampDate(hi) else afterMin,
+    None -> afterMin,
+  }
 }
 
 /// Add `delta` days to a valid `DateVal` cleanly across month and year boundaries.
 pub def dateAddDays(d: DateVal, delta: Int): DateVal = {
-    let c = clampDate(d);
-    let y = cell c.year;
-    let m = cell c.month;
-    let dd = cell (c.day + delta);
-    while (@dd > daysInMonth(@y, @m)) {
-        dd <- @dd - daysInMonth(@y, @m);
-        let (ny, nm) = dateShiftMonth(if (@y < 1) 1 else if (@y > 9999) 9999 else @y, @m, 1);
-        y <- ny;
-        m <- nm
-    };
-    while (@dd < 1) {
-        let (py, pm) = dateShiftMonth(if (@y < 1) 1 else if (@y > 9999) 9999 else @y, @m, -1);
-        y <- py;
-        m <- pm;
-        dd <- @dd + daysInMonth(@y, @m)
-    };
-    DateVal { year: @y, month: @m, day: @dd }
+  let c = clampDate(d);
+  let y = cell c.year;
+  let m = cell c.month;
+  let dd = cell (c.day + delta);
+  while (@dd > daysInMonth(@y, @m)) {
+    dd <- @dd - daysInMonth(@y, @m);
+    let (ny, nm) = dateShiftMonth(if (@y < 1) 1 else if (@y > 9999) 9999 else @y, @m, 1);
+    y <- ny;
+    m <- nm
+  };
+  while (@dd < 1) {
+    let (py, pm) = dateShiftMonth(if (@y < 1) 1 else if (@y > 9999) 9999 else @y, @m, -1);
+    y <- py;
+    m <- pm;
+    dd <- @dd + daysInMonth(@y, @m)
+  };
+  DateVal { year: @y, month: @m, day: @dd }
 }
 
 /// Clamp arbitrary `(hour, minute)` into valid 24-hour wall clock bounds `0..23` / `0..59`.
 pub verified def clampTimePair(hour: Int, minute: Int): (Int, Int)
-    ensures res -> match res { (h, m) -> h >= 0 && h <= 23 && m >= 0 && m <= 59 }
+  ensures res -> match res { (h, m) -> h >= 0 && h <= 23 && m >= 0 && m <= 59 }
 = {
-    let h = if (hour < 0) 0 else if (hour > 23) 23 else hour;
-    let m = if (minute < 0) 0 else if (minute > 59) 59 else minute;
-    (h, m)
+  let h = if (hour < 0) 0 else if (hour > 23) 23 else hour;
+  let m = if (minute < 0) 0 else if (minute > 59) 59 else minute;
+  (h, m)
 }
 
 /// Add `delta` minutes to `(hour, minute)` wrapping cleanly modulo 24 hours (1440 minutes).
 pub verified def timeAddMinutes(hour: Int, minute: Int, delta: Int): (Int, Int)
-    requires hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59 && delta >= -1440 && delta <= 1440
-    ensures res -> match res {
-        (nh, nm) -> nh >= 0 && nh <= 23 && nm >= 0 && nm <= 59
-            && (nh * 60 + nm == (((hour * 60 + minute + delta) % 1440) + 1440) % 1440)
-    }
+  requires hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59 && delta >= -1440 && delta <= 1440
+  ensures res -> match res {
+    (nh, nm) -> nh >= 0 && nh <= 23 && nm >= 0 && nm <= 59
+      && (nh * 60 + nm == (((hour * 60 + minute + delta) % 1440) + 1440) % 1440)
+  }
 = {
-    let raw = hour * 60 + minute + delta;
-    let wrapped = ((raw % 1440) + 1440) % 1440;
-    (wrapped / 60, wrapped % 60)
+  let raw = hour * 60 + minute + delta;
+  let wrapped = ((raw % 1440) + 1440) % 1440;
+  (wrapped / 60, wrapped % 60)
 }
 
 /// Clamp a `TimeVal` into valid 24-hour clock bounds.
 pub def clampTime(t: TimeVal): TimeVal = {
-    let (h, m) = clampTimePair(t.hour, t.minute);
-    TimeVal { hour: h, minute: m }
+  let (h, m) = clampTimePair(t.hour, t.minute);
+  TimeVal { hour: h, minute: m }
 }
 
 def pad2(n: Int): String = if (n < 10 && n >= 0) "0" + intToStr(n) else intToStr(n)
 
 def pad4(n: Int): String =
-    if (n >= 0 && n < 10) "000" + intToStr(n)
-    else if (n >= 0 && n < 100) "00" + intToStr(n)
-    else if (n >= 0 && n < 1000) "0" + intToStr(n)
-    else intToStr(n)
+  if (n >= 0 && n < 10) "000" + intToStr(n)
+  else if (n >= 0 && n < 100) "00" + intToStr(n)
+  else if (n >= 0 && n < 1000) "0" + intToStr(n)
+  else intToStr(n)
 
 /// Format `DateVal` as ISO-8601 `"YYYY-MM-DD"`.
 pub def formatDateIso(d: DateVal): String = {
-    let c = clampDate(d);
-    pad4(c.year) + "-" + pad2(c.month) + "-" + pad2(c.day)
+  let c = clampDate(d);
+  pad4(c.year) + "-" + pad2(c.month) + "-" + pad2(c.day)
 }
 
 /// Format `TimeVal` as `"HH:MM"`.
 pub def formatTimeHm(t: TimeVal): String = {
-    let c = clampTime(t);
-    pad2(c.hour) + ":" + pad2(c.minute)
+  let c = clampTime(t);
+  pad2(c.hour) + ":" + pad2(c.minute)
 }
 
 def monthName(month: Int): String =
-    if (month == 1) "January"
-    else if (month == 2) "February"
-    else if (month == 3) "March"
-    else if (month == 4) "April"
-    else if (month == 5) "May"
-    else if (month == 6) "June"
-    else if (month == 7) "July"
-    else if (month == 8) "August"
-    else if (month == 9) "September"
-    else if (month == 10) "October"
-    else if (month == 11) "November"
-    else "December"
+  if (month == 1) "January"
+  else if (month == 2) "February"
+  else if (month == 3) "March"
+  else if (month == 4) "April"
+  else if (month == 5) "May"
+  else if (month == 6) "June"
+  else if (month == 7) "July"
+  else if (month == 8) "August"
+  else if (month == 9) "September"
+  else if (month == 10) "October"
+  else if (month == 11) "November"
+  else "December"
 
 // ============================================================================
 // 1. DatePicker (Popover Calendar Panel, Year/Month Switch, Today, Min/Max)
@@ -249,30 +249,30 @@ def monthName(month: Int): String =
 
 /// Pipeable builder spec for `datePicker`.
 pub data DatePickerSpec {
-    valueSig: Signal (Option DateVal),
-    todayVal: DateVal,
-    minDateVal: Option DateVal,
-    maxDateVal: Option DateVal,
-    placeholder: String,
-    disabledFn: () -> Bool,
-    invalidFn: () -> Bool,
-    ariaLbl: String,
-    triggerTid: String,
-    panelTid: String,
+  valueSig: Signal (Option DateVal),
+  todayVal: DateVal,
+  minDateVal: Option DateVal,
+  maxDateVal: Option DateVal,
+  placeholder: String,
+  disabledFn: () -> Bool,
+  invalidFn: () -> Bool,
+  ariaLbl: String,
+  triggerTid: String,
+  panelTid: String,
 }
 
 /// Construct a flat minimal `datePicker` bound to `Signal (Option DateVal)`.
 pub def datePicker(value: Signal (Option DateVal), today: DateVal): DatePickerSpec = DatePickerSpec {
-    valueSig: value,
-    todayVal: clampDate(today),
-    minDateVal: None,
-    maxDateVal: None,
-    placeholder: "YYYY-MM-DD",
-    disabledFn: () -> false,
-    invalidFn: () -> false,
-    ariaLbl: "Date picker",
-    triggerTid: "ui-datepicker-trigger",
-    panelTid: "ui-datepicker-panel",
+  valueSig: value,
+  todayVal: clampDate(today),
+  minDateVal: None,
+  maxDateVal: None,
+  placeholder: "YYYY-MM-DD",
+  disabledFn: () -> false,
+  invalidFn: () -> false,
+  ariaLbl: "Date picker",
+  triggerTid: "ui-datepicker-trigger",
+  panelTid: "ui-datepicker-panel",
 }
 
 pub def dateMin(d: DateVal): DatePickerSpec -> DatePickerSpec = sp -> DatePickerSpec { ..sp, minDateVal: Some(clampDate(d)) }
@@ -284,286 +284,286 @@ pub def dateTestId(tid: String): DatePickerSpec -> DatePickerSpec = sp -> DatePi
 pub def datePanelTestId(tid: String): DatePickerSpec -> DatePickerSpec = sp -> DatePickerSpec { ..sp, panelTid: tid }
 
 instance DisableTarget DatePickerSpec {
-    def withDisabled(sp: DatePickerSpec, f: () -> Bool): DatePickerSpec = DatePickerSpec { ..sp, disabledFn: f }
+  def withDisabled(sp: DatePickerSpec, f: () -> Bool): DatePickerSpec = DatePickerSpec { ..sp, disabledFn: f }
 }
 
 instance IntoView DatePickerSpec {
-    def intoView(sp: DatePickerSpec): View / {Build, Env} = {
-        installCarafeThemeBridge();
-        let openSig = signal(false);
-        let anchor = popoverAnchor();
-        let initRef = match peek(sp.valueSig) {
-            Some(d) -> clampDate(d),
-            None -> sp.todayVal,
-        };
-        let viewYmSig = signal((initRef.year, initRef.month));
-        let focusDateSig = signal(initRef);
+  def intoView(sp: DatePickerSpec): View / { Build, Env } = {
+    installCarafeThemeBridge();
+    let openSig = signal(false);
+    let anchor = popoverAnchor();
+    let initRef = match peek(sp.valueSig) {
+      Some(d) -> clampDate(d),
+      None -> sp.todayVal,
+    };
+    let viewYmSig = signal((initRef.year, initRef.month));
+    let focusDateSig = signal(initRef);
 
-        let openCal = () -> {
-            if (!((sp.disabledFn)())) {
-                let refD = match peek(sp.valueSig) {
-                    Some(d) -> clampDate(d),
-                    None -> dateClampBounds(sp.todayVal, sp.minDateVal, sp.maxDateVal),
+    let openCal = () -> {
+      if (!((sp.disabledFn)())) {
+        let refD = match peek(sp.valueSig) {
+          Some(d) -> clampDate(d),
+          None -> dateClampBounds(sp.todayVal, sp.minDateVal, sp.maxDateVal),
+        };
+        let _ = setEq(viewYmSig, (refD.year, refD.month));
+        let _ = setEq(focusDateSig, refD);
+        let _ = setEq(openSig, true);
+        ()
+      }
+    };
+    let closeCal = () -> {
+      let _ = setEq(openSig, false);
+      ()
+    };
+    let shiftMonth = (delta: Int) -> {
+      let (vy, vm) = peek(viewYmSig);
+      let safeY = if (vy < 1) 1 else if (vy > 9999) 9999 else vy;
+      let safeM = if (vm < 1) 1 else if (vm > 12) 12 else vm;
+      let (ny, nm) = dateShiftMonth(safeY, safeM, delta);
+      let _ = setEq(viewYmSig, (ny, nm));
+      let fd = peek(focusDateSig);
+      let (_, _, nd) = clampDateTriple(ny, nm, fd.day);
+      let _ = setEq(focusDateSig, DateVal { year: ny, month: nm, day: nd });
+      ()
+    };
+    let commitDate = (d: DateVal) -> {
+      let c = clampDate(d);
+      if (dateInBounds(c, sp.minDateVal, sp.maxDateVal)) {
+        let _ = setEq(sp.valueSig, Some(c));
+        closeCal()
+      }
+    };
+    let moveFocusDays = (delta: Int) -> {
+      let next = dateAddDays(peek(focusDateSig), delta);
+      let _ = setEq(focusDateSig, next);
+      let _ = setEq(viewYmSig, (next.year, next.month));
+      ()
+    };
+    let handleCalKey = (key: String, _shift: Bool, _cmd: Bool) -> {
+      if (key == "Escape") { closeCal(); true }
+      else if (key == "ArrowLeft") { moveFocusDays(-1); true }
+      else if (key == "ArrowRight") { moveFocusDays(1); true }
+      else if (key == "ArrowUp") { moveFocusDays(-7); true }
+      else if (key == "ArrowDown") { moveFocusDays(7); true }
+      else if (key == "PageUp") { shiftMonth(-1); true }
+      else if (key == "PageDown") { shiftMonth(1); true }
+      else if (key == "Home") {
+        let (vy, vm) = peek(viewYmSig);
+        let d0 = DateVal { year: vy, month: vm, day: 1 };
+        let _ = setEq(focusDateSig, d0);
+        true
+      } else if (key == "End") {
+        let (vy, vm) = peek(viewYmSig);
+        let d1 = DateVal { year: vy, month: vm, day: daysInMonth(vy, if (vm < 1) 1 else if (vm > 12) 12 else vm) };
+        let _ = setEq(focusDateSig, d1);
+        true
+      } else if (key == "Enter" || key == " ") {
+        commitDate(peek(focusDateSig));
+        true
+      } else false
+    };
+    let triggerText = () -> match get(sp.valueSig) {
+      Some(d) -> formatDateIso(d),
+      None -> sp.placeholder,
+    };
+    let hasDate = () -> match get(sp.valueSig) { Some(_) -> true, None -> false };
+    let trigger = popoverFieldTrigger(
+      [
+        text(triggerText)
+        |> growW(1.0)
+        |> minWidth(0.0)
+        |> maxLines(1)
+        |> size(T.fontMd)
+        |> tabularNums
+        |> ink(tok(th -> if (hasDate()) th.colors.ink else th.colors.inkSubtle)),
+        icon(iconCalendar()) |> iconSize(15.0) |> ink(T.inkSubtle),
+      ],
+      openSig, anchor, sp.disabledFn, sp.invalidFn,
+      true, true, "button", sp.ariaLbl, sp.triggerTid,
+      () -> if (peek(openSig)) closeCal() else openCal(),
+      (key, _sh, _cm) -> {
+        if (!((sp.disabledFn)()) && (key == "Enter" || key == " " || key == "ArrowDown")) {
+          openCal();
+          true
+        } else false
+      }
+    );
+
+    let basePop = popoverSpec();
+    let pSpec = PopoverSpec {
+      ..basePop,
+      panelWidth: 268.0,
+      gapY: 6.0,
+      panelTestId: "",
+      scrimTestId: sp.panelTid + "-scrim",
+    };
+    let overlay = popover(openSig, anchor, pSpec, closeCal, (_close, _availH) -> {
+      let header = row([
+        row([icon(iconChevronLeft()) |> iconSize(14.0) |> ink(T.inkMuted)])
+        |> width(26.0)
+        |> height(26.0)
+        |> alignMid
+        |> justifyMid
+        |> hoverBg(T.surfaceHover)
+        |> radius(T.radiusSm)
+        |> cursor(CursorPointer)
+        |> ariaLabel("Previous month")
+        |> onClick(() -> shiftMonth(-1))
+        |> testId(sp.panelTid + "-prev-month"),
+        text(() -> {
+          let (vy, vm) = get(viewYmSig);
+          monthName(vm) + " " + intToStr(vy)
+        })
+        |> growW(1.0)
+        |> maxLines(1)
+        |> size(T.fontSm)
+        |> weight(600)
+        |> ink(T.ink),
+        row([icon(iconChevronRight()) |> iconSize(14.0) |> ink(T.inkMuted)])
+        |> width(26.0)
+        |> height(26.0)
+        |> alignMid
+        |> justifyMid
+        |> hoverBg(T.surfaceHover)
+        |> radius(T.radiusSm)
+        |> cursor(CursorPointer)
+        |> ariaLabel("Next month")
+        |> onClick(() -> shiftMonth(1))
+        |> testId(sp.panelTid + "-next-month"),
+      ]) |> fillW |> gap(4.0) |> alignMid |> padTRBL(2.0, 2.0, 6.0, 2.0);
+      let weekHdr = row([
+        text("Su") |> width(34.0) |> size(T.fontXs) |> weight(500) |> ink(T.inkSubtle),
+        text("Mo") |> width(34.0) |> size(T.fontXs) |> weight(500) |> ink(T.inkSubtle),
+        text("Tu") |> width(34.0) |> size(T.fontXs) |> weight(500) |> ink(T.inkSubtle),
+        text("We") |> width(34.0) |> size(T.fontXs) |> weight(500) |> ink(T.inkSubtle),
+        text("Th") |> width(34.0) |> size(T.fontXs) |> weight(500) |> ink(T.inkSubtle),
+        text("Fr") |> width(34.0) |> size(T.fontXs) |> weight(500) |> ink(T.inkSubtle),
+        text("Sa") |> width(34.0) |> size(T.fontXs) |> weight(500) |> ink(T.inkSubtle),
+      ]) |> fillW |> gap(2.0) |> alignMid |> padTRBL(0.0, 0.0, 2.0, 0.0);
+      let gridView = switchView(viewYmSig, ((vy, vm): (Int, Int)) -> {
+        let safeY = if (vy < 1) 1 else if (vy > 9999) 9999 else vy;
+        let safeM = if (vm < 1) 1 else if (vm > 12) 12 else vm;
+        let firstDow = dayOfWeekInt(safeY, safeM, 1);
+        let dim = daysInMonth(safeY, safeM);
+        let weekRows = buildList(() -> {
+          let w = cell 0;
+          while (@w < 6) {
+            let wk = @w;
+            let cells = buildList(() -> {
+              let c = cell 0;
+              while (@c < 7) {
+                let cellIdx = wk * 7 + @c;
+                let dayNum = cellIdx - firstDow + 1;
+                if (dayNum < 1 || dayNum > dim) {
+                  emit(emptyBox() |> width(34.0) |> height(30.0))
+                } else {
+                  let d = DateVal { year: safeY, month: safeM, day: dayNum };
+                  let allowed = dateInBounds(d, sp.minDateVal, sp.maxDateVal);
+                  let isToday = dateCompare(d, sp.todayVal) == 0;
+                  let isSel = () -> match get(sp.valueSig) {
+                    Some(cur) -> dateCompare(cur, d) == 0,
+                    None -> false,
+                  };
+                  let isFoc = () -> dateCompare(get(focusDateSig), d) == 0;
+                  let bgTok = tok(th ->
+                    if (isSel()) th.colors.accent
+                    else if (isFoc()) th.colors.surfaceHover
+                    else transparent()
+                  );
+                  let fgTok = tok(th ->
+                    if (!allowed) th.colors.inkSubtle
+                    else if (isSel()) th.colors.accentInk
+                    else if (isToday) th.colors.accent
+                    else th.colors.ink
+                  );
+                  let bTok = tok(th ->
+                    if (isToday && !(isSel())) th.colors.accent
+                    else transparent()
+                  );
+                  emit(
+                    row([
+                      text(intToStr(dayNum))
+                      |> size(T.fontXs)
+                      |> weight(if (isSel() || isToday) 600 else 450)
+                      |> tabularNums
+                      |> ink(fgTok),
+                    ])
+                    |> width(34.0)
+                    |> height(30.0)
+                    |> alignMid
+                    |> justifyMid
+                    |> bg(bgTok)
+                    |> hoverBg(tok(th ->
+                      if (!allowed) transparent()
+                      else if (isSel()) th.colors.accentHover
+                      else th.colors.surfaceHover
+                    ))
+                    |> border(1.0, bTok)
+                    |> radius(T.radiusSm)
+                    |> cursor(if (allowed) CursorPointer else CursorNotAllowed)
+                    |> opacity(if (allowed) 1.0 else 0.42)
+                    |> onClick(() -> if (allowed) commitDate(d))
+                    |> ariaLabel(formatDateIso(d))
+                    |> ariaSelected(isSel)
+                    |> testId(sp.panelTid + "-day-" + intToStr(dayNum))
+                  )
                 };
-                let _ = setEq(viewYmSig, (refD.year, refD.month));
-                let _ = setEq(focusDateSig, refD);
-                let _ = setEq(openSig, true);
-                ()
-            }
-        };
-        let closeCal = () -> {
-            let _ = setEq(openSig, false);
-            ()
-        };
-        let shiftMonth = (delta: Int) -> {
-            let (vy, vm) = peek(viewYmSig);
-            let safeY = if (vy < 1) 1 else if (vy > 9999) 9999 else vy;
-            let safeM = if (vm < 1) 1 else if (vm > 12) 12 else vm;
-            let (ny, nm) = dateShiftMonth(safeY, safeM, delta);
-            let _ = setEq(viewYmSig, (ny, nm));
-            let fd = peek(focusDateSig);
-            let (_, _, nd) = clampDateTriple(ny, nm, fd.day);
-            let _ = setEq(focusDateSig, DateVal { year: ny, month: nm, day: nd });
-            ()
-        };
-        let commitDate = (d: DateVal) -> {
-            let c = clampDate(d);
-            if (dateInBounds(c, sp.minDateVal, sp.maxDateVal)) {
-                let _ = setEq(sp.valueSig, Some(c));
-                closeCal()
-            }
-        };
-        let moveFocusDays = (delta: Int) -> {
-            let next = dateAddDays(peek(focusDateSig), delta);
-            let _ = setEq(focusDateSig, next);
-            let _ = setEq(viewYmSig, (next.year, next.month));
-            ()
-        };
-        let handleCalKey = (key: String, _shift: Bool, _cmd: Bool) -> {
-            if (key == "Escape") { closeCal(); true }
-            else if (key == "ArrowLeft") { moveFocusDays(-1); true }
-            else if (key == "ArrowRight") { moveFocusDays(1); true }
-            else if (key == "ArrowUp") { moveFocusDays(-7); true }
-            else if (key == "ArrowDown") { moveFocusDays(7); true }
-            else if (key == "PageUp") { shiftMonth(-1); true }
-            else if (key == "PageDown") { shiftMonth(1); true }
-            else if (key == "Home") {
-                let (vy, vm) = peek(viewYmSig);
-                let d0 = DateVal { year: vy, month: vm, day: 1 };
-                let _ = setEq(focusDateSig, d0);
-                true
-            } else if (key == "End") {
-                let (vy, vm) = peek(viewYmSig);
-                let d1 = DateVal { year: vy, month: vm, day: daysInMonth(vy, if (vm < 1) 1 else if (vm > 12) 12 else vm) };
-                let _ = setEq(focusDateSig, d1);
-                true
-            } else if (key == "Enter" || key == " ") {
-                commitDate(peek(focusDateSig));
-                true
-            } else false
-        };
-        let triggerText = () -> match get(sp.valueSig) {
-            Some(d) -> formatDateIso(d),
-            None -> sp.placeholder,
-        };
-        let hasDate = () -> match get(sp.valueSig) { Some(_) -> true, None -> false };
-        let trigger = popoverFieldTrigger(
-            [
-                text(triggerText)
-                    |> growW(1.0)
-                    |> minWidth(0.0)
-                    |> maxLines(1)
-                    |> size(T.fontMd)
-                    |> tabularNums
-                    |> ink(tok(th -> if (hasDate()) th.colors.ink else th.colors.inkSubtle)),
-                icon(iconCalendar()) |> iconSize(15.0) |> ink(T.inkSubtle),
-            ],
-            openSig, anchor, sp.disabledFn, sp.invalidFn,
-            true, true, "button", sp.ariaLbl, sp.triggerTid,
-            () -> if (peek(openSig)) closeCal() else openCal(),
-            (key, _sh, _cm) -> {
-                if (!((sp.disabledFn)()) && (key == "Enter" || key == " " || key == "ArrowDown")) {
-                    openCal();
-                    true
-                } else false
-            }
-        );
-
-        let basePop = popoverSpec();
-        let pSpec = PopoverSpec {
-            ..basePop,
-            panelWidth: 268.0,
-            gapY: 6.0,
-            panelTestId: "",
-            scrimTestId: sp.panelTid + "-scrim",
-        };
-        let overlay = popover(openSig, anchor, pSpec, closeCal, (_close, _availH) -> {
-            let header = row([
-                row([icon(iconChevronLeft()) |> iconSize(14.0) |> ink(T.inkMuted)])
-                    |> width(26.0)
-                    |> height(26.0)
-                    |> alignMid
-                    |> justifyMid
-                    |> hoverBg(T.surfaceHover)
-                    |> radius(T.radiusSm)
-                    |> cursor(CursorPointer)
-                    |> ariaLabel("Previous month")
-                    |> onClick(() -> shiftMonth(-1))
-                    |> testId(sp.panelTid + "-prev-month"),
-                text(() -> {
-                    let (vy, vm) = get(viewYmSig);
-                    monthName(vm) + " " + intToStr(vy)
-                })
-                    |> growW(1.0)
-                    |> maxLines(1)
-                    |> size(T.fontSm)
-                    |> weight(600)
-                    |> ink(T.ink),
-                row([icon(iconChevronRight()) |> iconSize(14.0) |> ink(T.inkMuted)])
-                    |> width(26.0)
-                    |> height(26.0)
-                    |> alignMid
-                    |> justifyMid
-                    |> hoverBg(T.surfaceHover)
-                    |> radius(T.radiusSm)
-                    |> cursor(CursorPointer)
-                    |> ariaLabel("Next month")
-                    |> onClick(() -> shiftMonth(1))
-                    |> testId(sp.panelTid + "-next-month"),
-            ]) |> fillW |> gap(4.0) |> alignMid |> padTRBL(2.0, 2.0, 6.0, 2.0);
-            let weekHdr = row([
-                text("Su") |> width(34.0) |> size(T.fontXs) |> weight(500) |> ink(T.inkSubtle),
-                text("Mo") |> width(34.0) |> size(T.fontXs) |> weight(500) |> ink(T.inkSubtle),
-                text("Tu") |> width(34.0) |> size(T.fontXs) |> weight(500) |> ink(T.inkSubtle),
-                text("We") |> width(34.0) |> size(T.fontXs) |> weight(500) |> ink(T.inkSubtle),
-                text("Th") |> width(34.0) |> size(T.fontXs) |> weight(500) |> ink(T.inkSubtle),
-                text("Fr") |> width(34.0) |> size(T.fontXs) |> weight(500) |> ink(T.inkSubtle),
-                text("Sa") |> width(34.0) |> size(T.fontXs) |> weight(500) |> ink(T.inkSubtle),
-            ]) |> fillW |> gap(2.0) |> alignMid |> padTRBL(0.0, 0.0, 2.0, 0.0);
-            let gridView = switchView(viewYmSig, ((vy, vm): (Int, Int)) -> {
-                let safeY = if (vy < 1) 1 else if (vy > 9999) 9999 else vy;
-                let safeM = if (vm < 1) 1 else if (vm > 12) 12 else vm;
-                let firstDow = dayOfWeekInt(safeY, safeM, 1);
-                let dim = daysInMonth(safeY, safeM);
-                let weekRows = buildList(() -> {
-                    let w = cell 0;
-                    while (@w < 6) {
-                        let wk = @w;
-                        let cells = buildList(() -> {
-                            let c = cell 0;
-                            while (@c < 7) {
-                                let cellIdx = wk * 7 + @c;
-                                let dayNum = cellIdx - firstDow + 1;
-                                if (dayNum < 1 || dayNum > dim) {
-                                    emit(emptyBox() |> width(34.0) |> height(30.0))
-                                } else {
-                                    let d = DateVal { year: safeY, month: safeM, day: dayNum };
-                                    let allowed = dateInBounds(d, sp.minDateVal, sp.maxDateVal);
-                                    let isToday = dateCompare(d, sp.todayVal) == 0;
-                                    let isSel = () -> match get(sp.valueSig) {
-                                        Some(cur) -> dateCompare(cur, d) == 0,
-                                        None -> false,
-                                    };
-                                    let isFoc = () -> dateCompare(get(focusDateSig), d) == 0;
-                                    let bgTok = tok(th ->
-                                        if (isSel()) th.colors.accent
-                                        else if (isFoc()) th.colors.surfaceHover
-                                        else transparent()
-                                    );
-                                    let fgTok = tok(th ->
-                                        if (!allowed) th.colors.inkSubtle
-                                        else if (isSel()) th.colors.accentInk
-                                        else if (isToday) th.colors.accent
-                                        else th.colors.ink
-                                    );
-                                    let bTok = tok(th ->
-                                        if (isToday && !(isSel())) th.colors.accent
-                                        else transparent()
-                                    );
-                                    emit(
-                                        row([
-                                            text(intToStr(dayNum))
-                                                |> size(T.fontXs)
-                                                |> weight(if (isSel() || isToday) 600 else 450)
-                                                |> tabularNums
-                                                |> ink(fgTok),
-                                        ])
-                                            |> width(34.0)
-                                            |> height(30.0)
-                                            |> alignMid
-                                            |> justifyMid
-                                            |> bg(bgTok)
-                                            |> hoverBg(tok(th ->
-                                                if (!allowed) transparent()
-                                                else if (isSel()) th.colors.accentHover
-                                                else th.colors.surfaceHover
-                                            ))
-                                            |> border(1.0, bTok)
-                                            |> radius(T.radiusSm)
-                                            |> cursor(if (allowed) CursorPointer else CursorNotAllowed)
-                                            |> opacity(if (allowed) 1.0 else 0.42)
-                                            |> onClick(() -> if (allowed) commitDate(d))
-                                            |> ariaLabel(formatDateIso(d))
-                                            |> ariaSelected(isSel)
-                                            |> testId(sp.panelTid + "-day-" + intToStr(dayNum))
-                                    )
-                                };
-                                c <- @c + 1
-                            }
-                        });
-                        emit(row(cells) |> fillW |> gap(2.0) |> alignMid);
-                        w <- wk + 1
-                    }
-                });
-                col(weekRows) |> fillW |> gap(2.0) |> alignStretch
-            }) |> fillW;
-            let footer = row([
-                row([
-                    text("Today") |> size(T.fontXs) |> weight(500) |> ink(T.accent),
-                ])
-                    |> height(26.0)
-                    |> padXY(8.0, 0.0)
-                    |> alignMid
-                    |> hoverBg(T.surfaceHover)
-                    |> radius(T.radiusSm)
-                    |> cursor(CursorPointer)
-                    |> onClick(() -> commitDate(sp.todayVal))
-                    |> testId(sp.panelTid + "-today"),
-                row([
-                    text("«Y") |> size(T.fontXs) |> ink(T.inkMuted),
-                ])
-                    |> height(26.0)
-                    |> padXY(6.0, 0.0)
-                    |> alignMid
-                    |> hoverBg(T.surfaceHover)
-                    |> radius(T.radiusSm)
-                    |> cursor(CursorPointer)
-                    |> ariaLabel("Previous year")
-                    |> onClick(() -> shiftMonth(-12))
-                    |> testId(sp.panelTid + "-prev-year"),
-                row([
-                    text("Y»") |> size(T.fontXs) |> ink(T.inkMuted),
-                ])
-                    |> height(26.0)
-                    |> padXY(6.0, 0.0)
-                    |> alignMid
-                    |> hoverBg(T.surfaceHover)
-                    |> radius(T.radiusSm)
-                    |> cursor(CursorPointer)
-                    |> ariaLabel("Next year")
-                    |> onClick(() -> shiftMonth(12))
-                    |> testId(sp.panelTid + "-next-year"),
-            ]) |> fillW |> padTRBL(6.0, 0.0, 0.0, 0.0) |> gap(4.0) |> alignMid |> justifyBetween;
-            let panel0 = col([header, weekHdr, gridView, footer])
-                |> fillW
-                |> pad(8.0)
-                |> alignStretch
-                |> onKey(handleCalKey)
-                |> ariaRole("dialog");
-            focusableOverlayPanel(panel0, sp.panelTid)
+                c <- @c + 1
+              }
+            });
+            emit(row(cells) |> fillW |> gap(2.0) |> alignMid);
+            w <- wk + 1
+          }
         });
-        stack([trigger, overlay]) |> fillW
-    }
+        col(weekRows) |> fillW |> gap(2.0) |> alignStretch
+      }) |> fillW;
+      let footer = row([
+        row([
+          text("Today") |> size(T.fontXs) |> weight(500) |> ink(T.accent),
+        ])
+        |> height(26.0)
+        |> padXY(8.0, 0.0)
+        |> alignMid
+        |> hoverBg(T.surfaceHover)
+        |> radius(T.radiusSm)
+        |> cursor(CursorPointer)
+        |> onClick(() -> commitDate(sp.todayVal))
+        |> testId(sp.panelTid + "-today"),
+        row([
+          text("«Y") |> size(T.fontXs) |> ink(T.inkMuted),
+        ])
+        |> height(26.0)
+        |> padXY(6.0, 0.0)
+        |> alignMid
+        |> hoverBg(T.surfaceHover)
+        |> radius(T.radiusSm)
+        |> cursor(CursorPointer)
+        |> ariaLabel("Previous year")
+        |> onClick(() -> shiftMonth(-12))
+        |> testId(sp.panelTid + "-prev-year"),
+        row([
+          text("Y»") |> size(T.fontXs) |> ink(T.inkMuted),
+        ])
+        |> height(26.0)
+        |> padXY(6.0, 0.0)
+        |> alignMid
+        |> hoverBg(T.surfaceHover)
+        |> radius(T.radiusSm)
+        |> cursor(CursorPointer)
+        |> ariaLabel("Next year")
+        |> onClick(() -> shiftMonth(12))
+        |> testId(sp.panelTid + "-next-year"),
+      ]) |> fillW |> padTRBL(6.0, 0.0, 0.0, 0.0) |> gap(4.0) |> alignMid |> justifyBetween;
+      let panel0 = col([header, weekHdr, gridView, footer])
+        |> fillW
+        |> pad(8.0)
+        |> alignStretch
+        |> onKey(handleCalKey)
+        |> ariaRole("dialog");
+      focusableOverlayPanel(panel0, sp.panelTid)
+    });
+    stack([trigger, overlay]) |> fillW
+  }
 }
 
 // ============================================================================
@@ -572,175 +572,175 @@ instance IntoView DatePickerSpec {
 
 /// Pipeable builder spec for `timePicker`.
 pub data TimePickerSpec {
-    valueSig: Signal TimeVal,
-    minuteStep: Int,
-    disabledFn: () -> Bool,
-    invalidFn: () -> Bool,
-    ariaLbl: String,
-    triggerTid: String,
-    panelTid: String,
+  valueSig: Signal TimeVal,
+  minuteStep: Int,
+  disabledFn: () -> Bool,
+  invalidFn: () -> Bool,
+  ariaLbl: String,
+  triggerTid: String,
+  panelTid: String,
 }
 
 /// Construct a flat minimal 24-hour `timePicker` bound to `Signal TimeVal`.
 pub def timePicker(value: Signal TimeVal): TimePickerSpec = TimePickerSpec {
-    valueSig: value,
-    minuteStep: 5,
-    disabledFn: () -> false,
-    invalidFn: () -> false,
-    ariaLbl: "Time picker",
-    triggerTid: "ui-timepicker-trigger",
-    panelTid: "ui-timepicker-panel",
+  valueSig: value,
+  minuteStep: 5,
+  disabledFn: () -> false,
+  invalidFn: () -> false,
+  ariaLbl: "Time picker",
+  triggerTid: "ui-timepicker-trigger",
+  panelTid: "ui-timepicker-panel",
 }
 
 pub def timeMinuteStep(step: Int): TimePickerSpec -> TimePickerSpec = sp ->
-    TimePickerSpec { ..sp, minuteStep: if (step < 1) 1 else if (step > 30) 30 else step }
+  TimePickerSpec { ..sp, minuteStep: if (step < 1) 1 else if (step > 30) 30 else step }
 pub def timeInvalid(flag: () -> Bool): TimePickerSpec -> TimePickerSpec = sp ->
-    TimePickerSpec { ..sp, invalidFn: flag }
+  TimePickerSpec { ..sp, invalidFn: flag }
 pub def timeAriaLabel(lbl: String): TimePickerSpec -> TimePickerSpec = sp ->
-    TimePickerSpec { ..sp, ariaLbl: lbl }
+  TimePickerSpec { ..sp, ariaLbl: lbl }
 pub def timeTestId(tid: String): TimePickerSpec -> TimePickerSpec = sp ->
-    TimePickerSpec { ..sp, triggerTid: tid }
+  TimePickerSpec { ..sp, triggerTid: tid }
 pub def timePanelTestId(tid: String): TimePickerSpec -> TimePickerSpec = sp ->
-    TimePickerSpec { ..sp, panelTid: tid }
+  TimePickerSpec { ..sp, panelTid: tid }
 
 instance DisableTarget TimePickerSpec {
-    def withDisabled(sp: TimePickerSpec, f: () -> Bool): TimePickerSpec = TimePickerSpec { ..sp, disabledFn: f }
+  def withDisabled(sp: TimePickerSpec, f: () -> Bool): TimePickerSpec = TimePickerSpec { ..sp, disabledFn: f }
 }
 
 instance IntoView TimePickerSpec {
-    def intoView(sp: TimePickerSpec): View / {Build, Env} = {
-        installCarafeThemeBridge();
-        let openSig = signal(false);
-        let anchor = popoverAnchor();
-        let stepH = (delta: Int) -> {
-            let cur = clampTime(peek(sp.valueSig));
-            let nh = ((cur.hour + delta) % 24 + 24) % 24;
-            let _ = setEq(sp.valueSig, TimeVal { hour: nh, minute: cur.minute });
-            ()
-        };
-        let stepM = (delta: Int) -> {
-            let cur = clampTime(peek(sp.valueSig));
-            let (nh, nm) = timeAddMinutes(cur.hour, cur.minute, delta);
-            let _ = setEq(sp.valueSig, TimeVal { hour: nh, minute: nm });
-            ()
-        };
-        let closePop = () -> {
-            let _ = setEq(openSig, false);
-            ()
-        };
-        let handleKey = (key: String, shift: Bool, _cmd: Bool) -> {
-            if (key == "Escape" || key == "Enter") {
-                closePop();
-                true
-            } else if (key == "ArrowUp") {
-                if (shift) stepH(1) else stepM(sp.minuteStep);
-                true
-            } else if (key == "ArrowDown") {
-                if (shift) stepH(-1) else stepM(0 - sp.minuteStep);
-                true
-            } else if (key == "ArrowRight") {
-                stepH(1);
-                true
-            } else if (key == "ArrowLeft") {
-                stepH(-1);
-                true
-            } else false
-        };
-        let trigger = popoverFieldTrigger(
-            [
-                text(() -> formatTimeHm(get(sp.valueSig)))
-                    |> growW(1.0)
-                    |> minWidth(0.0)
-                    |> maxLines(1)
-                    |> size(T.fontMd)
-                    |> tabularNums
-                    |> ink(T.ink),
-                icon(iconClock()) |> iconSize(15.0) |> ink(T.inkSubtle),
-            ],
-            openSig, anchor, sp.disabledFn, sp.invalidFn,
-            true, true, "button", sp.ariaLbl, sp.triggerTid,
-            () -> if (!((sp.disabledFn)())) { let _ = setEq(openSig, !(peek(openSig))); () },
-            (key, _sh, _cm) -> {
-                if (!((sp.disabledFn)()) && (key == "Enter" || key == " " || key == "ArrowDown")) {
-                    let _ = setEq(openSig, true);
-                    true
-                } else false
-            }
-        );
+  def intoView(sp: TimePickerSpec): View / { Build, Env } = {
+    installCarafeThemeBridge();
+    let openSig = signal(false);
+    let anchor = popoverAnchor();
+    let stepH = (delta: Int) -> {
+      let cur = clampTime(peek(sp.valueSig));
+      let nh = ((cur.hour + delta) % 24 + 24) % 24;
+      let _ = setEq(sp.valueSig, TimeVal { hour: nh, minute: cur.minute });
+      ()
+    };
+    let stepM = (delta: Int) -> {
+      let cur = clampTime(peek(sp.valueSig));
+      let (nh, nm) = timeAddMinutes(cur.hour, cur.minute, delta);
+      let _ = setEq(sp.valueSig, TimeVal { hour: nh, minute: nm });
+      ()
+    };
+    let closePop = () -> {
+      let _ = setEq(openSig, false);
+      ()
+    };
+    let handleKey = (key: String, shift: Bool, _cmd: Bool) -> {
+      if (key == "Escape" || key == "Enter") {
+        closePop();
+        true
+      } else if (key == "ArrowUp") {
+        if (shift) stepH(1) else stepM(sp.minuteStep);
+        true
+      } else if (key == "ArrowDown") {
+        if (shift) stepH(-1) else stepM(0 - sp.minuteStep);
+        true
+      } else if (key == "ArrowRight") {
+        stepH(1);
+        true
+      } else if (key == "ArrowLeft") {
+        stepH(-1);
+        true
+      } else false
+    };
+    let trigger = popoverFieldTrigger(
+      [
+        text(() -> formatTimeHm(get(sp.valueSig)))
+        |> growW(1.0)
+        |> minWidth(0.0)
+        |> maxLines(1)
+        |> size(T.fontMd)
+        |> tabularNums
+        |> ink(T.ink),
+        icon(iconClock()) |> iconSize(15.0) |> ink(T.inkSubtle),
+      ],
+      openSig, anchor, sp.disabledFn, sp.invalidFn,
+      true, true, "button", sp.ariaLbl, sp.triggerTid,
+      () -> if (!((sp.disabledFn)())) { let _ = setEq(openSig, !(peek(openSig))); () },
+      (key, _sh, _cm) -> {
+        if (!((sp.disabledFn)()) && (key == "Enter" || key == " " || key == "ArrowDown")) {
+          let _ = setEq(openSig, true);
+          true
+        } else false
+      }
+    );
 
-        let basePop = popoverSpec();
-        let pSpec = PopoverSpec {
-            ..basePop,
-            panelWidth: 204.0,
-            gapY: 6.0,
-            panelTestId: "",
-            scrimTestId: sp.panelTid + "-scrim",
-        };
-        let overlay = popover(openSig, anchor, pSpec, closePop, (_close, _availH) -> {
-            let colBtn = (lbl: String, tid: String, onPress: () -> Void) ->
-                row([text(lbl) |> size(T.fontSm) |> weight(500) |> ink(T.inkMuted)])
-                    |> width(56.0)
-                    |> height(28.0)
-                    |> alignMid
-                    |> justifyMid
-                    |> bg(T.surfaceSubtle)
-                    |> hoverBg(T.surfaceHover)
-                    |> radius(T.radiusSm)
-                    |> cursor(CursorPointer)
-                    |> onClick(onPress)
-                    |> testId(tid);
-            let hourCol = col([
-                colBtn("+", sp.panelTid + "-hour-inc", () -> stepH(1)),
-                row([
-                    text(() -> pad2((clampTime(get(sp.valueSig))).hour))
-                        |> size(T.fontLg)
-                        |> weight(600)
-                        |> tabularNums
-                        |> ink(T.ink),
-                ]) |> width(56.0) |> height(36.0) |> alignMid |> justifyMid,
-                colBtn("−", sp.panelTid + "-hour-dec", () -> stepH(-1)),
-            ]) |> gap(4.0) |> alignMid;
-            let minCol = col([
-                colBtn("+", sp.panelTid + "-min-inc", () -> stepM(sp.minuteStep)),
-                row([
-                    text(() -> pad2((clampTime(get(sp.valueSig))).minute))
-                        |> size(T.fontLg)
-                        |> weight(600)
-                        |> tabularNums
-                        |> ink(T.ink),
-                ]) |> width(56.0) |> height(36.0) |> alignMid |> justifyMid,
-                colBtn("−", sp.panelTid + "-min-dec", () -> stepM(0 - sp.minuteStep)),
-            ]) |> gap(4.0) |> alignMid;
-            let quickPresets = row([
-                colBtn("09:00", sp.panelTid + "-preset-0900", () -> {
-                    let _ = setEq(sp.valueSig, TimeVal { hour: 9, minute: 0 });
-                    ()
-                }),
-                colBtn("12:00", sp.panelTid + "-preset-1200", () -> {
-                    let _ = setEq(sp.valueSig, TimeVal { hour: 12, minute: 0 });
-                    ()
-                }),
-                colBtn("18:00", sp.panelTid + "-preset-1800", () -> {
-                    let _ = setEq(sp.valueSig, TimeVal { hour: 18, minute: 0 });
-                    ()
-                }),
-            ]) |> fillW |> gap(4.0) |> alignMid |> justifyMid |> padTRBL(4.0, 0.0, 0.0, 0.0);
-            let panel0 = col([
-                row([
-                    hourCol,
-                    text(":") |> size(T.fontLg) |> weight(600) |> ink(T.inkSubtle),
-                    minCol,
-                ]) |> fillW |> gap(8.0) |> alignMid |> justifyMid,
-                quickPresets,
-            ])
-                |> fillW
-                |> pad(10.0)
-                |> gap(6.0)
-                |> alignStretch
-                |> onKey(handleKey)
-                |> ariaRole("dialog");
-            focusableOverlayPanel(panel0, sp.panelTid)
-        });
-        stack([trigger, overlay]) |> fillW
-    }
+    let basePop = popoverSpec();
+    let pSpec = PopoverSpec {
+      ..basePop,
+      panelWidth: 204.0,
+      gapY: 6.0,
+      panelTestId: "",
+      scrimTestId: sp.panelTid + "-scrim",
+    };
+    let overlay = popover(openSig, anchor, pSpec, closePop, (_close, _availH) -> {
+      let colBtn = (lbl: String, tid: String, onPress: () -> Void) ->
+        row([text(lbl) |> size(T.fontSm) |> weight(500) |> ink(T.inkMuted)])
+        |> width(56.0)
+        |> height(28.0)
+        |> alignMid
+        |> justifyMid
+        |> bg(T.surfaceSubtle)
+        |> hoverBg(T.surfaceHover)
+        |> radius(T.radiusSm)
+        |> cursor(CursorPointer)
+        |> onClick(onPress)
+        |> testId(tid);
+      let hourCol = col([
+        colBtn("+", sp.panelTid + "-hour-inc", () -> stepH(1)),
+        row([
+          text(() -> pad2((clampTime(get(sp.valueSig))).hour))
+          |> size(T.fontLg)
+          |> weight(600)
+          |> tabularNums
+          |> ink(T.ink),
+        ]) |> width(56.0) |> height(36.0) |> alignMid |> justifyMid,
+        colBtn("−", sp.panelTid + "-hour-dec", () -> stepH(-1)),
+      ]) |> gap(4.0) |> alignMid;
+      let minCol = col([
+        colBtn("+", sp.panelTid + "-min-inc", () -> stepM(sp.minuteStep)),
+        row([
+          text(() -> pad2((clampTime(get(sp.valueSig))).minute))
+          |> size(T.fontLg)
+          |> weight(600)
+          |> tabularNums
+          |> ink(T.ink),
+        ]) |> width(56.0) |> height(36.0) |> alignMid |> justifyMid,
+        colBtn("−", sp.panelTid + "-min-dec", () -> stepM(0 - sp.minuteStep)),
+      ]) |> gap(4.0) |> alignMid;
+      let quickPresets = row([
+        colBtn("09:00", sp.panelTid + "-preset-0900", () -> {
+          let _ = setEq(sp.valueSig, TimeVal { hour: 9, minute: 0 });
+          ()
+        }),
+        colBtn("12:00", sp.panelTid + "-preset-1200", () -> {
+          let _ = setEq(sp.valueSig, TimeVal { hour: 12, minute: 0 });
+          ()
+        }),
+        colBtn("18:00", sp.panelTid + "-preset-1800", () -> {
+          let _ = setEq(sp.valueSig, TimeVal { hour: 18, minute: 0 });
+          ()
+        }),
+      ]) |> fillW |> gap(4.0) |> alignMid |> justifyMid |> padTRBL(4.0, 0.0, 0.0, 0.0);
+      let panel0 = col([
+        row([
+          hourCol,
+          text(":") |> size(T.fontLg) |> weight(600) |> ink(T.inkSubtle),
+          minCol,
+        ]) |> fillW |> gap(8.0) |> alignMid |> justifyMid,
+        quickPresets,
+      ])
+        |> fillW
+        |> pad(10.0)
+        |> gap(6.0)
+        |> alignStretch
+        |> onKey(handleKey)
+        |> ariaRole("dialog");
+      focusableOverlayPanel(panel0, sp.panelTid)
+    });
+    stack([trigger, overlay]) |> fillW
+  }
 }

@@ -11,12 +11,12 @@ use std.vec.{Vec, vecNew, vecPush, vecToList}
 use std.control.{(|>)}
 use carafe.color.Color
 use carafe.signal.{
-    Signal, Live, SlotKey, compatReactor, slotKeyNew, reactorSlot,
-    signal, get, peek, setEq, bindLive, withOwner, onCleanup
+  Signal, Live, SlotKey, compatReactor, slotKeyNew, reactorSlot,
+  signal, get, peek, setEq, bindLive, withOwner, onCleanup
 }
 use carafe.tree.{
-    TreeNode, nodeIdOf, nodeGen, nodeEnsureOwner, nodeAriaLabel, setNodeAriaLabel,
-    setNodeFocusable, markNodePaintDirty
+  TreeNode, nodeIdOf, nodeGen, nodeEnsureOwner, nodeAriaLabel, setNodeAriaLabel,
+  setNodeFocusable, markNodePaintDirty
 }
 use carafe.view.{View, withNode, focusBorder, focusWithin}
 use carafe_ui.theme.T
@@ -27,57 +27,57 @@ use carafe_ui.theme.T
 
 /// Logical movement command for roving focus/selection groups.
 pub data RovingDir {
-    RovingForward,
-    RovingBackward,
-    RovingHome,
-    RovingEnd,
+  RovingForward,
+  RovingBackward,
+  RovingHome,
+  RovingEnd,
 } : Eq
 
 /// Boundary behavior when stepping past the first or last item.
 pub data RovingMode {
-    RovingWrap,
-    RovingClamp,
+  RovingWrap,
+  RovingClamp,
 } : Eq
 
 /// Key orientation mapping for roving groups (`ArrowUp`/`ArrowDown` vs `ArrowLeft`/`ArrowRight`).
 pub data RovingOrientation {
-    RovingVertical,
-    RovingHorizontal,
-    RovingBoth,
+  RovingVertical,
+  RovingHorizontal,
+  RovingBoth,
 } : Eq
 
 /// Pure roving selection state for bounded verification and headless controllers.
 pub data RovingState {
-    activeIdx: Int,
-    count: Int,
+  activeIdx: Int,
+  count: Int,
 } : Eq
 
 /// Whether a `RovingState` satisfies the index-in-bounds invariant.
 pub verified def rovingStateValid(s: RovingState): Bool
-    ensures ok -> (ok <==> (s.count >= 0 && ((s.count == 0 && s.activeIdx == -1) || (s.count > 0 && s.activeIdx >= -1 && s.activeIdx < s.count))))
+  ensures ok -> (ok <==> (s.count >= 0 && ((s.count == 0 && s.activeIdx == -1) || (s.count > 0 && s.activeIdx >= -1 && s.activeIdx < s.count))))
 = s.count >= 0 && ((s.count == 0 && s.activeIdx == -1) || (s.count > 0 && s.activeIdx >= -1 && s.activeIdx < s.count))
 
 /// Clamp an index into `[0, count - 1]`, preserving `-1` ("no active highlight") and returning `-1` when empty.
 pub verified def rovingClampOrNone(idx: Int, count: Int): Int
-    requires count >= 0
-    ensures r -> (count == 0 ==> r == -1)
-        && (idx < 0 ==> r == -1)
-        && (count > 0 && idx >= 0 ==> (r >= 0 && r < count))
-        && (count > 0 && idx >= 0 && idx < count ==> r == idx)
-        && (count > 0 && idx >= count ==> r == count - 1)
-= if (count <= 0 || idx < 0) -1
+  requires count >= 0
+  ensures r -> (count == 0 ==> r == -1)
+  && (idx < 0 ==> r == -1)
+  && (count > 0 && idx >= 0 ==> (r >= 0 && r < count))
+  && (count > 0 && idx >= 0 && idx < count ==> r == idx)
+  && (count > 0 && idx >= count ==> r == count - 1)
+  = if (count <= 0 || idx < 0) -1
   else if (idx >= count) count - 1
   else idx
 
 /// Clamp an arbitrary index into `[0, count - 1]`, or return `-1` when `count == 0`.
 pub verified def rovingClampIndex(idx: Int, count: Int): Int
-    requires count >= 0
-    ensures r -> (count == 0 ==> r == -1)
-        && (count > 0 ==> r >= 0 && r < count)
-        && (count > 0 && idx >= 0 && idx < count ==> r == idx)
-        && (count > 0 && idx < 0 ==> r == 0)
-        && (count > 0 && idx >= count ==> r == count - 1)
-= if (count <= 0) -1
+  requires count >= 0
+  ensures r -> (count == 0 ==> r == -1)
+  && (count > 0 ==> r >= 0 && r < count)
+  && (count > 0 && idx >= 0 && idx < count ==> r == idx)
+  && (count > 0 && idx < 0 ==> r == 0)
+  && (count > 0 && idx >= count ==> r == count - 1)
+  = if (count <= 0) -1
   else if (idx < 0) 0
   else if (idx >= count) count - 1
   else idx
@@ -85,190 +85,190 @@ pub verified def rovingClampIndex(idx: Int, count: Int): Int
 /// Pure single-step roving index transition (independent of disabled filtering).
 /// Handles `cur == -1` (no active item yet) cleanly by landing on `0` (forward) or `count - 1` (backward).
 pub verified def rovingStepRaw(cur: Int, count: Int, dir: RovingDir, mode: RovingMode): Int
-    requires count >= 1 && cur >= -1 && cur < count
-    ensures next -> next >= 0 && next < count
-        && (count == 1 ==> next == 0)
-        && (dir == RovingHome ==> next == 0)
-        && (dir == RovingEnd ==> next == count - 1)
-        && (dir == RovingForward && cur < 0 ==> next == 0)
-        && (dir == RovingBackward && cur < 0 ==> next == count - 1)
-        && (dir == RovingForward && cur >= 0 && cur < count - 1 ==> next == cur + 1)
-        && (dir == RovingForward && cur == count - 1 && mode == RovingWrap ==> next == 0)
-        && (dir == RovingForward && cur == count - 1 && mode == RovingClamp ==> next == cur)
-        && (dir == RovingBackward && cur > 0 ==> next == cur - 1)
-        && (dir == RovingBackward && cur == 0 && mode == RovingWrap ==> next == count - 1)
-        && (dir == RovingBackward && cur == 0 && mode == RovingClamp ==> next == cur)
-= match dir {
+  requires count >= 1 && cur >= -1 && cur < count
+  ensures next -> next >= 0 && next < count
+  && (count == 1 ==> next == 0)
+  && (dir == RovingHome ==> next == 0)
+  && (dir == RovingEnd ==> next == count - 1)
+  && (dir == RovingForward && cur < 0 ==> next == 0)
+  && (dir == RovingBackward && cur < 0 ==> next == count - 1)
+  && (dir == RovingForward && cur >= 0 && cur < count - 1 ==> next == cur + 1)
+  && (dir == RovingForward && cur == count - 1 && mode == RovingWrap ==> next == 0)
+  && (dir == RovingForward && cur == count - 1 && mode == RovingClamp ==> next == cur)
+  && (dir == RovingBackward && cur > 0 ==> next == cur - 1)
+  && (dir == RovingBackward && cur == 0 && mode == RovingWrap ==> next == count - 1)
+  && (dir == RovingBackward && cur == 0 && mode == RovingClamp ==> next == cur)
+  = match dir {
     RovingHome -> 0,
     RovingEnd -> count - 1,
     RovingForward -> {
-        if (cur < 0) 0
-        else if (cur < count - 1) cur + 1
-        else match mode {
-            RovingWrap -> 0,
-            RovingClamp -> cur,
-        }
+      if (cur < 0) 0
+      else if (cur < count - 1) cur + 1
+      else match mode {
+        RovingWrap -> 0,
+        RovingClamp -> cur,
+      }
     },
     RovingBackward -> {
-        if (cur < 0) count - 1
-        else if (cur > 0) cur - 1
-        else match mode {
-            RovingWrap -> count - 1,
-            RovingClamp -> cur,
-        }
+      if (cur < 0) count - 1
+      else if (cur > 0) cur - 1
+      else match mode {
+        RovingWrap -> count - 1,
+        RovingClamp -> cur,
+      }
     },
-}
+  }
 
 /// Next candidate index during a skip-disabled scan (`-1` means clamped at boundary).
 pub verified def rovingNextCandidate(cur: Int, count: Int, forward: Bool, mode: RovingMode): Int
-    requires count >= 1 && cur >= 0 && cur < count
-    ensures r -> (r == -1 || (r >= 0 && r < count))
-        && (forward && cur < count - 1 ==> r == cur + 1)
-        && (!forward && cur > 0 ==> r == cur - 1)
-        && (forward && cur == count - 1 && mode == RovingWrap ==> r == 0)
-        && (forward && cur == count - 1 && mode == RovingClamp ==> r == -1)
-        && (!forward && cur == 0 && mode == RovingWrap ==> r == count - 1)
-        && (!forward && cur == 0 && mode == RovingClamp ==> r == -1)
-= if (forward) {
+  requires count >= 1 && cur >= 0 && cur < count
+  ensures r -> (r == -1 || (r >= 0 && r < count))
+  && (forward && cur < count - 1 ==> r == cur + 1)
+  && (!forward && cur > 0 ==> r == cur - 1)
+  && (forward && cur == count - 1 && mode == RovingWrap ==> r == 0)
+  && (forward && cur == count - 1 && mode == RovingClamp ==> r == -1)
+  && (!forward && cur == 0 && mode == RovingWrap ==> r == count - 1)
+  && (!forward && cur == 0 && mode == RovingClamp ==> r == -1)
+  = if (forward) {
     if (cur < count - 1) cur + 1
     else match mode {
-        RovingWrap -> 0,
-        RovingClamp -> -1,
+      RovingWrap -> 0,
+      RovingClamp -> -1,
     }
   } else {
     if (cur > 0) cur - 1
     else match mode {
-        RovingWrap -> count - 1,
-        RovingClamp -> -1,
+      RovingWrap -> count - 1,
+      RovingClamp -> -1,
     }
   }
 
 /// Single-step pure decision for bounded skip-disabled scanning:
 /// returns `pos` when enabled, `-1` when the scan budget is exhausted, or `rovingNextCandidate(...)`.
 pub verified def rovingScanDecision(
-    pos: Int,
-    stepsDone: Int,
-    count: Int,
-    posEnabled: Bool,
-    forward: Bool,
-    mode: RovingMode
+  pos: Int,
+  stepsDone: Int,
+  count: Int,
+  posEnabled: Bool,
+  forward: Bool,
+  mode: RovingMode
 ): Int
-    requires count >= 1 && pos >= 0 && pos < count && stepsDone >= 0
-    ensures r -> (r == -1 || (r >= 0 && r < count))
-        && (posEnabled ==> r == pos)
-        && (!posEnabled && stepsDone >= count - 1 ==> r == -1)
-= if (posEnabled) pos
+  requires count >= 1 && pos >= 0 && pos < count && stepsDone >= 0
+  ensures r -> (r == -1 || (r >= 0 && r < count))
+  && (posEnabled ==> r == pos)
+  && (!posEnabled && stepsDone >= count - 1 ==> r == -1)
+  = if (posEnabled) pos
   else if (stepsDone >= count - 1) -1
   else rovingNextCandidate(pos, count, forward, mode)
 
 /// Pure initial roving index when opening a popup/menu (`-1` = no default hover highlight on row 0).
 pub verified def rovingInitialIndex(): Int
-    ensures r -> r == -1
+  ensures r -> r == -1
 = -1
 
 /// Pure state transition preserving `rovingStateValid`.
 pub verified def rovingStateMove(s: RovingState, dir: RovingDir, mode: RovingMode): RovingState
-    requires rovingStateValid(s)
-    ensures next -> rovingStateValid(next)
-        && next.count == s.count
-        && (s.count == 0 ==> next.activeIdx == -1)
-        && (s.count > 0 ==> next.activeIdx >= 0 && next.activeIdx < s.count)
-= if (s.count <= 0) RovingState { activeIdx: -1, count: 0 }
+  requires rovingStateValid(s)
+  ensures next -> rovingStateValid(next)
+  && next.count == s.count
+  && (s.count == 0 ==> next.activeIdx == -1)
+  && (s.count > 0 ==> next.activeIdx >= 0 && next.activeIdx < s.count)
+  = if (s.count <= 0) RovingState { activeIdx: -1, count: 0 }
   else RovingState { activeIdx: rovingStepRaw(s.activeIdx, s.count, dir, mode), count: s.count }
 
 /// Whether a `RovingDir` scans forward (`Home`/`Forward`) or backward (`End`/`Backward`).
 pub verified def rovingDirScansForward(dir: RovingDir): Bool
-    ensures fwd -> (fwd <==> (dir == RovingForward || dir == RovingHome))
+  ensures fwd -> (fwd <==> (dir == RovingForward || dir == RovingHome))
 = match dir {
-    RovingForward -> true,
-    RovingHome -> true,
-    RovingBackward -> false,
-    RovingEnd -> false,
+  RovingForward -> true,
+  RovingHome -> true,
+  RovingBackward -> false,
+  RovingEnd -> false,
 }
 
 /// Resolve the next enabled item index in `[0, count - 1]` skipping disabled items.
 /// Returns `None` when `count <= 0`, when every item is disabled, or when `RovingClamp`
 /// reaches a boundary with no remaining enabled item in that direction.
 pub def rovingFindEnabled(
-    cur: Int,
-    count: Int,
-    dir: RovingDir,
-    mode: RovingMode,
-    isEnabled: Int -> Bool
+  cur: Int,
+  count: Int,
+  dir: RovingDir,
+  mode: RovingMode,
+  isEnabled: Int -> Bool
 ): Option Int = {
-    if (count <= 0) None
-    else {
-        let clampedCur = if (cur < -1) -1 else if (cur >= count) count - 1 else cur;
-        let forward = rovingDirScansForward(dir);
-        let scanMode = match dir {
-            RovingHome -> RovingClamp,
-            RovingEnd -> RovingClamp,
-            _ -> mode,
+  if (count <= 0) None
+  else {
+    let clampedCur = if (cur < -1) -1 else if (cur >= count) count - 1 else cur;
+    let forward = rovingDirScansForward(dir);
+    let scanMode = match dir {
+      RovingHome -> RovingClamp,
+      RovingEnd -> RovingClamp,
+      _ -> mode,
+    };
+    let start = rovingStepRaw(clampedCur, count, dir, mode);
+    let pos = cell start;
+    let steps = cell 0;
+    let result: Cell (Option Int) = cell None;
+    let done = cell false;
+    while (!(@done)) {
+      let p = @pos;
+      let st = @steps;
+      let enabled = isEnabled(p);
+      let decision = rovingScanDecision(p, st, count, enabled, forward, scanMode);
+      if (enabled) {
+        result <- Some(p);
+        done <- true
+      } else if (decision < 0) {
+        // In clamp mode, fall back to staying on `clampedCur` if it is enabled.
+        if (clampedCur >= 0 && clampedCur < count && isEnabled(clampedCur)) {
+          match dir {
+            RovingHome -> result <- None,
+            RovingEnd -> result <- None,
+            _ -> result <- Some(clampedCur),
+          }
         };
-        let start = rovingStepRaw(clampedCur, count, dir, mode);
-        let pos = cell start;
-        let steps = cell 0;
-        let result: Cell (Option Int) = cell None;
-        let done = cell false;
-        while (!(@done)) {
-            let p = @pos;
-            let st = @steps;
-            let enabled = isEnabled(p);
-            let decision = rovingScanDecision(p, st, count, enabled, forward, scanMode);
-            if (enabled) {
-                result <- Some(p);
-                done <- true
-            } else if (decision < 0) {
-                // In clamp mode, fall back to staying on `clampedCur` if it is enabled.
-                if (clampedCur >= 0 && clampedCur < count && isEnabled(clampedCur)) {
-                    match dir {
-                        RovingHome -> result <- None,
-                        RovingEnd -> result <- None,
-                        _ -> result <- Some(clampedCur),
-                    }
-                };
-                done <- true
-            } else {
-                pos <- decision;
-                steps <- st + 1
-            }
-        };
-        @result
-    }
+        done <- true
+      } else {
+        pos <- decision;
+        steps <- st + 1
+      }
+    };
+    @result
+  }
 }
 
 /// Map a keyboard event string (`ArrowUp`/`ArrowDown`/`ArrowLeft`/`ArrowRight`/`Home`/`End`)
 /// to a `RovingDir` according to `RovingOrientation`.
 pub def rovingKeyDir(orient: RovingOrientation, key: String): Option RovingDir =
-    if (key == "Home") Some(RovingHome)
-    else if (key == "End") Some(RovingEnd)
-    else match orient {
-        RovingVertical ->
-            if (key == "ArrowDown") Some(RovingForward)
-            else if (key == "ArrowUp") Some(RovingBackward)
-            else None,
-        RovingHorizontal ->
-            if (key == "ArrowRight") Some(RovingForward)
-            else if (key == "ArrowLeft") Some(RovingBackward)
-            else None,
-        RovingBoth ->
-            if (key == "ArrowDown" || key == "ArrowRight") Some(RovingForward)
-            else if (key == "ArrowUp" || key == "ArrowLeft") Some(RovingBackward)
-            else None,
-    }
+  if (key == "Home") Some(RovingHome)
+  else if (key == "End") Some(RovingEnd)
+  else match orient {
+    RovingVertical ->
+      if (key == "ArrowDown") Some(RovingForward)
+      else if (key == "ArrowUp") Some(RovingBackward)
+      else None,
+    RovingHorizontal ->
+      if (key == "ArrowRight") Some(RovingForward)
+      else if (key == "ArrowLeft") Some(RovingBackward)
+      else None,
+    RovingBoth ->
+      if (key == "ArrowDown" || key == "ArrowRight") Some(RovingForward)
+      else if (key == "ArrowUp" || key == "ArrowLeft") Some(RovingBackward)
+      else None,
+  }
 
 /// Handle a roving navigation key press against an item list described by `(count, isEnabled)`.
 /// Returns `Some(nextIdx)` when the key was handled and moved/resolved to an enabled item.
 pub def rovingHandleKey(
-    orient: RovingOrientation,
-    mode: RovingMode,
-    cur: Int,
-    count: Int,
-    isEnabled: Int -> Bool,
-    key: String
+  orient: RovingOrientation,
+  mode: RovingMode,
+  cur: Int,
+  count: Int,
+  isEnabled: Int -> Bool,
+  key: String
 ): Option Int = match rovingKeyDir(orient, key) {
-    Some(dir) -> rovingFindEnabled(cur, count, dir, mode, isEnabled),
-    None -> None,
+  Some(dir) -> rovingFindEnabled(cur, count, dir, mode, isEnabled),
+  None -> None,
 }
 
 // ============================================================================
@@ -277,46 +277,46 @@ pub def rovingHandleKey(
 
 /// Stateful reactive controller for roving tabindex groups (menus, tabs, radio groups, lists).
 pub data RovingController {
-    activeSig: Signal Int,
-    countSig: Signal Int,
-    orientation: RovingOrientation,
-    mode: RovingMode,
-    isEnabledFn: Cell (Int -> Bool),
+  activeSig: Signal Int,
+  countSig: Signal Int,
+  orientation: RovingOrientation,
+  mode: RovingMode,
+  isEnabledFn: Cell (Int -> Bool),
 }
 
 /// Create a `RovingController` with initial item count, orientation, and boundary mode.
 pub def rovingController(
-    count: Int,
-    orient: RovingOrientation,
-    mode: RovingMode
+  count: Int,
+  orient: RovingOrientation,
+  mode: RovingMode
 ): RovingController = {
-    let safeCount = if (count < 0) 0 else count;
-    RovingController {
-        activeSig: signal(if (safeCount > 0) 0 else -1),
-        countSig: signal(safeCount),
-        orientation: orient,
-        mode: mode,
-        isEnabledFn: cell (_ -> true),
-    }
+  let safeCount = if (count < 0) 0 else count;
+  RovingController {
+    activeSig: signal(if (safeCount > 0) 0 else -1),
+    countSig: signal(safeCount),
+    orientation: orient,
+    mode: mode,
+    isEnabledFn: cell (_ -> true),
+  }
 }
 
 /// Replace the predicate deciding whether item `idx` is enabled (non-skipped during navigation).
 pub def rovingSetEnabledFn(rc: RovingController, pred: Int -> Bool): Void =
-    rc.isEnabledFn <- pred
+  rc.isEnabledFn <- pred
 
 /// Update the total item count while clamping the active index cleanly (preserving `-1`).
 pub def rovingSetCount(rc: RovingController, count: Int): Void = {
-    let safeCount = if (count < 0) 0 else count;
-    let _ = setEq(rc.countSig, safeCount);
-    let next = rovingClampOrNone(peek(rc.activeSig), safeCount);
-    let _ = setEq(rc.activeSig, next);
-    ()
+  let safeCount = if (count < 0) 0 else count;
+  let _ = setEq(rc.countSig, safeCount);
+  let next = rovingClampOrNone(peek(rc.activeSig), safeCount);
+  let _ = setEq(rc.activeSig, next);
+  ()
 }
 
 /// Clear the active roving highlight (`activeIdx = -1`) without clamping to `0`.
 pub def rovingClearActive(rc: RovingController): Void = {
-    let _ = setEq(rc.activeSig, rovingInitialIndex());
-    ()
+  let _ = setEq(rc.activeSig, rovingInitialIndex());
+  ()
 }
 
 /// Read the active item index reactively.
@@ -327,36 +327,36 @@ pub def rovingActiveSignal(rc: RovingController): Signal Int = rc.activeSig
 
 /// Explicitly set the active item index (clamped to `[0, count - 1]`, or `-1` when empty).
 pub def rovingSetActive(rc: RovingController, idx: Int): Void = {
-    let next = rovingClampIndex(idx, peek(rc.countSig));
-    let _ = setEq(rc.activeSig, next);
-    ()
+  let next = rovingClampIndex(idx, peek(rc.countSig));
+  let _ = setEq(rc.activeSig, next);
+  ()
 }
 
 /// Move active focus by `dir`, skipping disabled items. Returns `true` if a target was resolved.
 pub def rovingMove(rc: RovingController, dir: RovingDir): Bool = {
-    let count = peek(rc.countSig);
-    let cur = peek(rc.activeSig);
-    match rovingFindEnabled(cur, count, dir, rc.mode, @rc.isEnabledFn) {
-        Some(next) -> {
-            let _ = setEq(rc.activeSig, next);
-            true
-        },
-        None -> false,
-    }
+  let count = peek(rc.countSig);
+  let cur = peek(rc.activeSig);
+  match rovingFindEnabled(cur, count, dir, rc.mode, @rc.isEnabledFn) {
+    Some(next) -> {
+      let _ = setEq(rc.activeSig, next);
+      true
+    },
+    None -> false,
+  }
 }
 
 /// Build an `onKey`-compatible handler driving `rc`.
 pub def rovingKeyHandler(rc: RovingController): (String, Bool, Bool) -> Bool =
-    (key: String, _shift: Bool, _cmd: Bool) -> match rovingKeyDir(rc.orientation, key) {
-        Some(dir) -> rovingMove(rc, dir),
-        None -> false,
-    }
+  (key: String, _shift: Bool, _cmd: Bool) -> match rovingKeyDir(rc.orientation, key) {
+    Some(dir) -> rovingMove(rc, dir),
+    None -> false,
+  }
 
 /// Bind roving tabindex focusability (`tabindex=0` when active, skipped otherwise).
 pub def tabStop(active: () -> Bool): View -> View = (v: View) ->
-    withNode(v, (n: TreeNode) -> withOwner(nodeEnsureOwner(n), () ->
-        bindLive(active, en -> setNodeFocusable(n, en))
-    ))
+  withNode(v, (n: TreeNode) -> withOwner(nodeEnsureOwner(n), () ->
+    bindLive(active, en -> setNodeFocusable(n, en))
+  ))
 
 // ============================================================================
 // Focus-Visible Ring Helpers
@@ -364,21 +364,21 @@ pub def tabStop(active: () -> Bool): View -> View = (v: View) ->
 
 /// Apply the standard `T.focusBorder` keyboard focus ring (flat hairline border, zero shadow).
 pub def focusVisibleRing(v: View): View =
-    v |> focusBorder(T.focusBorder)
+  v |> focusBorder(T.focusBorder)
 
 /// Apply a custom reactive focus-visible ring color.
 pub def (Live s Color) => focusVisibleRingColor(src: s): View -> View = (v: View) ->
-    v |> focusBorder(src)
+  v |> focusBorder(src)
 
 /// Apply a focus-visible ring that activates when either the node or any descendant holds focus.
 pub def focusVisibleWithin(v: View): View =
-    v |> focusBorder(T.focusBorder) |> focusWithin
+  v |> focusBorder(T.focusBorder) |> focusWithin
 
 /// Reactively toggle keyboard focusability on a node.
 pub def (Live s Bool) => focusable(src: s): View -> View = (v: View) ->
-    withNode(v, (n: TreeNode) -> withOwner(nodeEnsureOwner(n), () ->
-        bindLive(src, en -> setNodeFocusable(n, en))
-    ))
+  withNode(v, (n: TreeNode) -> withOwner(nodeEnsureOwner(n), () ->
+    bindLive(src, en -> setNodeFocusable(n, en))
+  ))
 
 // ============================================================================
 // Structured ARIA State Helpers (Per-Reactor Registry + `nodeAriaLabel` Sync)
@@ -386,154 +386,154 @@ pub def (Live s Bool) => focusable(src: s): View -> View = (v: View) ->
 
 /// Structured semantic ARIA state attached to a `TreeNode`.
 pub data AriaState {
-    ariaRoleName: String,
-    ariaBaseLabel: String,
-    ariaExpandedVal: Option Bool,
-    ariaSelectedVal: Option Bool,
-    ariaCheckedVal: Option Bool,
-    ariaInvalidVal: Option Bool,
-    ariaBusyVal: Option Bool,
+  ariaRoleName: String,
+  ariaBaseLabel: String,
+  ariaExpandedVal: Option Bool,
+  ariaSelectedVal: Option Bool,
+  ariaCheckedVal: Option Bool,
+  ariaInvalidVal: Option Bool,
+  ariaBusyVal: Option Bool,
 } : Eq
 
 /// Empty default `AriaState`.
 pub def emptyAriaState(): AriaState = AriaState {
-    ariaRoleName: "",
-    ariaBaseLabel: "",
-    ariaExpandedVal: None,
-    ariaSelectedVal: None,
-    ariaCheckedVal: None,
-    ariaInvalidVal: None,
-    ariaBusyVal: None,
+  ariaRoleName: "",
+  ariaBaseLabel: "",
+  ariaExpandedVal: None,
+  ariaSelectedVal: None,
+  ariaCheckedVal: None,
+  ariaInvalidVal: None,
+  ariaBusyVal: None,
 }
 
 /// Format a human-readable accessible label combining optional base label and active ARIA states.
 pub def ariaFormatLabel(base: String, st: AriaState): String = {
-    let parts = cell base;
-    let appendPart = (p: String) -> {
-        if (strLen(p) > 0) {
-            if (strLen(@parts) > 0) {
-                parts <- @parts + ", " + p
-            } else {
-                parts <- p
-            }
-        }
-    };
-    match st.ariaExpandedVal {
-        Some(true) -> appendPart("expanded"),
-        Some(false) -> appendPart("collapsed"),
-        None -> (),
-    };
-    match st.ariaSelectedVal {
-        Some(true) -> appendPart("selected"),
-        _ -> (),
-    };
-    match st.ariaCheckedVal {
-        Some(true) -> appendPart("checked"),
-        Some(false) -> appendPart("unchecked"),
-        None -> (),
-    };
-    match st.ariaInvalidVal {
-        Some(true) -> appendPart("invalid"),
-        _ -> (),
-    };
-    match st.ariaBusyVal {
-        Some(true) -> appendPart("busy"),
-        _ -> (),
-    };
-    @parts
+  let parts = cell base;
+  let appendPart = (p: String) -> {
+    if (strLen(p) > 0) {
+      if (strLen(@parts) > 0) {
+        parts <- @parts + ", " + p
+      } else {
+        parts <- p
+      }
+    }
+  };
+  match st.ariaExpandedVal {
+    Some(true) -> appendPart("expanded"),
+    Some(false) -> appendPart("collapsed"),
+    None -> (),
+  };
+  match st.ariaSelectedVal {
+    Some(true) -> appendPart("selected"),
+    _ -> (),
+  };
+  match st.ariaCheckedVal {
+    Some(true) -> appendPart("checked"),
+    Some(false) -> appendPart("unchecked"),
+    None -> (),
+  };
+  match st.ariaInvalidVal {
+    Some(true) -> appendPart("invalid"),
+    _ -> (),
+  };
+  match st.ariaBusyVal {
+    Some(true) -> appendPart("busy"),
+    _ -> (),
+  };
+  @parts
 }
 
 data AriaRegistry {
-    entries: Map (Int, Int) AriaState,
+  entries: Map (Int, Int) AriaState,
 }
 
 def ariaRegistryKey: SlotKey AriaRegistry = slotKeyNew(() -> AriaRegistry {
-    entries: mapNew(),
+  entries: mapNew(),
 })
 
 def ariaRegistry(): AriaRegistry = reactorSlot(compatReactor(), ariaRegistryKey)
 
 /// Read the structured `AriaState` associated with `n` (defaults to `emptyAriaState()`).
 pub def ariaStateOf(n: TreeNode): AriaState = {
-    let key = (nodeIdOf(n), nodeGen(n));
-    match mapGet(ariaRegistry().entries, key) {
-        Some(st) -> st,
-        None -> AriaState { ..emptyAriaState(), ariaBaseLabel: nodeAriaLabel(n) },
-    }
+  let key = (nodeIdOf(n), nodeGen(n));
+  match mapGet(ariaRegistry().entries, key) {
+    Some(st) -> st,
+    None -> AriaState { ..emptyAriaState(), ariaBaseLabel: nodeAriaLabel(n) },
+  }
 }
 
 def updateAriaState(n: TreeNode, patch: AriaState -> AriaState): Void = {
-    let reg = ariaRegistry();
-    let key = (nodeIdOf(n), nodeGen(n));
-    let cur = match mapGet(reg.entries, key) {
-        Some(existing) if (nodeAriaLabel(n) == ariaFormatLabel(existing.ariaBaseLabel, existing)) -> existing,
-        _ -> {
-            let init = AriaState { ..emptyAriaState(), ariaBaseLabel: nodeAriaLabel(n) };
-            onCleanup(() -> {
-                let _ = mapRemove(reg.entries, key);
-                ()
-            });
-            init
-        },
-    };
-    let next = patch(cur);
-    mapInsert(reg.entries, key, next);
-    let formatted = ariaFormatLabel(next.ariaBaseLabel, next);
-    if (nodeAriaLabel(n) != formatted) {
-        setNodeAriaLabel(n, formatted)
-    }
+  let reg = ariaRegistry();
+  let key = (nodeIdOf(n), nodeGen(n));
+  let cur = match mapGet(reg.entries, key) {
+    Some(existing) if (nodeAriaLabel(n) == ariaFormatLabel(existing.ariaBaseLabel, existing)) -> existing,
+    _ -> {
+      let init = AriaState { ..emptyAriaState(), ariaBaseLabel: nodeAriaLabel(n) };
+      onCleanup(() -> {
+        let _ = mapRemove(reg.entries, key);
+        ()
+      });
+      init
+    },
+  };
+  let next = patch(cur);
+  mapInsert(reg.entries, key, next);
+  let formatted = ariaFormatLabel(next.ariaBaseLabel, next);
+  if (nodeAriaLabel(n) != formatted) {
+    setNodeAriaLabel(n, formatted)
+  }
 }
 
 /// Attach a semantic role string (e.g. `"dialog"`, `"menu"`, `"menuitem"`, `"tooltip"`, `"progressbar"`).
 pub def ariaRole(role: String): View -> View = (v: View) ->
-    withNode(v, (n: TreeNode) -> withOwner(nodeEnsureOwner(n), () ->
-        updateAriaState(n, st -> AriaState { ..st, ariaRoleName: role })
-    ))
+  withNode(v, (n: TreeNode) -> withOwner(nodeEnsureOwner(n), () ->
+    updateAriaState(n, st -> AriaState { ..st, ariaRoleName: role })
+  ))
 
 /// Reactively bind `aria-expanded` state onto a trigger or disclosure node.
 pub def (Live s Bool) => ariaExpanded(src: s): View -> View = (v: View) ->
-    withNode(v, (n: TreeNode) -> withOwner(nodeEnsureOwner(n), () ->
-        bindLive(src, val -> {
-            updateAriaState(n, st -> AriaState { ..st, ariaExpandedVal: Some(val) });
-            markNodePaintDirty(v.tree, v.id)
-        })
-    ))
+  withNode(v, (n: TreeNode) -> withOwner(nodeEnsureOwner(n), () ->
+    bindLive(src, val -> {
+      updateAriaState(n, st -> AriaState { ..st, ariaExpandedVal: Some(val) });
+      markNodePaintDirty(v.tree, v.id)
+    })
+  ))
 
 /// Reactively bind `aria-selected` state onto a selectable item (tab, row, option).
 pub def (Live s Bool) => ariaSelected(src: s): View -> View = (v: View) ->
-    withNode(v, (n: TreeNode) -> withOwner(nodeEnsureOwner(n), () ->
-        bindLive(src, val -> {
-            updateAriaState(n, st -> AriaState { ..st, ariaSelectedVal: Some(val) });
-            markNodePaintDirty(v.tree, v.id)
-        })
-    ))
+  withNode(v, (n: TreeNode) -> withOwner(nodeEnsureOwner(n), () ->
+    bindLive(src, val -> {
+      updateAriaState(n, st -> AriaState { ..st, ariaSelectedVal: Some(val) });
+      markNodePaintDirty(v.tree, v.id)
+    })
+  ))
 
 /// Reactively bind `aria-checked` state onto a checkbox, switch, radio, or menu item.
 pub def (Live s Bool) => ariaChecked(src: s): View -> View = (v: View) ->
-    withNode(v, (n: TreeNode) -> withOwner(nodeEnsureOwner(n), () ->
-        bindLive(src, val -> {
-            updateAriaState(n, st -> AriaState { ..st, ariaCheckedVal: Some(val) });
-            markNodePaintDirty(v.tree, v.id)
-        })
-    ))
+  withNode(v, (n: TreeNode) -> withOwner(nodeEnsureOwner(n), () ->
+    bindLive(src, val -> {
+      updateAriaState(n, st -> AriaState { ..st, ariaCheckedVal: Some(val) });
+      markNodePaintDirty(v.tree, v.id)
+    })
+  ))
 
 /// Reactively bind `aria-invalid` state onto a form field or control.
 pub def (Live s Bool) => ariaInvalid(src: s): View -> View = (v: View) ->
-    withNode(v, (n: TreeNode) -> withOwner(nodeEnsureOwner(n), () ->
-        bindLive(src, val -> {
-            updateAriaState(n, st -> AriaState { ..st, ariaInvalidVal: Some(val) });
-            markNodePaintDirty(v.tree, v.id)
-        })
-    ))
+  withNode(v, (n: TreeNode) -> withOwner(nodeEnsureOwner(n), () ->
+    bindLive(src, val -> {
+      updateAriaState(n, st -> AriaState { ..st, ariaInvalidVal: Some(val) });
+      markNodePaintDirty(v.tree, v.id)
+    })
+  ))
 
 /// Reactively bind `aria-busy` state onto a loading container, button, or progress indicator.
 pub def (Live s Bool) => ariaBusy(src: s): View -> View = (v: View) ->
-    withNode(v, (n: TreeNode) -> withOwner(nodeEnsureOwner(n), () ->
-        bindLive(src, val -> {
-            updateAriaState(n, st -> AriaState { ..st, ariaBusyVal: Some(val) });
-            markNodePaintDirty(v.tree, v.id)
-        })
-    ))
+  withNode(v, (n: TreeNode) -> withOwner(nodeEnsureOwner(n), () ->
+    bindLive(src, val -> {
+      updateAriaState(n, st -> AriaState { ..st, ariaBusyVal: Some(val) });
+      markNodePaintDirty(v.tree, v.id)
+    })
+  ))
 
 // ============================================================================
 // Internal Shared List Set Helpers (Used by Select, TreeView, DataTable, Structure)
@@ -541,27 +541,27 @@ pub def (Live s Bool) => ariaBusy(src: s): View -> View = (v: View) ->
 
 /// Linear membership check for small UI selection/expansion lists.
 pub def (Eq a) => listContainsEq(xs: List a, target: a): Bool = {
-    let found = cell false;
-    for x in xs {
-        if (x == target) { found <- true }
-    };
-    @found
+  let found = cell false;
+  for x in xs {
+    if (x == target) { found <- true }
+  };
+  @found
 }
 
 /// Remove all elements equal to `target`, preserving order.
 pub def (Eq a) => listRemoveEq(xs: List a, target: a): List a = {
-    let out: Vec a = vecNew();
-    for x in xs {
-        if (!(x == target)) { vecPush(out, x) }
-    };
-    vecToList(out)
+  let out: Vec a = vecNew();
+  for x in xs {
+    if (!(x == target)) { vecPush(out, x) }
+  };
+  vecToList(out)
 }
 
 /// Append `target` if not already present.
 pub def (Eq a) => listAddEq(xs: List a, target: a): List a =
-    if (listContainsEq(xs, target)) xs else listAppend(xs, [target])
+  if (listContainsEq(xs, target)) xs else listAppend(xs, [target])
 
 /// Toggle membership of `target` in `xs`.
 pub def (Eq a) => listToggleEq(xs: List a, target: a): List a =
-    if (listContainsEq(xs, target)) listRemoveEq(xs, target)
-    else listAppend(xs, [target])
+  if (listContainsEq(xs, target)) listRemoveEq(xs, target)
+  else listAppend(xs, [target])

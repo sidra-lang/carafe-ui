@@ -18,40 +18,40 @@ use carafe.paint.{Shadow, shadow}
 use carafe.elevation.sheetShadows
 use carafe.reactive.{Env, EnvFrame, reactorEnvFrame, withEnvFrameInReactor}
 use carafe.signal.{
-    Signal, SlotKey, compatReactor, slotKeyNew, reactorSlot, signal, get, peek, setEq,
-    withOwner, onCleanup, untracked, bindLive
+  Signal, SlotKey, compatReactor, slotKeyNew, reactorSlot, signal, get, peek, setEq,
+  withOwner, onCleanup, untracked, bindLive
 }
 use carafe.anim.{Anim, Motion, Instant, CubicBezier, tween, easeOut, springSnappy, motionSpring, getAnim, reducedMotion, animNowMs}
 use carafe.async.{setTimeout, clearTimer}
 use carafe.app.{CoreThemeHooks, registerCoreThemeHooks}
 use carafe.overlay.{
-    CoreOverlayStyle, registerCoreOverlayStyle,
-    ToastItem, ToastNeutral, ToastSuccess, ToastDanger,
-    ToastOptions, toastOptions, showToastIn,
-    ToastController, toastHost,
-    PopoverSpec, popoverSpec, popover,
-    ModalSpec, modalSpec, modal,
-    popoverPanelWInt, popoverClampXInt, popoverFlipBelowInt, popoverRightPadInt
+  CoreOverlayStyle, registerCoreOverlayStyle,
+  ToastItem, ToastNeutral, ToastSuccess, ToastDanger,
+  ToastOptions, toastOptions, showToastIn,
+  ToastController, toastHost,
+  PopoverSpec, popoverSpec, popover,
+  ModalSpec, modalSpec, modal,
+  popoverPanelWInt, popoverClampXInt, popoverFlipBelowInt, popoverRightPadInt
 }
 use carafe.motion.{TransitionSpec, scaleTransition}
 use carafe.tree.{TreeNode, nodeEnsureOwner, setNodeFocusable, setTreeFocusedId, treeViewportW, treeViewportH}
 use carafe.dsl.{Build, empty as dslEmpty, emptyBox as dslEmptyBox, col as dslCol, row as dslRow, stack as dslStack, scrollBox as dslScrollBox, text as dslText, buildList, emit, runBuildViewAndAttach}
 use carafe.view.{
-    View, PopoverAnchor, PopoverAlign, PopoverStart,
-    anchorRect, bindAnchor, popoverAnchor, withBuildScope,
-    presentOverlayWithPriority, presentPassiveOverlay, withNode,
-    fill, fillW, fillH, growW, width, height, minWidth, minHeight, maxWidth, maxHeight,
-    pad, padXY, padTRBL, gap, alignStart, alignMid, alignStretch, justifyStart, justifyMid, justifyEnd,
-    bg, hoverBg, activeBg, border, borderTRBL, focusBorder, radius, shadows, clip,
-    opacity, offsetX, offsetY, scale, pointerEvents, pointerPassThrough,
-    size, lineHeight, weight, wrap, maxLines, ink, cursor, ariaLabel,
-    onClick, onHover, onFocusChange, onKey, testId
+  View, PopoverAnchor, PopoverAlign, PopoverStart,
+  anchorRect, bindAnchor, popoverAnchor, withBuildScope,
+  presentOverlayWithPriority, presentPassiveOverlay, withNode,
+  fill, fillW, fillH, growW, width, height, minWidth, minHeight, maxWidth, maxHeight,
+  pad, padXY, padTRBL, gap, alignStart, alignMid, alignStretch, justifyStart, justifyMid, justifyEnd,
+  bg, hoverBg, activeBg, border, borderTRBL, focusBorder, radius, shadows, clip,
+  opacity, offsetX, offsetY, scale, pointerEvents, pointerPassThrough,
+  size, lineHeight, weight, wrap, maxLines, ink, cursor, ariaLabel,
+  onClick, onHover, onFocusChange, onKey, testId
 }
 use carafe_ui.icon.{IconSpec, icon, iconSize, iconClose, iconCheck, iconChevronLeft, iconChevronRight}
 use carafe_ui.theme.{T, themeSignal, useTheme, setDarkTheme, themeReducedMotion, tok}
 use carafe_ui.a11y.{
-    RovingForward, RovingWrap, RovingClamp, RovingVertical,
-    rovingFindEnabled, rovingHandleKey, focusVisibleRing, ariaRole, ariaExpanded, ariaChecked, ariaSelected
+  RovingForward, RovingWrap, RovingClamp, RovingVertical,
+  rovingFindEnabled, rovingHandleKey, focusVisibleRing, ariaRole, ariaExpanded, ariaChecked, ariaSelected
 }
 use carafe_ui.ui.{IntoView, intoView, button, primary, subtle, ghost, danger, disabled, loading}
 
@@ -64,201 +64,201 @@ use carafe_ui.ui.{IntoView, intoView, button, primary, subtle, ghost, danger, di
 /// `adaptiveSplit` hairline, HMR `__carafe.dark` snapshot/restore, and default `modal`/`sheet`/`toast`
 /// visuals track `carafe_ui.theme` automatically.
 pub def installCarafeThemeBridge(): Void = {
-    registerCoreThemeHooks(CoreThemeHooks {
-        isDark: () -> (peek(themeSignal())).isDark,
-        setDark: setDarkTheme,
-        canvas: () -> (useTheme()).colors.canvas,
-        scrollThumb: () -> (useTheme()).colors.scrollThumb,
-        borderSubtle: () -> (useTheme()).surfaces.borderSubtle,
-    });
-    registerCoreOverlayStyle(() -> {
-        let th = useTheme();
-        let ic = iconClose();
-        CoreOverlayStyle {
-            panelBg: th.floating.panelBg,
-            panelBorder: th.floating.panelBorder,
-            panelBorderWidth: th.floating.panelBorderWidth,
-            panelRadius: th.floating.panelRadius,
-            panelShadows: th.floating.panelShadows,
-            scrim: th.floating.scrim,
-            canvas: th.colors.canvas,
-            borderSubtle: th.surfaces.borderSubtle,
-            ink: th.colors.ink,
-            inkMuted: th.colors.inkMuted,
-            surfaceHover: th.colors.surfaceHover,
-            surfaceActive: th.colors.surfaceActive,
-            primary: th.surfaces.primary,
-            primaryInk: th.surfaces.primaryInk,
-            accent: th.colors.accent,
-            danger: th.colors.danger,
-            dangerSoft: th.surfaces.dangerSoft,
-            dangerBorder: th.surfaces.dangerBorder,
-            success: th.colors.success,
-            fontSm: th.metrics.fontSm,
-            fontLg: th.metrics.fontLg,
-            controlSmH: th.metrics.controlSmH,
-            controlMdH: th.metrics.controlMdH,
-            iconBtnMin: th.metrics.iconBtnMin,
-            radiusSm: th.metrics.radiusSm,
-            radiusMd: th.metrics.radiusMd,
-            closeIconPath: ic.path,
-            closeIconViewBox: ic.viewBox,
-            closeIconStrokeWidth: ic.strokeWidth,
-            closeIconFlags: ic.flags,
-        }
-    })
+  registerCoreThemeHooks(CoreThemeHooks {
+    isDark: () -> (peek(themeSignal())).isDark,
+    setDark: setDarkTheme,
+    canvas: () -> (useTheme()).colors.canvas,
+    scrollThumb: () -> (useTheme()).colors.scrollThumb,
+    borderSubtle: () -> (useTheme()).surfaces.borderSubtle,
+  });
+  registerCoreOverlayStyle(() -> {
+    let th = useTheme();
+    let ic = iconClose();
+    CoreOverlayStyle {
+      panelBg: th.floating.panelBg,
+      panelBorder: th.floating.panelBorder,
+      panelBorderWidth: th.floating.panelBorderWidth,
+      panelRadius: th.floating.panelRadius,
+      panelShadows: th.floating.panelShadows,
+      scrim: th.floating.scrim,
+      canvas: th.colors.canvas,
+      borderSubtle: th.surfaces.borderSubtle,
+      ink: th.colors.ink,
+      inkMuted: th.colors.inkMuted,
+      surfaceHover: th.colors.surfaceHover,
+      surfaceActive: th.colors.surfaceActive,
+      primary: th.surfaces.primary,
+      primaryInk: th.surfaces.primaryInk,
+      accent: th.colors.accent,
+      danger: th.colors.danger,
+      dangerSoft: th.surfaces.dangerSoft,
+      dangerBorder: th.surfaces.dangerBorder,
+      success: th.colors.success,
+      fontSm: th.metrics.fontSm,
+      fontLg: th.metrics.fontLg,
+      controlSmH: th.metrics.controlSmH,
+      controlMdH: th.metrics.controlMdH,
+      iconBtnMin: th.metrics.iconBtnMin,
+      radiusSm: th.metrics.radiusSm,
+      radiusMd: th.metrics.radiusMd,
+      closeIconPath: ic.path,
+      closeIconViewBox: ic.viewBox,
+      closeIconStrokeWidth: ic.strokeWidth,
+      closeIconFlags: ic.flags,
+    }
+  })
 }
 
 /// Apply the active `Theme`'s Z-axis floating surface tokens (fill, subtle hairline border,
 /// radius, and restrained diffuse shadows — zero shadows if theme sets `panelShadows: Nil`).
 pub def themeFloatingSurface(v: View): View =
-    v |> bg(() -> (useTheme()).floating.panelBg)
-      |> border(() -> (useTheme()).floating.panelBorderWidth, () -> (useTheme()).floating.panelBorder)
-      |> radius(() -> (useTheme()).floating.panelRadius)
-      |> shadows(() -> (useTheme()).floating.panelShadows)
+  v |> bg(() -> (useTheme()).floating.panelBg)
+  |> border(() -> (useTheme()).floating.panelBorderWidth, () -> (useTheme()).floating.panelBorder)
+  |> radius(() -> (useTheme()).floating.panelRadius)
+  |> shadows(() -> (useTheme()).floating.panelShadows)
 
 /// Compact micro-elevation shadows for lightweight floating pills/capsules
 /// (bottom-right scroll docks, compact floating chips).
 pub def floatingPillShadows(dark: Bool): List Shadow =
-    if (dark) [shadow(0.0, 2.0, 8.0, 0.0, rgba(0, 0, 0, 128))]
-    else [shadow(0.0, 2.0, 7.0, 0.0, rgba(15, 23, 42, 24))]
+  if (dark) [shadow(0.0, 2.0, 8.0, 0.0, rgba(0, 0, 0, 128))]
+  else [shadow(0.0, 2.0, 7.0, 0.0, rgba(15, 23, 42, 24))]
 
 /// Apply crisp 1px floating pill surface (panel fill + hairline border + micro-shadow).
 pub def themeFloatingPillSurface(v: View): View =
-    v |> bg(() -> (useTheme()).floating.panelBg)
-      |> border(1.0, () -> (useTheme()).floating.panelBorder)
-      |> shadows(() -> floatingPillShadows((useTheme()).colors.isDark))
+  v |> bg(() -> (useTheme()).floating.panelBg)
+  |> border(1.0, () -> (useTheme()).floating.panelBorder)
+  |> shadows(() -> floatingPillShadows((useTheme()).colors.isDark))
 
 /// Configurable theme-driven floating toast pill view (pure L1 DSL):
 /// viewport-clamped width, up to 2 wrapped lines, status indicator dot, optional action button,
 /// and non-blocking `pointerEvents(hasAction)`.
 pub def toastViewStyled(
-    item: ToastItem,
-    dismiss: () -> Void,
-    toastTid: String,
-    actionTid: String
-): View / {Build, Env} = {
-    let isDanger = item.toastTone == ToastDanger;
-    let hasAction = strLen(item.toastActionLabel) > 0;
-    let vpW = maxFloat(260.0, treeViewportW(Build.tree()));
-    let maxChipW = maxFloat(220.0, vpW - 24.0);
-    let maxTextW = if (hasAction) maxFloat(116.0, maxChipW - 122.0) else maxFloat(160.0, maxChipW - 48.0);
-    let dot = match item.toastTone {
-        ToastNeutral -> dslEmpty(),
-        ToastSuccess -> dslEmptyBox()
-            |> width(6.0)
-            |> height(6.0)
-            |> radius(3.0)
-            |> bg(() -> (useTheme()).colors.success)
-            |> testId("kit-toast-dot"),
-        ToastDanger -> dslEmptyBox()
-            |> width(6.0)
-            |> height(6.0)
-            |> radius(3.0)
-            |> bg(() -> (useTheme()).colors.danger)
-            |> testId("kit-toast-dot"),
-    };
-    let msg = dslText(item.toastMessage)
-        |> maxWidth(maxTextW)
-        |> maxLines(2)
-        |> wrap
-        |> size(() -> (useTheme()).metrics.fontSm)
-        |> weight(500)
-        |> ink(() -> {
-            let th = useTheme();
-            if (isDanger) th.surfaces.dangerInk else th.colors.ink
-        })
-        |> testId("kit-toast-message");
-    let act = if (hasAction) {
-        let b0 = dslRow([
-            dslText(item.toastActionLabel)
-                |> maxLines(1)
-                |> size(() -> (useTheme()).metrics.fontSm)
-                |> weight(600)
-                |> ink(() -> {
-                    let th = useTheme();
-                    if (isDanger) th.surfaces.dangerInk else th.colors.ink
-                }),
-        ])
-            |> height(() -> (useTheme()).metrics.controlSmH)
-            |> padXY(9.0, 0.0)
-            |> alignMid
-            |> justifyMid
-            |> hoverBg(() -> {
-                let th = useTheme();
-                if (isDanger) th.surfaces.dangerHover else th.colors.surfaceHover
-            })
-            |> activeBg(() -> {
-                let th = useTheme();
-                if (isDanger) th.surfaces.dangerActive else th.colors.surfaceActive
-            })
-            |> radius(T.radiusSm)
-            |> cursor(CursorPointer)
-            |> onClick(() -> {
-                dismiss();
-                match item.toastOnAction {
-                    Some(cb) -> cb(),
-                    None -> (),
-                }
-            });
-        if (strLen(actionTid) > 0) b0 |> testId(actionTid) else b0
-    } else dslEmpty();
-    let pill = dslRow([dot, msg, act])
-        |> minHeight(32.0)
-        |> maxWidth(maxChipW)
-        |> padTRBL(6.0, if (hasAction) 6.0 else 13.0, 6.0, if (hasAction) 12.0 else 13.0)
-        |> gap(if (hasAction) 8.0 else 7.0)
-        |> alignMid
-        |> bg(() -> {
-            let th = useTheme();
-            if (isDanger) th.surfaces.dangerSoft else th.floating.panelBg
-        })
-        |> border(() -> if (isDanger) 1.0 else (useTheme()).floating.panelBorderWidth, () -> {
-            let th = useTheme();
-            if (isDanger) th.surfaces.dangerBorder else th.floating.panelBorder
-        })
-        |> radius(T.radiusMd)
-        |> shadows(() -> (useTheme()).floating.panelShadows)
-        |> pointerEvents(hasAction);
-    if (strLen(toastTid) > 0) pill |> testId(toastTid) else pill
+  item: ToastItem,
+  dismiss: () -> Void,
+  toastTid: String,
+  actionTid: String
+): View / { Build, Env } = {
+  let isDanger = item.toastTone == ToastDanger;
+  let hasAction = strLen(item.toastActionLabel) > 0;
+  let vpW = maxFloat(260.0, treeViewportW(Build.tree()));
+  let maxChipW = maxFloat(220.0, vpW - 24.0);
+  let maxTextW = if (hasAction) maxFloat(116.0, maxChipW - 122.0) else maxFloat(160.0, maxChipW - 48.0);
+  let dot = match item.toastTone {
+    ToastNeutral -> dslEmpty(),
+    ToastSuccess -> dslEmptyBox()
+      |> width(6.0)
+      |> height(6.0)
+      |> radius(3.0)
+      |> bg(() -> (useTheme()).colors.success)
+      |> testId("kit-toast-dot"),
+    ToastDanger -> dslEmptyBox()
+      |> width(6.0)
+      |> height(6.0)
+      |> radius(3.0)
+      |> bg(() -> (useTheme()).colors.danger)
+      |> testId("kit-toast-dot"),
+  };
+  let msg = dslText(item.toastMessage)
+    |> maxWidth(maxTextW)
+    |> maxLines(2)
+    |> wrap
+    |> size(() -> (useTheme()).metrics.fontSm)
+    |> weight(500)
+    |> ink(() -> {
+      let th = useTheme();
+      if (isDanger) th.surfaces.dangerInk else th.colors.ink
+    })
+    |> testId("kit-toast-message");
+  let act = if (hasAction) {
+    let b0 = dslRow([
+      dslText(item.toastActionLabel)
+      |> maxLines(1)
+      |> size(() -> (useTheme()).metrics.fontSm)
+      |> weight(600)
+      |> ink(() -> {
+        let th = useTheme();
+        if (isDanger) th.surfaces.dangerInk else th.colors.ink
+      }),
+    ])
+      |> height(() -> (useTheme()).metrics.controlSmH)
+      |> padXY(9.0, 0.0)
+      |> alignMid
+      |> justifyMid
+      |> hoverBg(() -> {
+        let th = useTheme();
+        if (isDanger) th.surfaces.dangerHover else th.colors.surfaceHover
+      })
+      |> activeBg(() -> {
+        let th = useTheme();
+        if (isDanger) th.surfaces.dangerActive else th.colors.surfaceActive
+      })
+      |> radius(T.radiusSm)
+      |> cursor(CursorPointer)
+      |> onClick(() -> {
+        dismiss();
+        match item.toastOnAction {
+          Some(cb) -> cb(),
+          None -> (),
+        }
+      });
+    if (strLen(actionTid) > 0) b0 |> testId(actionTid) else b0
+  } else dslEmpty();
+  let pill = dslRow([dot, msg, act])
+    |> minHeight(32.0)
+    |> maxWidth(maxChipW)
+    |> padTRBL(6.0, if (hasAction) 6.0 else 13.0, 6.0, if (hasAction) 12.0 else 13.0)
+    |> gap(if (hasAction) 8.0 else 7.0)
+    |> alignMid
+    |> bg(() -> {
+      let th = useTheme();
+      if (isDanger) th.surfaces.dangerSoft else th.floating.panelBg
+    })
+    |> border(() -> if (isDanger) 1.0 else (useTheme()).floating.panelBorderWidth, () -> {
+      let th = useTheme();
+      if (isDanger) th.surfaces.dangerBorder else th.floating.panelBorder
+    })
+    |> radius(T.radiusMd)
+    |> shadows(() -> (useTheme()).floating.panelShadows)
+    |> pointerEvents(hasAction);
+  if (strLen(toastTid) > 0) pill |> testId(toastTid) else pill
 }
 
 /// Show a restrained neutral toast with an inline `Undo` action (`5000ms` duration),
 /// preferring immediate reversible feedback over blocking confirmation dialogs.
 pub def showUndoToast(ctrl: ToastController, msg: String, onUndo: () -> Void): Int =
-    showUndoToastWith(ctrl, msg, "Undo", 5000, onUndo)
+  showUndoToastWith(ctrl, msg, "Undo", 5000, onUndo)
 
 /// Show a neutral undo toast with customizable action label and auto-dismiss duration.
 pub def showUndoToastWith(
-    ctrl: ToastController,
-    msg: String,
-    undoLabel: String,
-    durationMs: Int,
-    onUndo: () -> Void
+  ctrl: ToastController,
+  msg: String,
+  undoLabel: String,
+  durationMs: Int,
+  onUndo: () -> Void
 ): Int =
-    showToastIn(ctrl, msg, ToastOptions {
-        ..toastOptions(),
-        tone: ToastNeutral,
-        durationMs: if (durationMs > 0) durationMs else 5000,
-        actionLabel: undoLabel,
-        onAction: Some(onUndo),
-    })
+  showToastIn(ctrl, msg, ToastOptions {
+    ..toastOptions(),
+    tone: ToastNeutral,
+    durationMs: if (durationMs > 0) durationMs else 5000,
+    actionLabel: undoLabel,
+    onAction: Some(onUndo),
+  })
 
 /// Default theme-driven floating toast pill view (pure L1 DSL).
-pub def defaultToastView(item: ToastItem, dismiss: () -> Void): View / {Build, Env} =
-    toastViewStyled(item, dismiss, "kit-toast", "kit-toast-action")
+pub def defaultToastView(item: ToastItem, dismiss: () -> Void): View / { Build, Env } =
+  toastViewStyled(item, dismiss, "kit-toast", "kit-toast-action")
 
 /// Mount `carafe.overlay.toastHost` with the active `carafe_ui.theme` bridge installed.
 pub def themedToastHost(
-    ctrl: ToastController,
-    renderToast: Option ((ToastItem, () -> Void) -> View / {Build, Env})
-): View / {Build, Env} = {
-    installCarafeThemeBridge();
-    let effective = match renderToast {
-        Some(fn) -> Some(fn),
-        None -> Some(defaultToastView),
-    };
-    toastHost(ctrl, effective)
+  ctrl: ToastController,
+  renderToast: Option ((ToastItem, () -> Void) -> View / { Build, Env })
+): View / { Build, Env } = {
+  installCarafeThemeBridge();
+  let effective = match renderToast {
+    Some(fn) -> Some(fn),
+    None -> Some(defaultToastView),
+  };
+  toastHost(ctrl, effective)
 }
 
 // ============================================================================
@@ -267,184 +267,184 @@ pub def themedToastHost(
 
 /// Compute inner scrollable max height for a menu panel given available viewport height and vertical padding.
 pub verified def menuScrollMaxHeightInt(availH: Int, padY: Int, minH: Int): Int
-    requires availH >= 0 && availH <= 1000000 && padY >= 0 && padY <= 10000 && minH >= 0 && minH <= 10000
-    ensures r -> r >= minH && r <= 1000000
+  requires availH >= 0 && availH <= 1000000 && padY >= 0 && padY <= 10000 && minH >= 0 && minH <= 10000
+  ensures r -> r >= minH && r <= 1000000
 = {
-    let inner = availH - padY;
-    if (inner < minH) minH
-    else if (inner > 1000000) 1000000
-    else inner
+  let inner = availH - padY;
+  if (inner < minH) minH
+  else if (inner > 1000000) 1000000
+  else inner
 }
 
 def estimateMenuHeight(items: List MenuItem): Float = {
-    let itemH = (useTheme()).metrics.menuItemH;
-    let total = cell 14.0;
-    for it in items {
-        match it {
-            MenuDivider -> { total <- @total + 9.0 },
-            MenuLabel(_) -> { total <- @total + 25.0 },
-            _ -> { total <- @total + itemH + 2.0 },
-        }
-    };
-    clampFloat(80.0, 1000.0, @total)
+  let itemH = (useTheme()).metrics.menuItemH;
+  let total = cell 14.0;
+  for it in items {
+    match it {
+      MenuDivider -> { total <- @total + 9.0 },
+      MenuLabel(_) -> { total <- @total + 25.0 },
+      _ -> { total <- @total + itemH + 2.0 },
+    }
+  };
+  clampFloat(80.0, 1000.0, @total)
 }
 
 def clampInt0(x: Float, hi: Int): Int = {
-    let i = floatToInt(x);
-    if (i < 0) 0 else if (i > hi) hi else i
+  let i = floatToInt(x);
+  if (i < 0) 0 else if (i > hi) hi else i
 }
 
 def clampIntRange(x: Float, lo: Int, hi: Int): Int = {
-    let i = floatToInt(x);
-    if (i < lo) lo else if (i > hi) hi else i
+  let i = floatToInt(x);
+  if (i < lo) lo else if (i > hi) hi else i
 }
 
 /// Mark an overlay panel focusable, focus it on mount, and attach optional `testId`.
 pub def focusableOverlayPanel(panel: View, tid: String): View = {
-    let p1 = if (strLen(tid) > 0) panel |> testId(tid) else panel;
-    withNode(p1, (n: TreeNode) -> {
-        setNodeFocusable(n, true);
-        setTreeFocusedId(p1.tree, p1.id)
-    })
+  let p1 = if (strLen(tid) > 0) panel |> testId(tid) else panel;
+  withNode(p1, (n: TreeNode) -> {
+    setNodeFocusable(n, true);
+    setTreeFocusedId(p1.tree, p1.id)
+  })
 }
 
 /// Shared flat field trigger shell for popover-backed inputs (`Select`, `Combobox`, `DatePicker`, `TimePicker`).
 pub def popoverFieldTrigger(
-    children: List View,
-    openSig: Signal Bool,
-    anchor: PopoverAnchor,
-    disabledFn: () -> Bool,
-    invalidFn: () -> Bool,
-    fixedHeight: Bool,
-    useMdRadius: Bool,
-    role: String,
-    ariaLbl: String,
-    tid: String,
-    onPress: () -> Void,
-    onKeyFn: (String, Bool, Bool) -> Bool
-): View / {Build, Env} = {
-    let base0 = dslRow(children) |> fillW |> alignMid;
-    let base1 = if (fixedHeight) {
-        base0
-            |> height(T.fieldH)
-            |> padXY(12.0, 0.0)
-            |> gap(8.0)
-            |> hoverBg(tok(th -> if (disabledFn()) th.colors.surface else th.colors.surfaceHover))
-    } else {
-        base0
-            |> minHeight(T.fieldH)
-            |> padXY(8.0, 4.0)
-            |> gap(6.0)
-    };
-    let t0 = base1
-        |> bg(T.surface)
-        |> border(1.0, tok(th ->
-            if (invalidFn()) th.colors.danger
-            else if (get(openSig)) th.surfaces.focusBorder
-            else th.colors.border
-        ))
-        |> focusVisibleRing
-        |> radius(if (useMdRadius) T.radiusMd else T.radiusSm)
-        |> cursor(() -> if (disabledFn()) CursorNotAllowed else CursorPointer)
-        |> opacity(() -> if (disabledFn()) 0.5 else 1.0)
-        |> onClick(onPress)
-        |> onKey(onKeyFn)
-        |> bindAnchor(anchor)
-        |> ariaLabel(ariaLbl)
-        |> ariaRole(role)
-        |> ariaExpanded(() -> get(openSig));
-    let t1 = withNode(t0, (n: TreeNode) -> {
-        setNodeFocusable(n, !(disabledFn()));
-        ()
-    });
-    if (strLen(tid) > 0) t1 |> testId(tid) else t1
+  children: List View,
+  openSig: Signal Bool,
+  anchor: PopoverAnchor,
+  disabledFn: () -> Bool,
+  invalidFn: () -> Bool,
+  fixedHeight: Bool,
+  useMdRadius: Bool,
+  role: String,
+  ariaLbl: String,
+  tid: String,
+  onPress: () -> Void,
+  onKeyFn: (String, Bool, Bool) -> Bool
+): View / { Build, Env } = {
+  let base0 = dslRow(children) |> fillW |> alignMid;
+  let base1 = if (fixedHeight) {
+    base0
+      |> height(T.fieldH)
+      |> padXY(12.0, 0.0)
+      |> gap(8.0)
+      |> hoverBg(tok(th -> if (disabledFn()) th.colors.surface else th.colors.surfaceHover))
+  } else {
+    base0
+      |> minHeight(T.fieldH)
+      |> padXY(8.0, 4.0)
+      |> gap(6.0)
+  };
+  let t0 = base1
+    |> bg(T.surface)
+    |> border(1.0, tok(th ->
+      if (invalidFn()) th.colors.danger
+      else if (get(openSig)) th.surfaces.focusBorder
+      else th.colors.border
+    ))
+    |> focusVisibleRing
+    |> radius(if (useMdRadius) T.radiusMd else T.radiusSm)
+    |> cursor(() -> if (disabledFn()) CursorNotAllowed else CursorPointer)
+    |> opacity(() -> if (disabledFn()) 0.5 else 1.0)
+    |> onClick(onPress)
+    |> onKey(onKeyFn)
+    |> bindAnchor(anchor)
+    |> ariaLabel(ariaLbl)
+    |> ariaRole(role)
+    |> ariaExpanded(() -> get(openSig));
+  let t1 = withNode(t0, (n: TreeNode) -> {
+    setNodeFocusable(n, !(disabledFn()));
+    ()
+  });
+  if (strLen(tid) > 0) t1 |> testId(tid) else t1
 }
 
-def attachEnvOverlayView(root: View, capturedEnv: EnvFrame, bodyFn: () -> View / {Build, Env}): Void = {
-    let _ = withNode(root, (rn: TreeNode) -> {
-        let rnOwn = nodeEnsureOwner(rn);
-        let _ = untracked(() ->
-            withEnvFrameInReactor(compatReactor(), capturedEnv, () ->
-                runBuildViewAndAttach(root.tree, root.id, rnOwn, true, false, bodyFn)
-            )
-        );
-        ()
-    });
+def attachEnvOverlayView(root: View, capturedEnv: EnvFrame, bodyFn: () -> View / { Build, Env }): Void = {
+  let _ = withNode(root, (rn: TreeNode) -> {
+    let rnOwn = nodeEnsureOwner(rn);
+    let _ = untracked(() ->
+      withEnvFrameInReactor(compatReactor(), capturedEnv, () ->
+        runBuildViewAndAttach(root.tree, root.id, rnOwn, true, false, bodyFn)
+      )
+    );
     ()
+  });
+  ()
 }
 
 def mountOverlayPortal(
-    openFn: () -> Bool,
-    priority: Int,
-    onClose: () -> Void,
-    enterM: Motion,
-    exitM: Motion,
-    buildRoot: (Anim Float, EnvFrame) -> Void
-): View / {Build, Env} = {
-    let capturedEnv = reactorEnvFrame(compatReactor());
-    let anchorSlot = dslEmptyBox() |> width(0.0) |> height(0.0);
-    withNode(anchorSlot, (an: TreeNode) -> {
-        let own = nodeEnsureOwner(an);
-        withBuildScope(anchorSlot.tree, anchorSlot.id, own, () -> {
-            let _ = presentOverlayWithPriority(openFn, priority, onClose, enterM, exitM, prog ->
-                buildRoot(prog, capturedEnv)
-            );
-            ()
-        })
+  openFn: () -> Bool,
+  priority: Int,
+  onClose: () -> Void,
+  enterM: Motion,
+  exitM: Motion,
+  buildRoot: (Anim Float, EnvFrame) -> Void
+): View / { Build, Env } = {
+  let capturedEnv = reactorEnvFrame(compatReactor());
+  let anchorSlot = dslEmptyBox() |> width(0.0) |> height(0.0);
+  withNode(anchorSlot, (an: TreeNode) -> {
+    let own = nodeEnsureOwner(an);
+    withBuildScope(anchorSlot.tree, anchorSlot.id, own, () -> {
+      let _ = presentOverlayWithPriority(openFn, priority, onClose, enterM, exitM, prog ->
+        buildRoot(prog, capturedEnv)
+      );
+      ()
     })
+  })
 }
 
 /// Compute whether a tooltip should be placed below its anchor when preferring top vs bottom.
 /// Reuses `carafe.overlay.popoverFlipBelowInt` semantics cleanly for top/bottom edge avoidance.
 pub verified def tooltipPlaceBelowInt(
-    preferTop: Bool,
-    anchorY: Int,
-    anchorH: Int,
-    vpH: Int,
-    margin: Int,
-    gapPx: Int,
-    tipH: Int
+  preferTop: Bool,
+  anchorY: Int,
+  anchorH: Int,
+  vpH: Int,
+  margin: Int,
+  gapPx: Int,
+  tipH: Int
 ): Bool
-    requires anchorY >= -1000000 && anchorY <= 1000000
-        && anchorH >= 0 && anchorH <= 1000000
-        && vpH >= 0 && vpH <= 1000000
-        && margin >= 0 && margin <= 100000
-        && gapPx >= 0 && gapPx <= 10000
-        && tipH >= 0 && tipH <= 100000
-    ensures below ->
-        (preferTop && (anchorY - gapPx - margin >= tipH) ==> !below)
-        && (!preferTop && (vpH - (anchorY + anchorH + gapPx) - margin >= tipH) ==> below)
-= {
+  requires anchorY >= -1000000 && anchorY <= 1000000
+  && anchorH >= 0 && anchorH <= 1000000
+  && vpH >= 0 && vpH <= 1000000
+  && margin >= 0 && margin <= 100000
+  && gapPx >= 0 && gapPx <= 10000
+  && tipH >= 0 && tipH <= 100000
+  ensures below ->
+  (preferTop && (anchorY - gapPx - margin >= tipH) ==> !below)
+  && (!preferTop && (vpH - (anchorY + anchorH + gapPx) - margin >= tipH) ==> below)
+  = {
     let spaceAbove = anchorY - gapPx - margin;
     let spaceBelow = vpH - (anchorY + anchorH + gapPx) - margin;
     if (preferTop) {
-        if (spaceAbove >= tipH) false else spaceBelow > spaceAbove
+      if (spaceAbove >= tipH) false else spaceBelow > spaceAbove
     } else {
-        if (spaceBelow >= tipH) true else spaceBelow >= spaceAbove
+      if (spaceBelow >= tipH) true else spaceBelow >= spaceAbove
     }
-}
+  }
 
 /// Compute vertical top coordinate for a tooltip strictly clamped within `[margin, vpH - tipH - margin]`.
 pub verified def tooltipTopInt(
-    placeBelow: Bool,
-    anchorY: Int,
-    anchorH: Int,
-    vpH: Int,
-    margin: Int,
-    gapPx: Int,
-    tipH: Int
+  placeBelow: Bool,
+  anchorY: Int,
+  anchorH: Int,
+  vpH: Int,
+  margin: Int,
+  gapPx: Int,
+  tipH: Int
 ): Int
-    requires anchorY >= -1000000 && anchorY <= 1000000
-        && anchorH >= 0 && anchorH <= 1000000
-        && vpH >= 0 && vpH <= 1000000
-        && margin >= 0 && margin <= 100000
-        && gapPx >= 0 && gapPx <= 10000
-        && tipH >= 0 && tipH <= 100000
-    ensures ty -> ty >= margin && (margin + tipH + margin <= vpH ==> ty + tipH <= vpH - margin)
+  requires anchorY >= -1000000 && anchorY <= 1000000
+  && anchorH >= 0 && anchorH <= 1000000
+  && vpH >= 0 && vpH <= 1000000
+  && margin >= 0 && margin <= 100000
+  && gapPx >= 0 && gapPx <= 10000
+  && tipH >= 0 && tipH <= 100000
+  ensures ty -> ty >= margin && (margin + tipH + margin <= vpH ==> ty + tipH <= vpH - margin)
 = {
-    let rawY = if (placeBelow) anchorY + anchorH + gapPx else anchorY - gapPx - tipH;
-    let maxY = if (vpH - tipH - margin >= margin) vpH - tipH - margin else margin;
-    if (rawY < margin) margin else if (rawY > maxY) maxY else rawY
+  let rawY = if (placeBelow) anchorY + anchorH + gapPx else anchorY - gapPx - tipH;
+  let maxY = if (vpH - tipH - margin >= margin) vpH - tipH - margin else margin;
+  if (rawY < margin) margin else if (rawY > maxY) maxY else rawY
 }
 
 // ============================================================================
@@ -453,94 +453,94 @@ pub verified def tooltipTopInt(
 
 /// Pipeable builder spec for standard `dialog` and destructive/confirmation `alertDialog`.
 pub data DialogSpec {
-    openFn: () -> Bool,
-    onCloseFn: () -> Void,
-    title: String,
-    descFn: () -> String,
-    bodyFn: Option (() -> View / {Build, Env}),
-    primaryLabel: String,
-    primaryOnPress: Option (() -> Void),
-    primaryIsDanger: Bool,
-    primaryDisabledFn: () -> Bool,
-    primaryLoadingFn: () -> Bool,
-    secondaryLabel: String,
-    secondaryOnPress: Option (() -> Void),
-    closeOnAction: Bool,
-    maxW: Float,
-    showClose: Bool,
-    dismissOnBackdrop: Bool,
-    fullScreenOnCompact: Bool,
-    alignTop: Bool,
-    isAlert: Bool,
-    panelTid: String,
-    backdropTid: String,
-    primaryTid: String,
-    secondaryTid: String,
+  openFn: () -> Bool,
+  onCloseFn: () -> Void,
+  title: String,
+  descFn: () -> String,
+  bodyFn: Option (() -> View / { Build, Env }),
+  primaryLabel: String,
+  primaryOnPress: Option (() -> Void),
+  primaryIsDanger: Bool,
+  primaryDisabledFn: () -> Bool,
+  primaryLoadingFn: () -> Bool,
+  secondaryLabel: String,
+  secondaryOnPress: Option (() -> Void),
+  closeOnAction: Bool,
+  maxW: Float,
+  showClose: Bool,
+  dismissOnBackdrop: Bool,
+  fullScreenOnCompact: Bool,
+  alignTop: Bool,
+  isAlert: Bool,
+  panelTid: String,
+  backdropTid: String,
+  primaryTid: String,
+  secondaryTid: String,
 }
 
 /// Construct a standard confirmation/content `dialog` bound to `Signal Bool`.
 pub def dialog(open: Signal Bool, title: String): DialogSpec =
-    dialogOn(() -> get(open), () -> { let _ = setEq(open, false); () }, title)
+  dialogOn(() -> get(open), () -> { let _ = setEq(open, false); () }, title)
 
 /// Construct a controlled `dialog`.
 pub def dialogOn(openFn: () -> Bool, onClose: () -> Void, title: String): DialogSpec = DialogSpec {
-    openFn: openFn,
-    onCloseFn: onClose,
-    title: title,
-    descFn: () -> "",
-    bodyFn: None,
-    primaryLabel: "",
-    primaryOnPress: None,
-    primaryIsDanger: false,
-    primaryDisabledFn: () -> false,
-    primaryLoadingFn: () -> false,
-    secondaryLabel: "",
-    secondaryOnPress: None,
-    closeOnAction: true,
-    maxW: 440.0,
-    showClose: true,
-    dismissOnBackdrop: true,
-    fullScreenOnCompact: false,
-    alignTop: false,
-    isAlert: false,
-    panelTid: "ui-dialog-panel",
-    backdropTid: "ui-dialog-backdrop",
-    primaryTid: "ui-dialog-primary",
-    secondaryTid: "ui-dialog-secondary",
+  openFn: openFn,
+  onCloseFn: onClose,
+  title: title,
+  descFn: () -> "",
+  bodyFn: None,
+  primaryLabel: "",
+  primaryOnPress: None,
+  primaryIsDanger: false,
+  primaryDisabledFn: () -> false,
+  primaryLoadingFn: () -> false,
+  secondaryLabel: "",
+  secondaryOnPress: None,
+  closeOnAction: true,
+  maxW: 440.0,
+  showClose: true,
+  dismissOnBackdrop: true,
+  fullScreenOnCompact: false,
+  alignTop: false,
+  isAlert: false,
+  panelTid: "ui-dialog-panel",
+  backdropTid: "ui-dialog-backdrop",
+  primaryTid: "ui-dialog-primary",
+  secondaryTid: "ui-dialog-secondary",
 }
 
 /// Construct an explicit-choice `alertDialog` bound to `Signal Bool`
 /// (`dismissOnBackdrop: false`, header close button hidden, Cancel button shown by default).
 pub def alertDialog(open: Signal Bool, title: String): DialogSpec =
-    alertDialogOn(() -> get(open), () -> { let _ = setEq(open, false); () }, title)
+  alertDialogOn(() -> get(open), () -> { let _ = setEq(open, false); () }, title)
 
 /// Construct a controlled `alertDialog`.
 pub def alertDialogOn(openFn: () -> Bool, onClose: () -> Void, title: String): DialogSpec =
-    DialogSpec {
-        ..dialogOn(openFn, onClose, title),
-        isAlert: true,
-        showClose: false,
-        dismissOnBackdrop: false,
-        secondaryLabel: "Cancel",
-        maxW: 400.0,
-        panelTid: "ui-alertdialog-panel",
-        backdropTid: "ui-alertdialog-backdrop",
-    }
+  DialogSpec {
+    ..dialogOn(openFn, onClose, title),
+    isAlert: true,
+    showClose: false,
+    dismissOnBackdrop: false,
+    secondaryLabel: "Cancel",
+    maxW: 400.0,
+    panelTid: "ui-alertdialog-panel",
+    backdropTid: "ui-alertdialog-backdrop",
+  }
 
 pub def dialogDescription(s: String): DialogSpec -> DialogSpec = sp -> DialogSpec { ..sp, descFn: () -> s }
 pub def dialogDescriptionDyn(fn: () -> String): DialogSpec -> DialogSpec = sp -> DialogSpec { ..sp, descFn: fn }
-pub def dialogBody(render: () -> View / {Build, Env}): DialogSpec -> DialogSpec = sp -> DialogSpec { ..sp, bodyFn: Some(render) }
+pub def dialogBody(render: () -> View / { Build, Env }): DialogSpec -> DialogSpec = sp -> DialogSpec { ..sp, bodyFn: Some(render) }
 pub def dialogPrimary(label: String, onPress: () -> Void): DialogSpec -> DialogSpec = sp -> DialogSpec {
-    ..sp, primaryLabel: label, primaryOnPress: Some(onPress), primaryIsDanger: false
+  ..sp, primaryLabel: label, primaryOnPress: Some(onPress), primaryIsDanger: false
 }
 pub def dialogDanger(label: String, onPress: () -> Void): DialogSpec -> DialogSpec = sp -> DialogSpec {
-    ..sp, primaryLabel: label, primaryOnPress: Some(onPress), primaryIsDanger: true
+  ..sp, primaryLabel: label, primaryOnPress: Some(onPress), primaryIsDanger: true
 }
 pub def dialogSecondary(label: String, onPress: () -> Void): DialogSpec -> DialogSpec = sp -> DialogSpec {
-    ..sp, secondaryLabel: label, secondaryOnPress: Some(onPress)
+  ..sp, secondaryLabel: label, secondaryOnPress: Some(onPress)
 }
 pub def dialogCancelLabel(label: String): DialogSpec -> DialogSpec = sp -> DialogSpec {
-    ..sp, secondaryLabel: label, secondaryOnPress: None
+  ..sp, secondaryLabel: label, secondaryOnPress: None
 }
 pub def dialogCloseOnAction(flag: Bool): DialogSpec -> DialogSpec = sp -> DialogSpec { ..sp, closeOnAction: flag }
 pub def dialogWidth(w: Float): DialogSpec -> DialogSpec = sp -> DialogSpec { ..sp, maxW: maxFloat(240.0, w) }
@@ -556,75 +556,75 @@ pub def dialogPrimaryTestId(tid: String): DialogSpec -> DialogSpec = sp -> Dialo
 pub def dialogSecondaryTestId(tid: String): DialogSpec -> DialogSpec = sp -> DialogSpec { ..sp, secondaryTid: tid }
 
 instance IntoView DialogSpec {
-    def intoView(sp: DialogSpec): View / {Build, Env} = {
-        installCarafeThemeBridge();
-        let baseSpec = modalSpec(sp.title);
-        let mSpec = ModalSpec {
-            ..baseSpec,
-            maxWidth: sp.maxW,
-            showClose: sp.showClose,
-            dismissOnBackdrop: sp.dismissOnBackdrop,
-            panelTestId: sp.panelTid,
-            backdropTestId: sp.backdropTid,
-            fullScreenOnCompact: sp.fullScreenOnCompact,
-            alignTop: sp.alignTop,
-        };
-        modal(sp.openFn, mSpec, sp.onCloseFn, (close, _contentW, _contentH) -> {
-            let hasPrimary = strLen(sp.primaryLabel) > 0;
-            let hasSecondary = strLen(sp.secondaryLabel) > 0;
-            let descView = if (strLen((sp.descFn)()) > 0) {
-                dslText(sp.descFn)
-                    |> fillW
-                    |> wrap
-                    |> size(T.fontSm)
-                    |> lineHeight(T.lineHeight)
-                    |> ink(T.inkMuted)
-            } else dslEmpty();
-            let customBody = match sp.bodyFn {
-                Some(r) -> r() |> fillW,
-                None -> dslEmpty(),
+  def intoView(sp: DialogSpec): View / { Build, Env } = {
+    installCarafeThemeBridge();
+    let baseSpec = modalSpec(sp.title);
+    let mSpec = ModalSpec {
+      ..baseSpec,
+      maxWidth: sp.maxW,
+      showClose: sp.showClose,
+      dismissOnBackdrop: sp.dismissOnBackdrop,
+      panelTestId: sp.panelTid,
+      backdropTestId: sp.backdropTid,
+      fullScreenOnCompact: sp.fullScreenOnCompact,
+      alignTop: sp.alignTop,
+    };
+    modal(sp.openFn, mSpec, sp.onCloseFn, (close, _contentW, _contentH) -> {
+      let hasPrimary = strLen(sp.primaryLabel) > 0;
+      let hasSecondary = strLen(sp.secondaryLabel) > 0;
+      let descView = if (strLen((sp.descFn)()) > 0) {
+        dslText(sp.descFn)
+          |> fillW
+          |> wrap
+          |> size(T.fontSm)
+          |> lineHeight(T.lineHeight)
+          |> ink(T.inkMuted)
+      } else dslEmpty();
+      let customBody = match sp.bodyFn {
+        Some(r) -> r() |> fillW,
+        None -> dslEmpty(),
+      };
+      let footer = if (hasPrimary || hasSecondary) {
+        let secBtn = if (hasSecondary) {
+          let cb = () -> {
+            match sp.secondaryOnPress {
+              Some(f) -> f(),
+              None -> (),
             };
-            let footer = if (hasPrimary || hasSecondary) {
-                let secBtn = if (hasSecondary) {
-                    let cb = () -> {
-                        match sp.secondaryOnPress {
-                            Some(f) -> f(),
-                            None -> (),
-                        };
-                        close()
-                    };
-                    intoView(button(sp.secondaryLabel, cb) |> subtle)
-                        |> testId(sp.secondaryTid)
-                } else dslEmpty();
-                let priBtn = if (hasPrimary) {
-                    let cb = () -> {
-                        match sp.primaryOnPress {
-                            Some(f) -> f(),
-                            None -> (),
-                        };
-                        if (sp.closeOnAction) { close() }
-                    };
-                    let b0 = button(sp.primaryLabel, cb)
-                        |> disabled(sp.primaryDisabledFn)
-                        |> loading(sp.primaryLoadingFn);
-                    let b1 = if (sp.primaryIsDanger) b0 |> danger else b0 |> primary;
-                    intoView(b1) |> testId(sp.primaryTid)
-                } else dslEmpty();
-                dslRow([secBtn, priBtn])
-                    |> fillW
-                    |> padTRBL(8.0, 0.0, 0.0, 0.0)
-                    |> gap(8.0)
-                    |> alignMid
-                    |> justifyEnd
-            } else dslEmpty();
-            let roleName = if (sp.isAlert) "alertdialog" else "dialog";
-            dslCol([descView, customBody, footer])
-                |> fillW
-                |> gap(12.0)
-                |> alignStretch
-                |> ariaRole(roleName)
-        })
-    }
+            close()
+          };
+          intoView(button(sp.secondaryLabel, cb) |> subtle)
+            |> testId(sp.secondaryTid)
+        } else dslEmpty();
+        let priBtn = if (hasPrimary) {
+          let cb = () -> {
+            match sp.primaryOnPress {
+              Some(f) -> f(),
+              None -> (),
+            };
+            if (sp.closeOnAction) { close() }
+          };
+          let b0 = button(sp.primaryLabel, cb)
+            |> disabled(sp.primaryDisabledFn)
+            |> loading(sp.primaryLoadingFn);
+          let b1 = if (sp.primaryIsDanger) b0 |> danger else b0 |> primary;
+          intoView(b1) |> testId(sp.primaryTid)
+        } else dslEmpty();
+        dslRow([secBtn, priBtn])
+          |> fillW
+          |> padTRBL(8.0, 0.0, 0.0, 0.0)
+          |> gap(8.0)
+          |> alignMid
+          |> justifyEnd
+      } else dslEmpty();
+      let roleName = if (sp.isAlert) "alertdialog" else "dialog";
+      dslCol([descView, customBody, footer])
+        |> fillW
+        |> gap(12.0)
+        |> alignStretch
+        |> ariaRole(roleName)
+    })
+  }
 }
 
 // ============================================================================
@@ -634,97 +634,97 @@ instance IntoView DialogSpec {
 /// Managed menu item ADT supporting actions, dividers, group labels, checkboxes,
 /// radio options, and nested submenus.
 pub data MenuItem {
-    MenuAction {
-        menuLabel: String,
-        menuIconSpec: Option IconSpec,
-        menuShortcutText: String,
-        menuIsDisabled: Bool,
-        menuIsDanger: Bool,
-        menuItemTestId: String,
-        menuOnSelect: () -> Void,
-    },
-    MenuDivider,
-    MenuLabel(String),
-    MenuCheckbox {
-        menuLabel: String,
-        menuIconSpec: Option IconSpec,
-        menuShortcutText: String,
-        menuIsDisabled: Bool,
-        menuChecked: () -> Bool,
-        menuItemTestId: String,
-        menuOnToggle: () -> Void,
-    },
-    MenuRadio {
-        menuLabel: String,
-        menuIconSpec: Option IconSpec,
-        menuShortcutText: String,
-        menuIsDisabled: Bool,
-        menuSelected: () -> Bool,
-        menuItemTestId: String,
-        menuOnSelect: () -> Void,
-    },
-    MenuSubmenu {
-        menuLabel: String,
-        menuIconSpec: Option IconSpec,
-        menuIsDisabled: Bool,
-        menuItemTestId: String,
-        menuChildren: List MenuItem,
-    },
+  MenuAction {
+    menuLabel: String,
+    menuIconSpec: Option IconSpec,
+    menuShortcutText: String,
+    menuIsDisabled: Bool,
+    menuIsDanger: Bool,
+    menuItemTestId: String,
+    menuOnSelect: () -> Void,
+  },
+  MenuDivider,
+  MenuLabel(String),
+  MenuCheckbox {
+    menuLabel: String,
+    menuIconSpec: Option IconSpec,
+    menuShortcutText: String,
+    menuIsDisabled: Bool,
+    menuChecked: () -> Bool,
+    menuItemTestId: String,
+    menuOnToggle: () -> Void,
+  },
+  MenuRadio {
+    menuLabel: String,
+    menuIconSpec: Option IconSpec,
+    menuShortcutText: String,
+    menuIsDisabled: Bool,
+    menuSelected: () -> Bool,
+    menuItemTestId: String,
+    menuOnSelect: () -> Void,
+  },
+  MenuSubmenu {
+    menuLabel: String,
+    menuIconSpec: Option IconSpec,
+    menuIsDisabled: Bool,
+    menuItemTestId: String,
+    menuChildren: List MenuItem,
+  },
 }
 
 /// Standard action item inside a managed menu.
 pub def menuItem(label: String, onSelect: () -> Void): MenuItem = MenuAction {
-    menuLabel: label,
-    menuIconSpec: None,
-    menuShortcutText: "",
-    menuIsDisabled: false,
-    menuIsDanger: false,
-    menuItemTestId: "",
-    menuOnSelect: onSelect,
+  menuLabel: label,
+  menuIconSpec: None,
+  menuShortcutText: "",
+  menuIsDisabled: false,
+  menuIsDanger: false,
+  menuItemTestId: "",
+  menuOnSelect: onSelect,
 }
 
 /// Action item with a leading vector icon.
 pub def menuItemIcon(spec: IconSpec, label: String, onSelect: () -> Void): MenuItem = MenuAction {
-    menuLabel: label,
-    menuIconSpec: Some(spec),
-    menuShortcutText: "",
-    menuIsDisabled: false,
-    menuIsDanger: false,
-    menuItemTestId: "",
-    menuOnSelect: onSelect,
+  menuLabel: label,
+  menuIconSpec: Some(spec),
+  menuShortcutText: "",
+  menuIsDisabled: false,
+  menuIsDanger: false,
+  menuItemTestId: "",
+  menuOnSelect: onSelect,
 }
 
 /// Disabled action item (non-clickable, muted styling).
 pub def menuItemDisabled(label: String): MenuItem = MenuAction {
-    menuLabel: label,
-    menuIconSpec: None,
-    menuShortcutText: "",
-    menuIsDisabled: true,
-    menuIsDanger: false,
-    menuItemTestId: "",
-    menuOnSelect: () -> (),
+  menuLabel: label,
+  menuIconSpec: None,
+  menuShortcutText: "",
+  menuIsDisabled: true,
+  menuIsDanger: false,
+  menuItemTestId: "",
+  menuOnSelect: () -> (),
 }
 
 /// Destructive `Danger` action item inside a managed menu.
 pub def menuDanger(label: String, onSelect: () -> Void): MenuItem = MenuAction {
-    menuLabel: label,
-    menuIconSpec: None,
-    menuShortcutText: "",
-    menuIsDisabled: false,
-    menuIsDanger: true,
-    menuItemTestId: "",
-    menuOnSelect: onSelect,
+  menuLabel: label,
+  menuIconSpec: None,
+  menuShortcutText: "",
+  menuIsDisabled: false,
+  menuIsDanger: true,
+  menuItemTestId: "",
+  menuOnSelect: onSelect,
 }
 
 /// Destructive `Danger` action item with a leading vector icon.
 pub def menuDangerIcon(spec: IconSpec, label: String, onSelect: () -> Void): MenuItem = MenuAction {
-    menuLabel: label,
-    menuIconSpec: Some(spec),
-    menuShortcutText: "",
-    menuIsDisabled: false,
-    menuIsDanger: true,
-    menuItemTestId: "",
-    menuOnSelect: onSelect,
+  menuLabel: label,
+  menuIconSpec: Some(spec),
+  menuShortcutText: "",
+  menuIsDisabled: false,
+  menuIsDanger: true,
+  menuItemTestId: "",
+  menuOnSelect: onSelect,
 }
 
 /// Hairline separator between menu groups.
@@ -735,576 +735,576 @@ pub def menuGroupLabel(label: String): MenuItem = MenuLabel(label)
 
 /// Checkable menu item bound to `Signal Bool`.
 pub def menuCheckbox(label: String, checked: Signal Bool): MenuItem = MenuCheckbox {
-    menuLabel: label,
-    menuIconSpec: None,
-    menuShortcutText: "",
-    menuIsDisabled: false,
-    menuChecked: () -> get(checked),
-    menuItemTestId: "",
-    menuOnToggle: () -> { let _ = setEq(checked, !(peek(checked))); () },
+  menuLabel: label,
+  menuIconSpec: None,
+  menuShortcutText: "",
+  menuIsDisabled: false,
+  menuChecked: () -> get(checked),
+  menuItemTestId: "",
+  menuOnToggle: () -> { let _ = setEq(checked, !(peek(checked))); () },
 }
 
 /// Controlled checkable menu item.
 pub def menuCheckboxOn(label: String, checked: () -> Bool, onToggle: () -> Void): MenuItem = MenuCheckbox {
-    menuLabel: label,
-    menuIconSpec: None,
-    menuShortcutText: "",
-    menuIsDisabled: false,
-    menuChecked: checked,
-    menuItemTestId: "",
-    menuOnToggle: onToggle,
+  menuLabel: label,
+  menuIconSpec: None,
+  menuShortcutText: "",
+  menuIsDisabled: false,
+  menuChecked: checked,
+  menuItemTestId: "",
+  menuOnToggle: onToggle,
 }
 
 /// Radio-selectable menu item.
 pub def menuRadio(label: String, selected: () -> Bool, onSelect: () -> Void): MenuItem = MenuRadio {
-    menuLabel: label,
-    menuIconSpec: None,
-    menuShortcutText: "",
-    menuIsDisabled: false,
-    menuSelected: selected,
-    menuItemTestId: "",
-    menuOnSelect: onSelect,
+  menuLabel: label,
+  menuIconSpec: None,
+  menuShortcutText: "",
+  menuIsDisabled: false,
+  menuSelected: selected,
+  menuItemTestId: "",
+  menuOnSelect: onSelect,
 }
 
 /// Nested submenu entry opening `children` on hover, click, or `ArrowRight` / `Enter`.
 pub def menuSubmenu(label: String, children: List MenuItem): MenuItem = MenuSubmenu {
-    menuLabel: label,
-    menuIconSpec: None,
-    menuIsDisabled: false,
-    menuItemTestId: "",
-    menuChildren: children,
+  menuLabel: label,
+  menuIconSpec: None,
+  menuIsDisabled: false,
+  menuItemTestId: "",
+  menuChildren: children,
 }
 
 /// Pipeable modifier setting `disabled` on any interactive `MenuItem`.
 pub def menuDisabled(flag: Bool): MenuItem -> MenuItem = (item: MenuItem) -> match item {
-    MenuAction { menuLabel, menuIconSpec, menuShortcutText, menuIsDisabled: _, menuIsDanger, menuItemTestId, menuOnSelect } ->
-        MenuAction { menuLabel: menuLabel, menuIconSpec: menuIconSpec, menuShortcutText: menuShortcutText, menuIsDisabled: flag, menuIsDanger: menuIsDanger, menuItemTestId: menuItemTestId, menuOnSelect: menuOnSelect },
-    MenuCheckbox { menuLabel, menuIconSpec, menuShortcutText, menuIsDisabled: _, menuChecked, menuItemTestId, menuOnToggle } ->
-        MenuCheckbox { menuLabel: menuLabel, menuIconSpec: menuIconSpec, menuShortcutText: menuShortcutText, menuIsDisabled: flag, menuChecked: menuChecked, menuItemTestId: menuItemTestId, menuOnToggle: menuOnToggle },
-    MenuRadio { menuLabel, menuIconSpec, menuShortcutText, menuIsDisabled: _, menuSelected, menuItemTestId, menuOnSelect } ->
-        MenuRadio { menuLabel: menuLabel, menuIconSpec: menuIconSpec, menuShortcutText: menuShortcutText, menuIsDisabled: flag, menuSelected: menuSelected, menuItemTestId: menuItemTestId, menuOnSelect: menuOnSelect },
-    MenuSubmenu { menuLabel, menuIconSpec, menuIsDisabled: _, menuItemTestId, menuChildren } ->
-        MenuSubmenu { menuLabel: menuLabel, menuIconSpec: menuIconSpec, menuIsDisabled: flag, menuItemTestId: menuItemTestId, menuChildren: menuChildren },
-    other -> other,
+  MenuAction { menuLabel, menuIconSpec, menuShortcutText, menuIsDisabled: _, menuIsDanger, menuItemTestId, menuOnSelect } ->
+    MenuAction { menuLabel: menuLabel, menuIconSpec: menuIconSpec, menuShortcutText: menuShortcutText, menuIsDisabled: flag, menuIsDanger: menuIsDanger, menuItemTestId: menuItemTestId, menuOnSelect: menuOnSelect },
+  MenuCheckbox { menuLabel, menuIconSpec, menuShortcutText, menuIsDisabled: _, menuChecked, menuItemTestId, menuOnToggle } ->
+    MenuCheckbox { menuLabel: menuLabel, menuIconSpec: menuIconSpec, menuShortcutText: menuShortcutText, menuIsDisabled: flag, menuChecked: menuChecked, menuItemTestId: menuItemTestId, menuOnToggle: menuOnToggle },
+  MenuRadio { menuLabel, menuIconSpec, menuShortcutText, menuIsDisabled: _, menuSelected, menuItemTestId, menuOnSelect } ->
+    MenuRadio { menuLabel: menuLabel, menuIconSpec: menuIconSpec, menuShortcutText: menuShortcutText, menuIsDisabled: flag, menuSelected: menuSelected, menuItemTestId: menuItemTestId, menuOnSelect: menuOnSelect },
+  MenuSubmenu { menuLabel, menuIconSpec, menuIsDisabled: _, menuItemTestId, menuChildren } ->
+    MenuSubmenu { menuLabel: menuLabel, menuIconSpec: menuIconSpec, menuIsDisabled: flag, menuItemTestId: menuItemTestId, menuChildren: menuChildren },
+  other -> other,
 }
 
 /// Pipeable modifier setting a trailing keyboard shortcut hint on a `MenuItem`.
 pub def menuShortcut(s: String): MenuItem -> MenuItem = (item: MenuItem) -> match item {
-    MenuAction { menuLabel, menuIconSpec, menuShortcutText: _, menuIsDisabled, menuIsDanger, menuItemTestId, menuOnSelect } ->
-        MenuAction { menuLabel: menuLabel, menuIconSpec: menuIconSpec, menuShortcutText: s, menuIsDisabled: menuIsDisabled, menuIsDanger: menuIsDanger, menuItemTestId: menuItemTestId, menuOnSelect: menuOnSelect },
-    MenuCheckbox { menuLabel, menuIconSpec, menuShortcutText: _, menuIsDisabled, menuChecked, menuItemTestId, menuOnToggle } ->
-        MenuCheckbox { menuLabel: menuLabel, menuIconSpec: menuIconSpec, menuShortcutText: s, menuIsDisabled: menuIsDisabled, menuChecked: menuChecked, menuItemTestId: menuItemTestId, menuOnToggle: menuOnToggle },
-    MenuRadio { menuLabel, menuIconSpec, menuShortcutText: _, menuIsDisabled, menuSelected, menuItemTestId, menuOnSelect } ->
-        MenuRadio { menuLabel: menuLabel, menuIconSpec: menuIconSpec, menuShortcutText: s, menuIsDisabled: menuIsDisabled, menuSelected: menuSelected, menuItemTestId: menuItemTestId, menuOnSelect: menuOnSelect },
-    other -> other,
+  MenuAction { menuLabel, menuIconSpec, menuShortcutText: _, menuIsDisabled, menuIsDanger, menuItemTestId, menuOnSelect } ->
+    MenuAction { menuLabel: menuLabel, menuIconSpec: menuIconSpec, menuShortcutText: s, menuIsDisabled: menuIsDisabled, menuIsDanger: menuIsDanger, menuItemTestId: menuItemTestId, menuOnSelect: menuOnSelect },
+  MenuCheckbox { menuLabel, menuIconSpec, menuShortcutText: _, menuIsDisabled, menuChecked, menuItemTestId, menuOnToggle } ->
+    MenuCheckbox { menuLabel: menuLabel, menuIconSpec: menuIconSpec, menuShortcutText: s, menuIsDisabled: menuIsDisabled, menuChecked: menuChecked, menuItemTestId: menuItemTestId, menuOnToggle: menuOnToggle },
+  MenuRadio { menuLabel, menuIconSpec, menuShortcutText: _, menuIsDisabled, menuSelected, menuItemTestId, menuOnSelect } ->
+    MenuRadio { menuLabel: menuLabel, menuIconSpec: menuIconSpec, menuShortcutText: s, menuIsDisabled: menuIsDisabled, menuSelected: menuSelected, menuItemTestId: menuItemTestId, menuOnSelect: menuOnSelect },
+  other -> other,
 }
 
 /// Pipeable modifier setting a leading icon on a `MenuItem`.
 pub def menuIcon(spec: IconSpec): MenuItem -> MenuItem = (item: MenuItem) -> match item {
-    MenuAction { menuLabel, menuIconSpec: _, menuShortcutText, menuIsDisabled, menuIsDanger, menuItemTestId, menuOnSelect } ->
-        MenuAction { menuLabel: menuLabel, menuIconSpec: Some(spec), menuShortcutText: menuShortcutText, menuIsDisabled: menuIsDisabled, menuIsDanger: menuIsDanger, menuItemTestId: menuItemTestId, menuOnSelect: menuOnSelect },
-    MenuCheckbox { menuLabel, menuIconSpec: _, menuShortcutText, menuIsDisabled, menuChecked, menuItemTestId, menuOnToggle } ->
-        MenuCheckbox { menuLabel: menuLabel, menuIconSpec: Some(spec), menuShortcutText: menuShortcutText, menuIsDisabled: menuIsDisabled, menuChecked: menuChecked, menuItemTestId: menuItemTestId, menuOnToggle: menuOnToggle },
-    MenuRadio { menuLabel, menuIconSpec: _, menuShortcutText, menuIsDisabled, menuSelected, menuItemTestId, menuOnSelect } ->
-        MenuRadio { menuLabel: menuLabel, menuIconSpec: Some(spec), menuShortcutText: menuShortcutText, menuIsDisabled: menuIsDisabled, menuSelected: menuSelected, menuItemTestId: menuItemTestId, menuOnSelect: menuOnSelect },
-    MenuSubmenu { menuLabel, menuIconSpec: _, menuIsDisabled, menuItemTestId, menuChildren } ->
-        MenuSubmenu { menuLabel: menuLabel, menuIconSpec: Some(spec), menuIsDisabled: menuIsDisabled, menuItemTestId: menuItemTestId, menuChildren: menuChildren },
-    other -> other,
+  MenuAction { menuLabel, menuIconSpec: _, menuShortcutText, menuIsDisabled, menuIsDanger, menuItemTestId, menuOnSelect } ->
+    MenuAction { menuLabel: menuLabel, menuIconSpec: Some(spec), menuShortcutText: menuShortcutText, menuIsDisabled: menuIsDisabled, menuIsDanger: menuIsDanger, menuItemTestId: menuItemTestId, menuOnSelect: menuOnSelect },
+  MenuCheckbox { menuLabel, menuIconSpec: _, menuShortcutText, menuIsDisabled, menuChecked, menuItemTestId, menuOnToggle } ->
+    MenuCheckbox { menuLabel: menuLabel, menuIconSpec: Some(spec), menuShortcutText: menuShortcutText, menuIsDisabled: menuIsDisabled, menuChecked: menuChecked, menuItemTestId: menuItemTestId, menuOnToggle: menuOnToggle },
+  MenuRadio { menuLabel, menuIconSpec: _, menuShortcutText, menuIsDisabled, menuSelected, menuItemTestId, menuOnSelect } ->
+    MenuRadio { menuLabel: menuLabel, menuIconSpec: Some(spec), menuShortcutText: menuShortcutText, menuIsDisabled: menuIsDisabled, menuSelected: menuSelected, menuItemTestId: menuItemTestId, menuOnSelect: menuOnSelect },
+  MenuSubmenu { menuLabel, menuIconSpec: _, menuIsDisabled, menuItemTestId, menuChildren } ->
+    MenuSubmenu { menuLabel: menuLabel, menuIconSpec: Some(spec), menuIsDisabled: menuIsDisabled, menuItemTestId: menuItemTestId, menuChildren: menuChildren },
+  other -> other,
 }
 
 /// Pipeable modifier setting `testId` on a `MenuItem`.
 pub def menuTestId(tid: String): MenuItem -> MenuItem = (item: MenuItem) -> match item {
-    MenuAction { menuLabel, menuIconSpec, menuShortcutText, menuIsDisabled, menuIsDanger, menuItemTestId: _, menuOnSelect } ->
-        MenuAction { menuLabel: menuLabel, menuIconSpec: menuIconSpec, menuShortcutText: menuShortcutText, menuIsDisabled: menuIsDisabled, menuIsDanger: menuIsDanger, menuItemTestId: tid, menuOnSelect: menuOnSelect },
-    MenuCheckbox { menuLabel, menuIconSpec, menuShortcutText, menuIsDisabled, menuChecked, menuItemTestId: _, menuOnToggle } ->
-        MenuCheckbox { menuLabel: menuLabel, menuIconSpec: menuIconSpec, menuShortcutText: menuShortcutText, menuIsDisabled: menuIsDisabled, menuChecked: menuChecked, menuItemTestId: tid, menuOnToggle: menuOnToggle },
-    MenuRadio { menuLabel, menuIconSpec, menuShortcutText, menuIsDisabled, menuSelected, menuItemTestId: _, menuOnSelect } ->
-        MenuRadio { menuLabel: menuLabel, menuIconSpec: menuIconSpec, menuShortcutText: menuShortcutText, menuIsDisabled: menuIsDisabled, menuSelected: menuSelected, menuItemTestId: tid, menuOnSelect: menuOnSelect },
-    MenuSubmenu { menuLabel, menuIconSpec, menuIsDisabled, menuItemTestId: _, menuChildren } ->
-        MenuSubmenu { menuLabel: menuLabel, menuIconSpec: menuIconSpec, menuIsDisabled: menuIsDisabled, menuItemTestId: tid, menuChildren: menuChildren },
-    other -> other,
+  MenuAction { menuLabel, menuIconSpec, menuShortcutText, menuIsDisabled, menuIsDanger, menuItemTestId: _, menuOnSelect } ->
+    MenuAction { menuLabel: menuLabel, menuIconSpec: menuIconSpec, menuShortcutText: menuShortcutText, menuIsDisabled: menuIsDisabled, menuIsDanger: menuIsDanger, menuItemTestId: tid, menuOnSelect: menuOnSelect },
+  MenuCheckbox { menuLabel, menuIconSpec, menuShortcutText, menuIsDisabled, menuChecked, menuItemTestId: _, menuOnToggle } ->
+    MenuCheckbox { menuLabel: menuLabel, menuIconSpec: menuIconSpec, menuShortcutText: menuShortcutText, menuIsDisabled: menuIsDisabled, menuChecked: menuChecked, menuItemTestId: tid, menuOnToggle: menuOnToggle },
+  MenuRadio { menuLabel, menuIconSpec, menuShortcutText, menuIsDisabled, menuSelected, menuItemTestId: _, menuOnSelect } ->
+    MenuRadio { menuLabel: menuLabel, menuIconSpec: menuIconSpec, menuShortcutText: menuShortcutText, menuIsDisabled: menuIsDisabled, menuSelected: menuSelected, menuItemTestId: tid, menuOnSelect: menuOnSelect },
+  MenuSubmenu { menuLabel, menuIconSpec, menuIsDisabled, menuItemTestId: _, menuChildren } ->
+    MenuSubmenu { menuLabel: menuLabel, menuIconSpec: menuIconSpec, menuIsDisabled: menuIsDisabled, menuItemTestId: tid, menuChildren: menuChildren },
+  other -> other,
 }
 
 // Pure Menu Activation & Roving Navigation Helpers
 
 /// Spec-First verified gate: only non-disabled interactive items may be highlighted or activated.
 pub verified def menuCanActivate(isInteractive: Bool, isDisabled: Bool): Bool
-    ensures ok -> (ok <==> (isInteractive && !isDisabled))
+  ensures ok -> (ok <==> (isInteractive && !isDisabled))
 = isInteractive && !isDisabled
 
 /// Whether `item` is an interactive menu entry (action, checkbox, radio, or submenu).
 pub def menuItemIsInteractive(item: MenuItem): Bool = match item {
-    MenuDivider -> false,
-    MenuLabel(_) -> false,
-    _ -> true,
+  MenuDivider -> false,
+  MenuLabel(_) -> false,
+  _ -> true,
 }
 
 /// Whether `item` is currently enabled (interactive and not disabled).
 pub def menuItemEnabled(item: MenuItem): Bool = match item {
-    MenuAction { menuLabel: _, menuIconSpec: _, menuShortcutText: _, menuIsDisabled, menuIsDanger: _, menuItemTestId: _, menuOnSelect: _ } -> menuCanActivate(true, menuIsDisabled),
-    MenuCheckbox { menuLabel: _, menuIconSpec: _, menuShortcutText: _, menuIsDisabled, menuChecked: _, menuItemTestId: _, menuOnToggle: _ } -> menuCanActivate(true, menuIsDisabled),
-    MenuRadio { menuLabel: _, menuIconSpec: _, menuShortcutText: _, menuIsDisabled, menuSelected: _, menuItemTestId: _, menuOnSelect: _ } -> menuCanActivate(true, menuIsDisabled),
-    MenuSubmenu { menuLabel: _, menuIconSpec: _, menuIsDisabled, menuItemTestId: _, menuChildren: _ } -> menuCanActivate(true, menuIsDisabled),
-    MenuDivider -> false,
-    MenuLabel(_) -> false,
+  MenuAction { menuLabel: _, menuIconSpec: _, menuShortcutText: _, menuIsDisabled, menuIsDanger: _, menuItemTestId: _, menuOnSelect: _ } -> menuCanActivate(true, menuIsDisabled),
+  MenuCheckbox { menuLabel: _, menuIconSpec: _, menuShortcutText: _, menuIsDisabled, menuChecked: _, menuItemTestId: _, menuOnToggle: _ } -> menuCanActivate(true, menuIsDisabled),
+  MenuRadio { menuLabel: _, menuIconSpec: _, menuShortcutText: _, menuIsDisabled, menuSelected: _, menuItemTestId: _, menuOnSelect: _ } -> menuCanActivate(true, menuIsDisabled),
+  MenuSubmenu { menuLabel: _, menuIconSpec: _, menuIsDisabled, menuItemTestId: _, menuChildren: _ } -> menuCanActivate(true, menuIsDisabled),
+  MenuDivider -> false,
+  MenuLabel(_) -> false,
 }
 
 def menuEnabledAt(items: List MenuItem, idx: Int): Bool = match lookup(items, idx) {
-    Some(it) -> menuItemEnabled(it),
-    None -> false,
+  Some(it) -> menuItemEnabled(it),
+  None -> false,
 }
 
 /// Return the index of the first enabled interactive item in `items`, or `-1` if none.
 pub def menuFirstInteractive(items: List MenuItem): Int = {
-    let n = len(items);
-    match rovingFindEnabled(-1, n, RovingForward, RovingClamp, idx -> menuEnabledAt(items, idx)) {
-        Some(i) -> i,
-        None -> -1,
-    }
+  let n = len(items);
+  match rovingFindEnabled(-1, n, RovingForward, RovingClamp, idx -> menuEnabledAt(items, idx)) {
+    Some(i) -> i,
+    None -> -1,
+  }
 }
 
 /// Navigate a menu item list using the verified `carafe_ui.a11y.rovingHandleKey` kernel.
 /// Automatically skips dividers, group labels, and disabled items with vertical wrapping.
 pub def menuNavigate(items: List MenuItem, cur: Int, key: String): Option Int =
-    rovingHandleKey(
-        RovingVertical,
-        RovingWrap,
-        cur,
-        len(items),
-        idx -> menuEnabledAt(items, idx),
-        key
-    )
+  rovingHandleKey(
+    RovingVertical,
+    RovingWrap,
+    cur,
+    len(items),
+    idx -> menuEnabledAt(items, idx),
+    key
+  )
 
 /// Reusable confirmation card body (pure L1 DSL) shared by modals and anchored popovers.
 pub def confirmCardView(
-    titleFn: () -> String,
-    msgFn: () -> String,
-    cancelLblFn: () -> String,
-    onCancel: () -> Void,
-    cancelTid: String,
-    confirmLblFn: () -> String,
-    onConfirm: () -> Void,
-    confirmDanger: Bool,
-    confirmTid: String
-): View / {Build, Env} = {
-    let cancel0 = intoView(carafe_ui.ui.buttonDyn(cancelLblFn, onCancel) |> ghost);
-    let cancelBtn = if (strLen(cancelTid) > 0) cancel0 |> testId(cancelTid) else cancel0;
-    let ok0 = if (confirmDanger) {
-        intoView(carafe_ui.ui.buttonDyn(confirmLblFn, onConfirm) |> danger)
-    } else {
-        intoView(carafe_ui.ui.buttonDyn(confirmLblFn, onConfirm) |> primary)
-    };
-    let okBtn = if (strLen(confirmTid) > 0) ok0 |> testId(confirmTid) else ok0;
-    let titleView = carafe.dsl.when(() -> strLen(titleFn()) > 0, () ->
-        dslText(titleFn)
-            |> fillW
-            |> wrap
-            |> size(15.5)
-            |> weight(600)
-            |> ink(T.ink)
-    );
-    let msgView = carafe.dsl.when(() -> strLen(msgFn()) > 0, () ->
-        dslText(msgFn)
-            |> fillW
-            |> wrap
-            |> size(13.0)
-            |> lineHeight(1.48)
-            |> ink(T.inkMuted)
-    );
-    dslCol([
-        titleView,
-        msgView,
-        dslRow([carafe.dsl.spacer(), cancelBtn, okBtn])
-            |> fillW
-            |> gap(8.0)
-            |> alignMid
-            |> justifyEnd
-            |> padTRBL(4.0, 0.0, 0.0, 0.0),
-    ])
-        |> fillW
-        |> gap(10.0)
-        |> alignStretch
-        |> ariaRole("alertdialog")
+  titleFn: () -> String,
+  msgFn: () -> String,
+  cancelLblFn: () -> String,
+  onCancel: () -> Void,
+  cancelTid: String,
+  confirmLblFn: () -> String,
+  onConfirm: () -> Void,
+  confirmDanger: Bool,
+  confirmTid: String
+): View / { Build, Env } = {
+  let cancel0 = intoView(carafe_ui.ui.buttonDyn(cancelLblFn, onCancel) |> ghost);
+  let cancelBtn = if (strLen(cancelTid) > 0) cancel0 |> testId(cancelTid) else cancel0;
+  let ok0 = if (confirmDanger) {
+    intoView(carafe_ui.ui.buttonDyn(confirmLblFn, onConfirm) |> danger)
+  } else {
+    intoView(carafe_ui.ui.buttonDyn(confirmLblFn, onConfirm) |> primary)
+  };
+  let okBtn = if (strLen(confirmTid) > 0) ok0 |> testId(confirmTid) else ok0;
+  let titleView = carafe.dsl.when(() -> strLen(titleFn()) > 0, () ->
+    dslText(titleFn)
+    |> fillW
+    |> wrap
+    |> size(15.5)
+    |> weight(600)
+    |> ink(T.ink)
+  );
+  let msgView = carafe.dsl.when(() -> strLen(msgFn()) > 0, () ->
+    dslText(msgFn)
+    |> fillW
+    |> wrap
+    |> size(13.0)
+    |> lineHeight(1.48)
+    |> ink(T.inkMuted)
+  );
+  dslCol([
+    titleView,
+    msgView,
+    dslRow([carafe.dsl.spacer(), cancelBtn, okBtn])
+    |> fillW
+    |> gap(8.0)
+    |> alignMid
+    |> justifyEnd
+    |> padTRBL(4.0, 0.0, 0.0, 0.0),
+  ])
+    |> fillW
+    |> gap(10.0)
+    |> alignStretch
+    |> ariaRole("alertdialog")
 }
 
 /// Reusable pure-L1-DSL vertical list renderer for `List MenuItem` inside custom popovers or sheets.
 pub def menuItemsView(
-    items: List MenuItem,
-    close: () -> Void,
-    closeOnSelect: Bool
-): View / {Build, Env} = {
-    let rows = buildList(() -> {
-        for item in items {
-            match item {
-                MenuDivider -> emit(
-                    dslCol([dslEmptyBox() |> fillW |> height(1.0) |> bg(T.lineSubtle)])
-                        |> fillW |> padXY(8.0, 4.0)
-                ),
-                MenuLabel(lbl) -> emit(
-                    dslRow([
-                        dslText(lbl) |> maxLines(1) |> size(T.fontXs) |> weight(600) |> ink(T.inkSubtle),
-                    ]) |> fillW |> padXY(10.0, 4.0) |> alignMid
-                ),
-                MenuAction { menuLabel, menuIconSpec, menuShortcutText, menuIsDisabled, menuIsDanger, menuItemTestId, menuOnSelect } -> {
-                    let fgTok = tok(th ->
-                        if (menuIsDisabled) th.colors.inkSubtle
-                        else if (menuIsDanger) th.surfaces.dangerInk
-                        else th.colors.ink
-                    );
-                    let icTok = tok(th ->
-                        if (menuIsDisabled) th.colors.inkSubtle
-                        else if (menuIsDanger) th.surfaces.dangerInk
-                        else th.colors.inkMuted
-                    );
-                    let r0 = dslRow([
-                        match menuIconSpec {
-                            Some(ic) -> icon(ic) |> iconSize(14.5) |> ink(icTok),
-                            None -> dslEmpty(),
-                        },
-                        dslText(menuLabel)
-                            |> growW(1.0) |> minWidth(0.0) |> maxLines(1)
-                            |> size(T.fontSm) |> weight(500) |> ink(fgTok),
-                        if (strLen(menuShortcutText) > 0)
-                            dslText(menuShortcutText) |> maxLines(1) |> size(T.fontXs) |> ink(T.inkSubtle)
-                        else dslEmpty(),
-                    ])
-                        |> fillW |> height(T.menuItemH) |> padXY(10.0, 0.0) |> gap(9.0) |> alignMid
-                        |> radius(T.panelInnerRadius);
-                    let r1 = if (menuIsDisabled) {
-                        r0 |> opacity(0.55)
-                    } else {
-                        r0
-                            |> hoverBg(tok(th -> if (menuIsDanger) th.surfaces.dangerSoft else th.colors.surfaceHover))
-                            |> activeBg(tok(th -> if (menuIsDanger) th.surfaces.dangerBorder else th.colors.surfaceActive))
-                            |> cursor(CursorPointer)
-                            |> onClick(() -> {
-                                if (closeOnSelect) { close() };
-                                menuOnSelect()
-                            })
-                    };
-                    let r2 = r1 |> ariaRole("menuitem");
-                    emit(if (strLen(menuItemTestId) > 0) r2 |> testId(menuItemTestId) else r2)
-                },
-                MenuCheckbox { menuLabel, menuIconSpec: _, menuShortcutText: _, menuIsDisabled, menuChecked, menuItemTestId, menuOnToggle } -> {
-                    let fgTok = tok(th -> if (menuIsDisabled) th.colors.inkSubtle else th.colors.ink);
-                    let r0 = dslRow([
-                        dslText(menuLabel) |> growW(1.0) |> minWidth(0.0) |> maxLines(1) |> size(T.fontSm) |> weight(500) |> ink(fgTok),
-                        carafe.dsl.when(menuChecked, () -> icon(iconCheck()) |> iconSize(13.0) |> ink(T.ink)),
-                    ])
-                        |> fillW |> height(T.menuItemH) |> padXY(10.0, 0.0) |> gap(9.0) |> alignMid |> radius(T.panelInnerRadius);
-                    let r1 = if (menuIsDisabled) r0 |> opacity(0.55)
-                        else r0 |> hoverBg(T.surfaceHover) |> activeBg(T.surfaceActive) |> cursor(CursorPointer) |> onClick(menuOnToggle);
-                    let r2 = r1 |> ariaRole("menuitemcheckbox") |> ariaChecked(menuChecked);
-                    emit(if (strLen(menuItemTestId) > 0) r2 |> testId(menuItemTestId) else r2)
-                },
-                MenuRadio { menuLabel, menuIconSpec: _, menuShortcutText: _, menuIsDisabled, menuSelected, menuItemTestId, menuOnSelect } -> {
-                    let fgTok = tok(th -> if (menuIsDisabled) th.colors.inkSubtle else th.colors.ink);
-                    let r0 = dslRow([
-                        dslText(menuLabel) |> growW(1.0) |> minWidth(0.0) |> maxLines(1) |> size(T.fontSm) |> weight(500) |> ink(fgTok),
-                        carafe.dsl.when(menuSelected, () -> icon(iconCheck()) |> iconSize(13.0) |> ink(T.ink)),
-                    ])
-                        |> fillW |> height(T.menuItemH) |> padXY(10.0, 0.0) |> gap(9.0) |> alignMid |> radius(T.panelInnerRadius);
-                    let r1 = if (menuIsDisabled) r0 |> opacity(0.55)
-                        else r0 |> hoverBg(T.surfaceHover) |> activeBg(T.surfaceActive) |> cursor(CursorPointer) |> onClick(() -> {
-                            if (closeOnSelect) { close() };
-                            menuOnSelect()
-                        });
-                    let r2 = r1 |> ariaRole("menuitemradio") |> ariaSelected(menuSelected);
-                    emit(if (strLen(menuItemTestId) > 0) r2 |> testId(menuItemTestId) else r2)
-                },
-                _ -> (),
-            }
-        }
-    });
-    dslCol(rows) |> fillW |> gap(1.0) |> alignStretch |> ariaRole("menu")
+  items: List MenuItem,
+  close: () -> Void,
+  closeOnSelect: Bool
+): View / { Build, Env } = {
+  let rows = buildList(() -> {
+    for item in items {
+      match item {
+        MenuDivider -> emit(
+          dslCol([dslEmptyBox() |> fillW |> height(1.0) |> bg(T.lineSubtle)])
+          |> fillW |> padXY(8.0, 4.0)
+        ),
+        MenuLabel(lbl) -> emit(
+          dslRow([
+            dslText(lbl) |> maxLines(1) |> size(T.fontXs) |> weight(600) |> ink(T.inkSubtle),
+          ]) |> fillW |> padXY(10.0, 4.0) |> alignMid
+        ),
+        MenuAction { menuLabel, menuIconSpec, menuShortcutText, menuIsDisabled, menuIsDanger, menuItemTestId, menuOnSelect } -> {
+          let fgTok = tok(th ->
+            if (menuIsDisabled) th.colors.inkSubtle
+            else if (menuIsDanger) th.surfaces.dangerInk
+            else th.colors.ink
+          );
+          let icTok = tok(th ->
+            if (menuIsDisabled) th.colors.inkSubtle
+            else if (menuIsDanger) th.surfaces.dangerInk
+            else th.colors.inkMuted
+          );
+          let r0 = dslRow([
+            match menuIconSpec {
+              Some(ic) -> icon(ic) |> iconSize(14.5) |> ink(icTok),
+              None -> dslEmpty(),
+            },
+            dslText(menuLabel)
+            |> growW(1.0) |> minWidth(0.0) |> maxLines(1)
+            |> size(T.fontSm) |> weight(500) |> ink(fgTok),
+            if (strLen(menuShortcutText) > 0)
+              dslText(menuShortcutText) |> maxLines(1) |> size(T.fontXs) |> ink(T.inkSubtle)
+            else dslEmpty(),
+          ])
+            |> fillW |> height(T.menuItemH) |> padXY(10.0, 0.0) |> gap(9.0) |> alignMid
+            |> radius(T.panelInnerRadius);
+          let r1 = if (menuIsDisabled) {
+            r0 |> opacity(0.55)
+          } else {
+            r0
+              |> hoverBg(tok(th -> if (menuIsDanger) th.surfaces.dangerSoft else th.colors.surfaceHover))
+              |> activeBg(tok(th -> if (menuIsDanger) th.surfaces.dangerBorder else th.colors.surfaceActive))
+              |> cursor(CursorPointer)
+              |> onClick(() -> {
+                if (closeOnSelect) { close() };
+                menuOnSelect()
+              })
+          };
+          let r2 = r1 |> ariaRole("menuitem");
+          emit(if (strLen(menuItemTestId) > 0) r2 |> testId(menuItemTestId) else r2)
+        },
+        MenuCheckbox { menuLabel, menuIconSpec: _, menuShortcutText: _, menuIsDisabled, menuChecked, menuItemTestId, menuOnToggle } -> {
+          let fgTok = tok(th -> if (menuIsDisabled) th.colors.inkSubtle else th.colors.ink);
+          let r0 = dslRow([
+            dslText(menuLabel) |> growW(1.0) |> minWidth(0.0) |> maxLines(1) |> size(T.fontSm) |> weight(500) |> ink(fgTok),
+            carafe.dsl.when(menuChecked, () -> icon(iconCheck()) |> iconSize(13.0) |> ink(T.ink)),
+          ])
+            |> fillW |> height(T.menuItemH) |> padXY(10.0, 0.0) |> gap(9.0) |> alignMid |> radius(T.panelInnerRadius);
+          let r1 = if (menuIsDisabled) r0 |> opacity(0.55)
+            else r0 |> hoverBg(T.surfaceHover) |> activeBg(T.surfaceActive) |> cursor(CursorPointer) |> onClick(menuOnToggle);
+          let r2 = r1 |> ariaRole("menuitemcheckbox") |> ariaChecked(menuChecked);
+          emit(if (strLen(menuItemTestId) > 0) r2 |> testId(menuItemTestId) else r2)
+        },
+        MenuRadio { menuLabel, menuIconSpec: _, menuShortcutText: _, menuIsDisabled, menuSelected, menuItemTestId, menuOnSelect } -> {
+          let fgTok = tok(th -> if (menuIsDisabled) th.colors.inkSubtle else th.colors.ink);
+          let r0 = dslRow([
+            dslText(menuLabel) |> growW(1.0) |> minWidth(0.0) |> maxLines(1) |> size(T.fontSm) |> weight(500) |> ink(fgTok),
+            carafe.dsl.when(menuSelected, () -> icon(iconCheck()) |> iconSize(13.0) |> ink(T.ink)),
+          ])
+            |> fillW |> height(T.menuItemH) |> padXY(10.0, 0.0) |> gap(9.0) |> alignMid |> radius(T.panelInnerRadius);
+          let r1 = if (menuIsDisabled) r0 |> opacity(0.55)
+            else r0 |> hoverBg(T.surfaceHover) |> activeBg(T.surfaceActive) |> cursor(CursorPointer) |> onClick(() -> {
+              if (closeOnSelect) { close() };
+              menuOnSelect()
+            });
+          let r2 = r1 |> ariaRole("menuitemradio") |> ariaSelected(menuSelected);
+          emit(if (strLen(menuItemTestId) > 0) r2 |> testId(menuItemTestId) else r2)
+        },
+        _ -> (),
+      }
+    }
+  });
+  dslCol(rows) |> fillW |> gap(1.0) |> alignStretch |> ariaRole("menu")
 }
 
 // Shared Interactive Menu Panel Renderer (DSL)
 
 def buildMenuPanel(
-    items: List MenuItem,
-    close: () -> Void,
-    closeOnSelect: Bool,
-    activeIdx: Signal Int,
-    subItemsOpt: Cell (Option (String, List MenuItem)),
-    subLabelSig: Signal String,
-    subActiveIdx: Signal Int,
-    panelTid: String,
-    maxPanelH: Float
-): View / {Build, Env} = {
-    let curItems = () -> match @subItemsOpt {
-        Some((_, kids)) -> kids,
-        None -> items,
-    };
-    let getActive = () -> if (strLen(get(subLabelSig)) > 0) get(subActiveIdx) else get(activeIdx);
-    let setActive = (idx: Int) -> match @subItemsOpt {
-        Some(_) -> { let _ = setEq(subActiveIdx, idx); () },
-        None -> { let _ = setEq(activeIdx, idx); () },
-    };
-    let openSub = (lbl: String, kids: List MenuItem) -> {
-        subItemsOpt <- Some((lbl, kids));
-        let _ = setEq(subActiveIdx, menuFirstInteractive(kids));
-        let _ = setEq(subLabelSig, lbl);
-        ()
-    };
-    let closeSub = () -> {
-        subItemsOpt <- None;
-        let _ = setEq(subLabelSig, "");
-        ()
-    };
-    let activateItem = (item: MenuItem) -> match item {
-        MenuAction { menuLabel: _, menuIconSpec: _, menuShortcutText: _, menuIsDisabled, menuIsDanger: _, menuItemTestId: _, menuOnSelect } -> {
-            if (menuCanActivate(true, menuIsDisabled)) {
-                menuOnSelect();
-                if (closeOnSelect) { close() }
-            }
+  items: List MenuItem,
+  close: () -> Void,
+  closeOnSelect: Bool,
+  activeIdx: Signal Int,
+  subItemsOpt: Cell (Option (String, List MenuItem)),
+  subLabelSig: Signal String,
+  subActiveIdx: Signal Int,
+  panelTid: String,
+  maxPanelH: Float
+): View / { Build, Env } = {
+  let curItems = () -> match @subItemsOpt {
+    Some((_, kids)) -> kids,
+    None -> items,
+  };
+  let getActive = () -> if (strLen(get(subLabelSig)) > 0) get(subActiveIdx) else get(activeIdx);
+  let setActive = (idx: Int) -> match @subItemsOpt {
+    Some(_) -> { let _ = setEq(subActiveIdx, idx); () },
+    None -> { let _ = setEq(activeIdx, idx); () },
+  };
+  let openSub = (lbl: String, kids: List MenuItem) -> {
+    subItemsOpt <- Some((lbl, kids));
+    let _ = setEq(subActiveIdx, menuFirstInteractive(kids));
+    let _ = setEq(subLabelSig, lbl);
+    ()
+  };
+  let closeSub = () -> {
+    subItemsOpt <- None;
+    let _ = setEq(subLabelSig, "");
+    ()
+  };
+  let activateItem = (item: MenuItem) -> match item {
+    MenuAction { menuLabel: _, menuIconSpec: _, menuShortcutText: _, menuIsDisabled, menuIsDanger: _, menuItemTestId: _, menuOnSelect } -> {
+      if (menuCanActivate(true, menuIsDisabled)) {
+        menuOnSelect();
+        if (closeOnSelect) { close() }
+      }
+    },
+    MenuCheckbox { menuLabel: _, menuIconSpec: _, menuShortcutText: _, menuIsDisabled, menuChecked: _, menuItemTestId: _, menuOnToggle } -> {
+      if (menuCanActivate(true, menuIsDisabled)) {
+        menuOnToggle()
+      }
+    },
+    MenuRadio { menuLabel: _, menuIconSpec: _, menuShortcutText: _, menuIsDisabled, menuSelected: _, menuItemTestId: _, menuOnSelect } -> {
+      if (menuCanActivate(true, menuIsDisabled)) {
+        menuOnSelect();
+        if (closeOnSelect) { close() }
+      }
+    },
+    MenuSubmenu { menuLabel, menuIconSpec: _, menuIsDisabled, menuItemTestId: _, menuChildren } -> {
+      if (menuCanActivate(true, menuIsDisabled)) {
+        openSub(menuLabel, menuChildren)
+      }
+    },
+    MenuDivider -> (),
+    MenuLabel(_) -> (),
+  };
+  let handleMenuKey = (key: String, _shift: Bool, _cmd: Bool) -> {
+    let activeList = curItems();
+    let activeSig = match @subItemsOpt { Some(_) -> subActiveIdx, None -> activeIdx };
+    let cur = peek(activeSig);
+    if (key == "Escape") {
+      match @subItemsOpt {
+        Some(_) -> {
+          closeSub();
+          true
         },
-        MenuCheckbox { menuLabel: _, menuIconSpec: _, menuShortcutText: _, menuIsDisabled, menuChecked: _, menuItemTestId: _, menuOnToggle } -> {
-            if (menuCanActivate(true, menuIsDisabled)) {
-                menuOnToggle()
-            }
+        None -> {
+          close();
+          true
         },
-        MenuRadio { menuLabel: _, menuIconSpec: _, menuShortcutText: _, menuIsDisabled, menuSelected: _, menuItemTestId: _, menuOnSelect } -> {
-            if (menuCanActivate(true, menuIsDisabled)) {
-                menuOnSelect();
-                if (closeOnSelect) { close() }
-            }
+      }
+    } else if (key == "ArrowLeft") {
+      match @subItemsOpt {
+        Some(_) -> {
+          closeSub();
+          true
         },
-        MenuSubmenu { menuLabel, menuIconSpec: _, menuIsDisabled, menuItemTestId: _, menuChildren } -> {
-            if (menuCanActivate(true, menuIsDisabled)) {
-                openSub(menuLabel, menuChildren)
-            }
+        None -> false,
+      }
+    } else if (key == "ArrowRight") {
+      match lookup(activeList, cur) {
+        Some(MenuSubmenu { menuLabel, menuIconSpec: _, menuIsDisabled, menuItemTestId: _, menuChildren }) -> {
+          if (menuCanActivate(true, menuIsDisabled)) {
+            openSub(menuLabel, menuChildren);
+            true
+          } else false
         },
-        MenuDivider -> (),
-        MenuLabel(_) -> (),
-    };
-    let handleMenuKey = (key: String, _shift: Bool, _cmd: Bool) -> {
-        let activeList = curItems();
-        let activeSig = match @subItemsOpt { Some(_) -> subActiveIdx, None -> activeIdx };
-        let cur = peek(activeSig);
-        if (key == "Escape") {
-            match @subItemsOpt {
-                Some(_) -> {
-                    closeSub();
-                    true
-                },
-                None -> {
-                    close();
-                    true
-                },
-            }
-        } else if (key == "ArrowLeft") {
-            match @subItemsOpt {
-                Some(_) -> {
-                    closeSub();
-                    true
-                },
-                None -> false,
-            }
-        } else if (key == "ArrowRight") {
-            match lookup(activeList, cur) {
-                Some(MenuSubmenu { menuLabel, menuIconSpec: _, menuIsDisabled, menuItemTestId: _, menuChildren }) -> {
-                    if (menuCanActivate(true, menuIsDisabled)) {
-                        openSub(menuLabel, menuChildren);
-                        true
-                    } else false
-                },
-                _ -> false,
-            }
-        } else if (key == "Enter" || key == " ") {
-            match lookup(activeList, cur) {
-                Some(it) -> {
-                    if (menuItemEnabled(it)) {
-                        activateItem(it);
-                        true
-                    } else false
-                },
-                None -> false,
-            }
-        } else {
-            match menuNavigate(activeList, cur, key) {
-                Some(nextIdx) -> {
-                    let _ = setEq(activeSig, nextIdx);
-                    true
-                },
-                None -> false,
-            }
+        _ -> false,
+      }
+    } else if (key == "Enter" || key == " ") {
+      match lookup(activeList, cur) {
+        Some(it) -> {
+          if (menuItemEnabled(it)) {
+            activateItem(it);
+            true
+          } else false
+        },
+        None -> false,
+      }
+    } else {
+      match menuNavigate(activeList, cur, key) {
+        Some(nextIdx) -> {
+          let _ = setEq(activeSig, nextIdx);
+          true
+        },
+        None -> false,
+      }
+    }
+  };
+  let menuRowShell = (idx: Int, isDisabled: Bool, tid: String, withActive: Bool, onPress: () -> Void, children: List View) -> {
+    let rowBg = tok(th ->
+      if (!isDisabled && getActive() == idx) th.colors.surfaceHover
+      else transparent()
+    );
+    let r0 = dslRow(children)
+      |> fillW
+      |> height(T.menuItemH)
+      |> padXY(10.0, 0.0)
+      |> gap(8.0)
+      |> alignMid
+      |> bg(rowBg)
+      |> hoverBg(tok(th -> if (isDisabled) transparent() else th.colors.surfaceHover))
+      |> radius(T.panelInnerRadius)
+      |> cursor(if (isDisabled) CursorNotAllowed else CursorPointer)
+      |> onHover(h -> if (h && !isDisabled) setActive(idx))
+      |> onClick(onPress);
+    let r1 = if (withActive) r0 |> activeBg(tok(th -> if (isDisabled) transparent() else th.colors.surfaceActive)) else r0;
+    if (strLen(tid) > 0) r1 |> testId(tid) else r1
+  };
+  let renderItemRow = (item: MenuItem, idx: Int) -> match item {
+    MenuDivider ->
+      dslEmptyBox()
+      |> fillW
+      |> height(1.0)
+      |> padXY(0.0, 0.0)
+      |> bg(T.lineSubtle),
+    MenuLabel(lbl) ->
+      dslRow([
+        dslText(lbl)
+        |> maxLines(1)
+        |> size(T.fontXs)
+        |> weight(600)
+        |> ink(T.inkSubtle),
+      ])
+      |> fillW
+      |> padTRBL(6.0, 10.0, 3.0, 10.0)
+      |> alignMid,
+    MenuAction { menuLabel, menuIconSpec, menuShortcutText, menuIsDisabled, menuIsDanger, menuItemTestId, menuOnSelect } -> {
+      let fgTok = tok(th ->
+        if (menuIsDisabled) th.colors.inkSubtle
+        else if (menuIsDanger) th.colors.danger
+        else th.colors.ink
+      );
+      menuRowShell(idx, menuIsDisabled, menuItemTestId, true, () -> {
+        if (menuCanActivate(true, menuIsDisabled)) {
+          menuOnSelect();
+          if (closeOnSelect) { close() }
         }
-    };
-    let menuRowShell = (idx: Int, isDisabled: Bool, tid: String, withActive: Bool, onPress: () -> Void, children: List View) -> {
-        let rowBg = tok(th ->
-            if (!isDisabled && getActive() == idx) th.colors.surfaceHover
-            else transparent()
+      }, [
+        match menuIconSpec {
+          Some(ic) -> icon(ic) |> iconSize(14.5) |> ink(fgTok),
+          None -> dslEmpty(),
+        },
+        dslText(menuLabel) |> growW(1.0) |> minWidth(0.0) |> maxLines(1) |> size(T.fontSm) |> weight(400) |> ink(fgTok),
+        if (strLen(menuShortcutText) > 0)
+          dslText(menuShortcutText) |> maxLines(1) |> size(T.fontXs) |> ink(T.inkSubtle)
+        else dslEmpty(),
+      ]) |> ariaRole("menuitem")
+    },
+    MenuCheckbox { menuLabel, menuIconSpec, menuShortcutText, menuIsDisabled, menuChecked, menuItemTestId, menuOnToggle } -> {
+      let fgTok = tok(th -> if (menuIsDisabled) th.colors.inkSubtle else th.colors.ink);
+      menuRowShell(idx, menuIsDisabled, menuItemTestId, false, () -> {
+        if (menuCanActivate(true, menuIsDisabled)) menuOnToggle()
+      }, [
+        dslRow([
+          carafe.dsl.when(menuChecked, () ->
+            icon(iconCheck()) |> iconSize(13.0) |> ink(T.accent)
+          ),
+        ]) |> width(16.0) |> height(16.0) |> alignMid |> justifyMid,
+        match menuIconSpec {
+          Some(ic) -> icon(ic) |> iconSize(14.5) |> ink(fgTok),
+          None -> dslEmpty(),
+        },
+        dslText(menuLabel) |> growW(1.0) |> minWidth(0.0) |> maxLines(1) |> size(T.fontSm) |> ink(fgTok),
+        if (strLen(menuShortcutText) > 0)
+          dslText(menuShortcutText) |> maxLines(1) |> size(T.fontXs) |> ink(T.inkSubtle)
+        else dslEmpty(),
+      ]) |> ariaLabel(menuLabel) |> ariaRole("menuitemcheckbox") |> ariaChecked(menuChecked)
+    },
+    MenuRadio { menuLabel, menuIconSpec, menuShortcutText, menuIsDisabled, menuSelected, menuItemTestId, menuOnSelect } -> {
+      let fgTok = tok(th -> if (menuIsDisabled) th.colors.inkSubtle else th.colors.ink);
+      menuRowShell(idx, menuIsDisabled, menuItemTestId, false, () -> {
+        if (menuCanActivate(true, menuIsDisabled)) {
+          menuOnSelect();
+          if (closeOnSelect) { close() }
+        }
+      }, [
+        dslRow([
+          carafe.dsl.when(menuSelected, () ->
+            dslEmptyBox() |> width(6.0) |> height(6.0) |> radius(3.0) |> bg(T.accent)
+          ),
+        ]) |> width(16.0) |> height(16.0) |> alignMid |> justifyMid,
+        match menuIconSpec {
+          Some(ic) -> icon(ic) |> iconSize(14.5) |> ink(fgTok),
+          None -> dslEmpty(),
+        },
+        dslText(menuLabel) |> growW(1.0) |> minWidth(0.0) |> maxLines(1) |> size(T.fontSm) |> ink(fgTok),
+        if (strLen(menuShortcutText) > 0)
+          dslText(menuShortcutText) |> maxLines(1) |> size(T.fontXs) |> ink(T.inkSubtle)
+        else dslEmpty(),
+      ]) |> ariaLabel(menuLabel) |> ariaRole("menuitemradio") |> ariaSelected(menuSelected)
+    },
+    MenuSubmenu { menuLabel, menuIconSpec, menuIsDisabled, menuItemTestId, menuChildren } -> {
+      let fgTok = tok(th -> if (menuIsDisabled) th.colors.inkSubtle else th.colors.ink);
+      menuRowShell(idx, menuIsDisabled, menuItemTestId, false, () -> {
+        if (menuCanActivate(true, menuIsDisabled)) {
+          openSub(menuLabel, menuChildren)
+        }
+      }, [
+        match menuIconSpec {
+          Some(ic) -> icon(ic) |> iconSize(14.5) |> ink(fgTok),
+          None -> dslEmpty(),
+        },
+        dslText(menuLabel) |> growW(1.0) |> minWidth(0.0) |> maxLines(1) |> size(T.fontSm) |> ink(fgTok),
+        icon(iconChevronRight()) |> iconSize(13.5) |> ink(T.inkSubtle),
+      ]) |> ariaLabel(menuLabel) |> ariaRole("menuitem") |> ariaExpanded(() -> get(subLabelSig) == menuLabel)
+    },
+  };
+  let renderList = (list: List MenuItem, inSubmenu: Bool) -> {
+    let rows = buildList(() -> {
+      if (inSubmenu) {
+        emit(
+          dslRow([
+            icon(iconChevronLeft()) |> iconSize(13.5) |> ink(T.inkMuted),
+            dslText("Back")
+            |> maxLines(1)
+            |> size(T.fontSm)
+            |> weight(600)
+            |> ink(T.inkMuted),
+          ])
+          |> fillW
+          |> height(T.menuItemH)
+          |> padXY(10.0, 0.0)
+          |> gap(5.0)
+          |> alignMid
+          |> hoverBg(T.surfaceHover)
+          |> radius(T.panelInnerRadius)
+          |> cursor(CursorPointer)
+          |> onClick(closeSub)
+          |> testId("ui-menu-back")
         );
-        let r0 = dslRow(children)
-            |> fillW
-            |> height(T.menuItemH)
-            |> padXY(10.0, 0.0)
-            |> gap(8.0)
-            |> alignMid
-            |> bg(rowBg)
-            |> hoverBg(tok(th -> if (isDisabled) transparent() else th.colors.surfaceHover))
-            |> radius(T.panelInnerRadius)
-            |> cursor(if (isDisabled) CursorNotAllowed else CursorPointer)
-            |> onHover(h -> if (h && !isDisabled) setActive(idx))
-            |> onClick(onPress);
-        let r1 = if (withActive) r0 |> activeBg(tok(th -> if (isDisabled) transparent() else th.colors.surfaceActive)) else r0;
-        if (strLen(tid) > 0) r1 |> testId(tid) else r1
-    };
-    let renderItemRow = (item: MenuItem, idx: Int) -> match item {
-        MenuDivider ->
-            dslEmptyBox()
-                |> fillW
-                |> height(1.0)
-                |> padXY(0.0, 0.0)
-                |> bg(T.lineSubtle),
-        MenuLabel(lbl) ->
-            dslRow([
-                dslText(lbl)
-                    |> maxLines(1)
-                    |> size(T.fontXs)
-                    |> weight(600)
-                    |> ink(T.inkSubtle),
-            ])
-                |> fillW
-                |> padTRBL(6.0, 10.0, 3.0, 10.0)
-                |> alignMid,
-        MenuAction { menuLabel, menuIconSpec, menuShortcutText, menuIsDisabled, menuIsDanger, menuItemTestId, menuOnSelect } -> {
-            let fgTok = tok(th ->
-                if (menuIsDisabled) th.colors.inkSubtle
-                else if (menuIsDanger) th.colors.danger
-                else th.colors.ink
-            );
-            menuRowShell(idx, menuIsDisabled, menuItemTestId, true, () -> {
-                if (menuCanActivate(true, menuIsDisabled)) {
-                    menuOnSelect();
-                    if (closeOnSelect) { close() }
-                }
-            }, [
-                match menuIconSpec {
-                    Some(ic) -> icon(ic) |> iconSize(14.5) |> ink(fgTok),
-                    None -> dslEmpty(),
-                },
-                dslText(menuLabel) |> growW(1.0) |> minWidth(0.0) |> maxLines(1) |> size(T.fontSm) |> weight(400) |> ink(fgTok),
-                if (strLen(menuShortcutText) > 0)
-                    dslText(menuShortcutText) |> maxLines(1) |> size(T.fontXs) |> ink(T.inkSubtle)
-                else dslEmpty(),
-            ]) |> ariaRole("menuitem")
-        },
-        MenuCheckbox { menuLabel, menuIconSpec, menuShortcutText, menuIsDisabled, menuChecked, menuItemTestId, menuOnToggle } -> {
-            let fgTok = tok(th -> if (menuIsDisabled) th.colors.inkSubtle else th.colors.ink);
-            menuRowShell(idx, menuIsDisabled, menuItemTestId, false, () -> {
-                if (menuCanActivate(true, menuIsDisabled)) menuOnToggle()
-            }, [
-                dslRow([
-                    carafe.dsl.when(menuChecked, () ->
-                        icon(iconCheck()) |> iconSize(13.0) |> ink(T.accent)
-                    ),
-                ]) |> width(16.0) |> height(16.0) |> alignMid |> justifyMid,
-                match menuIconSpec {
-                    Some(ic) -> icon(ic) |> iconSize(14.5) |> ink(fgTok),
-                    None -> dslEmpty(),
-                },
-                dslText(menuLabel) |> growW(1.0) |> minWidth(0.0) |> maxLines(1) |> size(T.fontSm) |> ink(fgTok),
-                if (strLen(menuShortcutText) > 0)
-                    dslText(menuShortcutText) |> maxLines(1) |> size(T.fontXs) |> ink(T.inkSubtle)
-                else dslEmpty(),
-            ]) |> ariaLabel(menuLabel) |> ariaRole("menuitemcheckbox") |> ariaChecked(menuChecked)
-        },
-        MenuRadio { menuLabel, menuIconSpec, menuShortcutText, menuIsDisabled, menuSelected, menuItemTestId, menuOnSelect } -> {
-            let fgTok = tok(th -> if (menuIsDisabled) th.colors.inkSubtle else th.colors.ink);
-            menuRowShell(idx, menuIsDisabled, menuItemTestId, false, () -> {
-                if (menuCanActivate(true, menuIsDisabled)) {
-                    menuOnSelect();
-                    if (closeOnSelect) { close() }
-                }
-            }, [
-                dslRow([
-                    carafe.dsl.when(menuSelected, () ->
-                        dslEmptyBox() |> width(6.0) |> height(6.0) |> radius(3.0) |> bg(T.accent)
-                    ),
-                ]) |> width(16.0) |> height(16.0) |> alignMid |> justifyMid,
-                match menuIconSpec {
-                    Some(ic) -> icon(ic) |> iconSize(14.5) |> ink(fgTok),
-                    None -> dslEmpty(),
-                },
-                dslText(menuLabel) |> growW(1.0) |> minWidth(0.0) |> maxLines(1) |> size(T.fontSm) |> ink(fgTok),
-                if (strLen(menuShortcutText) > 0)
-                    dslText(menuShortcutText) |> maxLines(1) |> size(T.fontXs) |> ink(T.inkSubtle)
-                else dslEmpty(),
-            ]) |> ariaLabel(menuLabel) |> ariaRole("menuitemradio") |> ariaSelected(menuSelected)
-        },
-        MenuSubmenu { menuLabel, menuIconSpec, menuIsDisabled, menuItemTestId, menuChildren } -> {
-            let fgTok = tok(th -> if (menuIsDisabled) th.colors.inkSubtle else th.colors.ink);
-            menuRowShell(idx, menuIsDisabled, menuItemTestId, false, () -> {
-                if (menuCanActivate(true, menuIsDisabled)) {
-                    openSub(menuLabel, menuChildren)
-                }
-            }, [
-                match menuIconSpec {
-                    Some(ic) -> icon(ic) |> iconSize(14.5) |> ink(fgTok),
-                    None -> dslEmpty(),
-                },
-                dslText(menuLabel) |> growW(1.0) |> minWidth(0.0) |> maxLines(1) |> size(T.fontSm) |> ink(fgTok),
-                icon(iconChevronRight()) |> iconSize(13.5) |> ink(T.inkSubtle),
-            ]) |> ariaLabel(menuLabel) |> ariaRole("menuitem") |> ariaExpanded(() -> get(subLabelSig) == menuLabel)
-        },
-    };
-    let renderList = (list: List MenuItem, inSubmenu: Bool) -> {
-        let rows = buildList(() -> {
-            if (inSubmenu) {
-                emit(
-                    dslRow([
-                        icon(iconChevronLeft()) |> iconSize(13.5) |> ink(T.inkMuted),
-                        dslText("Back")
-                            |> maxLines(1)
-                            |> size(T.fontSm)
-                            |> weight(600)
-                            |> ink(T.inkMuted),
-                    ])
-                        |> fillW
-                        |> height(T.menuItemH)
-                        |> padXY(10.0, 0.0)
-                        |> gap(5.0)
-                        |> alignMid
-                        |> hoverBg(T.surfaceHover)
-                        |> radius(T.panelInnerRadius)
-                        |> cursor(CursorPointer)
-                        |> onClick(closeSub)
-                        |> testId("ui-menu-back")
-                );
-                emit(dslEmptyBox() |> fillW |> height(1.0) |> bg(T.lineSubtle))
-            };
-            let idx = cell 0;
-            for it in list {
-                emit(renderItemRow(it, @idx));
-                idx <- @idx + 1
-            }
-        });
-        dslCol(rows) |> fillW |> gap(2.0) |> alignStretch
-    };
-    let content = carafe.dsl.switchView(subLabelSig, subLbl ->
-        if (strLen(subLbl) > 0) {
-            match @subItemsOpt {
-                Some((_, subKids)) -> renderList(subKids, true),
-                None -> renderList(items, false),
-            }
-        } else {
-            renderList(items, false)
-        }
-    ) |> fillW;
-    let scrollMaxH = intToFloat(menuScrollMaxHeightInt(clampInt0(maxPanelH, 1000000), 10, 56));
-    let scrollWrap = dslScrollBox([content])
-        |> fillW
-        |> maxHeight(scrollMaxH)
-        |> testId(panelTid + "-scroll");
-    let p0 = dslCol([scrollWrap])
-        |> fillW
-        |> pad(4.0)
-        |> alignStretch
-        |> onKey(handleMenuKey)
-        |> ariaRole("menu");
-    focusableOverlayPanel(p0, panelTid)
+        emit(dslEmptyBox() |> fillW |> height(1.0) |> bg(T.lineSubtle))
+      };
+      let idx = cell 0;
+      for it in list {
+        emit(renderItemRow(it, @idx));
+        idx <- @idx + 1
+      }
+    });
+    dslCol(rows) |> fillW |> gap(2.0) |> alignStretch
+  };
+  let content = carafe.dsl.switchView(subLabelSig, subLbl ->
+    if (strLen(subLbl) > 0) {
+      match @subItemsOpt {
+        Some((_, subKids)) -> renderList(subKids, true),
+        None -> renderList(items, false),
+      }
+    } else {
+      renderList(items, false)
+    }
+  ) |> fillW;
+  let scrollMaxH = intToFloat(menuScrollMaxHeightInt(clampInt0(maxPanelH, 1000000), 10, 56));
+  let scrollWrap = dslScrollBox([content])
+    |> fillW
+    |> maxHeight(scrollMaxH)
+    |> testId(panelTid + "-scroll");
+  let p0 = dslCol([scrollWrap])
+    |> fillW
+    |> pad(4.0)
+    |> alignStretch
+    |> onKey(handleMenuKey)
+    |> ariaRole("menu");
+  focusableOverlayPanel(p0, panelTid)
 }
 
 // ============================================================================
@@ -1313,39 +1313,39 @@ def buildMenuPanel(
 
 /// Pipeable builder spec for `dropdownMenu`.
 pub data DropdownMenuSpec {
-    openFn: () -> Bool,
-    onCloseFn: () -> Void,
-    anchor: PopoverAnchor,
-    items: List MenuItem,
-    panelW: Float,
-    align: PopoverAlign,
-    gapY: Float,
-    closeOnSelect: Bool,
-    panelTid: String,
-    scrimTid: String,
+  openFn: () -> Bool,
+  onCloseFn: () -> Void,
+  anchor: PopoverAnchor,
+  items: List MenuItem,
+  panelW: Float,
+  align: PopoverAlign,
+  gapY: Float,
+  closeOnSelect: Bool,
+  panelTid: String,
+  scrimTid: String,
 }
 
 /// Construct a `dropdownMenu` bound to `Signal Bool` and anchored to `PopoverAnchor`.
 pub def dropdownMenu(open: Signal Bool, anchor: PopoverAnchor, items: List MenuItem): DropdownMenuSpec =
-    dropdownMenuOn(() -> get(open), () -> { let _ = setEq(open, false); () }, anchor, items)
+  dropdownMenuOn(() -> get(open), () -> { let _ = setEq(open, false); () }, anchor, items)
 
 /// Construct a controlled `dropdownMenu`.
 pub def dropdownMenuOn(
-    openFn: () -> Bool,
-    onClose: () -> Void,
-    anchor: PopoverAnchor,
-    items: List MenuItem
+  openFn: () -> Bool,
+  onClose: () -> Void,
+  anchor: PopoverAnchor,
+  items: List MenuItem
 ): DropdownMenuSpec = DropdownMenuSpec {
-    openFn: openFn,
-    onCloseFn: onClose,
-    anchor: anchor,
-    items: items,
-    panelW: 220.0,
-    align: PopoverStart,
-    gapY: 6.0,
-    closeOnSelect: true,
-    panelTid: "ui-dropdown-panel",
-    scrimTid: "ui-dropdown-scrim",
+  openFn: openFn,
+  onCloseFn: onClose,
+  anchor: anchor,
+  items: items,
+  panelW: 220.0,
+  align: PopoverStart,
+  gapY: 6.0,
+  closeOnSelect: true,
+  panelTid: "ui-dropdown-panel",
+  scrimTid: "ui-dropdown-scrim",
 }
 
 pub def menuWidth(w: Float): DropdownMenuSpec -> DropdownMenuSpec = sp -> DropdownMenuSpec { ..sp, panelW: maxFloat(140.0, w) }
@@ -1356,32 +1356,32 @@ pub def menuPanelTestId(tid: String): DropdownMenuSpec -> DropdownMenuSpec = sp 
 pub def menuScrimTestId(tid: String): DropdownMenuSpec -> DropdownMenuSpec = sp -> DropdownMenuSpec { ..sp, scrimTid: tid }
 
 instance IntoView DropdownMenuSpec {
-    def intoView(sp: DropdownMenuSpec): View / {Build, Env} = {
-        installCarafeThemeBridge();
-        let activeIdx = signal(-1);
-        let subOpt: Cell (Option (String, List MenuItem)) = cell None;
-        let subLabelSig = signal("");
-        let subActiveIdx = signal(-1);
-        let estH = estimateMenuHeight(sp.items);
-        let basePop = popoverSpec();
-        let pSpec = PopoverSpec {
-            ..basePop,
-            align: sp.align,
-            panelWidth: sp.panelW,
-            flipThreshold: estH,
-            gapY: sp.gapY,
-            panelTestId: "",
-            scrimTestId: sp.scrimTid,
-        };
-        popover(sp.openFn, sp.anchor, pSpec, () -> {
-            subOpt <- None;
-            let _ = setEq(subLabelSig, "");
-            let _ = setEq(activeIdx, -1);
-            (sp.onCloseFn)()
-        }, (close, availH) ->
-            buildMenuPanel(sp.items, close, sp.closeOnSelect, activeIdx, subOpt, subLabelSig, subActiveIdx, sp.panelTid, availH)
-        )
-    }
+  def intoView(sp: DropdownMenuSpec): View / { Build, Env } = {
+    installCarafeThemeBridge();
+    let activeIdx = signal(-1);
+    let subOpt: Cell (Option (String, List MenuItem)) = cell None;
+    let subLabelSig = signal("");
+    let subActiveIdx = signal(-1);
+    let estH = estimateMenuHeight(sp.items);
+    let basePop = popoverSpec();
+    let pSpec = PopoverSpec {
+      ..basePop,
+      align: sp.align,
+      panelWidth: sp.panelW,
+      flipThreshold: estH,
+      gapY: sp.gapY,
+      panelTestId: "",
+      scrimTestId: sp.scrimTid,
+    };
+    popover(sp.openFn, sp.anchor, pSpec, () -> {
+      subOpt <- None;
+      let _ = setEq(subLabelSig, "");
+      let _ = setEq(activeIdx, -1);
+      (sp.onCloseFn)()
+    }, (close, availH) ->
+        buildMenuPanel(sp.items, close, sp.closeOnSelect, activeIdx, subOpt, subLabelSig, subActiveIdx, sp.panelTid, availH)
+    )
+  }
 }
 
 // ============================================================================
@@ -1390,29 +1390,29 @@ instance IntoView DropdownMenuSpec {
 
 /// Controller managing open state and anchor `(x, y)` coordinates for a `contextMenu`.
 pub data ContextMenuController {
-    openSig: Signal Bool,
-    posSig: Signal (Float, Float),
-    targetAnchor: PopoverAnchor,
+  openSig: Signal Bool,
+  posSig: Signal (Float, Float),
+  targetAnchor: PopoverAnchor,
 }
 
 /// Create an isolated `ContextMenuController`.
 pub def contextMenuController(): ContextMenuController = ContextMenuController {
-    openSig: signal(false),
-    posSig: signal((0.0, 0.0)),
-    targetAnchor: popoverAnchor(),
+  openSig: signal(false),
+  posSig: signal((0.0, 0.0)),
+  targetAnchor: popoverAnchor(),
 }
 
 /// Open a `contextMenu` at viewport coordinates `(x, y)`.
 pub def openContextMenu(ctrl: ContextMenuController, x: Float, y: Float): Void = {
-    let _ = setEq(ctrl.posSig, (x, y));
-    let _ = setEq(ctrl.openSig, true);
-    ()
+  let _ = setEq(ctrl.posSig, (x, y));
+  let _ = setEq(ctrl.openSig, true);
+  ()
 }
 
 /// Close an active `contextMenu`.
 pub def closeContextMenu(ctrl: ContextMenuController): Void = {
-    let _ = setEq(ctrl.openSig, false);
-    ()
+  let _ = setEq(ctrl.openSig, false);
+  ()
 }
 
 /// Read-only open-state signal of a `ContextMenuController`.
@@ -1420,36 +1420,36 @@ pub def contextMenuOpenSignal(ctrl: ContextMenuController): Signal Bool = ctrl.o
 
 /// Attach keyboard (`Shift+F10` / `ContextMenu` key) trigger support to a target view.
 pub def contextMenuTarget(ctrl: ContextMenuController, body: View): View =
-    body
-        |> bindAnchor(ctrl.targetAnchor)
-        |> onKey((key: String, shift: Bool, _cmd: Bool) -> {
-            if (key == "ContextMenu" || (key == "F10" && shift)) {
-                match anchorRect(ctrl.targetAnchor) {
-                    Some(r) -> openContextMenu(ctrl, r.x + 12.0, r.y + r.h * 0.5),
-                    None -> openContextMenu(ctrl, 24.0, 24.0),
-                };
-                true
-            } else false
-        })
+  body
+  |> bindAnchor(ctrl.targetAnchor)
+  |> onKey((key: String, shift: Bool, _cmd: Bool) -> {
+    if (key == "ContextMenu" || (key == "F10" && shift)) {
+      match anchorRect(ctrl.targetAnchor) {
+        Some(r) -> openContextMenu(ctrl, r.x + 12.0, r.y + r.h * 0.5),
+        None -> openContextMenu(ctrl, 24.0, 24.0),
+      };
+      true
+    } else false
+  })
 
 /// Pipeable builder spec for `contextMenu`.
 pub data ContextMenuSpec {
-    ctrl: ContextMenuController,
-    items: List MenuItem,
-    panelW: Float,
-    closeOnSelect: Bool,
-    panelTid: String,
-    scrimTid: String,
+  ctrl: ContextMenuController,
+  items: List MenuItem,
+  panelW: Float,
+  closeOnSelect: Bool,
+  panelTid: String,
+  scrimTid: String,
 }
 
 /// Construct a `contextMenu` driven by `ctrl` with verified viewport-edge clamping.
 pub def contextMenu(ctrl: ContextMenuController, items: List MenuItem): ContextMenuSpec = ContextMenuSpec {
-    ctrl: ctrl,
-    items: items,
-    panelW: 220.0,
-    closeOnSelect: true,
-    panelTid: "ui-contextmenu-panel",
-    scrimTid: "ui-contextmenu-scrim",
+  ctrl: ctrl,
+  items: items,
+  panelW: 220.0,
+  closeOnSelect: true,
+  panelTid: "ui-contextmenu-panel",
+  scrimTid: "ui-contextmenu-scrim",
 }
 
 pub def contextMenuWidth(w: Float): ContextMenuSpec -> ContextMenuSpec = sp -> ContextMenuSpec { ..sp, panelW: maxFloat(140.0, w) }
@@ -1458,58 +1458,58 @@ pub def contextMenuPanelTestId(tid: String): ContextMenuSpec -> ContextMenuSpec 
 pub def contextMenuScrimTestId(tid: String): ContextMenuSpec -> ContextMenuSpec = sp -> ContextMenuSpec { ..sp, scrimTid: tid }
 
 instance IntoView ContextMenuSpec {
-    def intoView(sp: ContextMenuSpec): View / {Build, Env} = {
-        installCarafeThemeBridge();
-        let activeIdx = signal(-1);
-        let subOpt: Cell (Option (String, List MenuItem)) = cell None;
-        let subLabelSig = signal("");
-        let subActiveIdx = signal(-1);
-        let close = () -> {
-            subOpt <- None;
-            let _ = setEq(subLabelSig, "");
-            let _ = setEq(activeIdx, -1);
-            closeContextMenu(sp.ctrl)
-        };
-        let hostTree = Build.tree();
-        mountOverlayPortal(() -> get(sp.ctrl.openSig), 20, close, springSnappy(), easeOut(120.0), (prog, capturedEnv) -> {
-            let (px, py) = peek(sp.ctrl.posSig);
-            let vpW = clampInt0(treeViewportW(hostTree), 1000000);
-            let vpH = clampInt0(treeViewportH(hostTree), 1000000);
-            let marginI = 8;
-            let prefWI = clampInt0(sp.panelW, 1000000);
-            let effWI = popoverPanelWInt(prefWI, vpW, marginI, marginI);
-            let axI = clampIntRange(px, -1000000, 1000000);
-            let ayI = clampIntRange(py, -1000000, 1000000);
-            let leftI = popoverClampXInt(axI, 0, effWI, vpW, marginI, marginI, 0);
-            let rightI = popoverRightPadInt(vpW, leftI, effWI, marginI);
-            let estHI = clampInt0(estimateMenuHeight(sp.items), 1000000);
-            let flipAbove = popoverFlipBelowInt(ayI, 0, vpH, marginI, marginI, 0, estHI);
-            let maxTopI = if (vpH - marginI >= marginI) vpH - marginI else marginI;
-            let topI = if (flipAbove) marginI else clampIntRange(py, marginI, maxTopI);
-            let botI = if (flipAbove) clampIntRange(intToFloat(vpH) - py, marginI, maxTopI) else marginI;
-            let availH = maxFloat(80.0, intToFloat(vpH - topI - botI));
-            let root = carafe.view.emptyBox()
-                |> fill
-                |> alignStart
-                |> (if (flipAbove) justifyEnd else justifyStart)
-                |> padTRBL(intToFloat(topI), intToFloat(rightI), intToFloat(botI), intToFloat(leftI))
-                |> onClick(close)
-                |> testId(sp.scrimTid);
-            attachEnvOverlayView(root, capturedEnv, () ->
-                dslCol([
-                    buildMenuPanel(sp.items, close, sp.closeOnSelect, activeIdx, subOpt, subLabelSig, subActiveIdx, sp.panelTid, availH)
-                ])
-                    |> width(intToFloat(effWI))
-                    |> maxHeight(availH)
-                    |> alignStretch
-                    |> themeFloatingSurface
-                    |> clip
-                    |> onClick(() -> ())
-                    |> opacity(() -> clampFloat(0.0, 1.0, getAnim(prog)))
-                    |> scale(() -> 0.97 + 0.03 * clampFloat(0.0, 1.0, getAnim(prog)))
-            )
-        })
-    }
+  def intoView(sp: ContextMenuSpec): View / { Build, Env } = {
+    installCarafeThemeBridge();
+    let activeIdx = signal(-1);
+    let subOpt: Cell (Option (String, List MenuItem)) = cell None;
+    let subLabelSig = signal("");
+    let subActiveIdx = signal(-1);
+    let close = () -> {
+      subOpt <- None;
+      let _ = setEq(subLabelSig, "");
+      let _ = setEq(activeIdx, -1);
+      closeContextMenu(sp.ctrl)
+    };
+    let hostTree = Build.tree();
+    mountOverlayPortal(() -> get(sp.ctrl.openSig), 20, close, springSnappy(), easeOut(120.0), (prog, capturedEnv) -> {
+      let (px, py) = peek(sp.ctrl.posSig);
+      let vpW = clampInt0(treeViewportW(hostTree), 1000000);
+      let vpH = clampInt0(treeViewportH(hostTree), 1000000);
+      let marginI = 8;
+      let prefWI = clampInt0(sp.panelW, 1000000);
+      let effWI = popoverPanelWInt(prefWI, vpW, marginI, marginI);
+      let axI = clampIntRange(px, -1000000, 1000000);
+      let ayI = clampIntRange(py, -1000000, 1000000);
+      let leftI = popoverClampXInt(axI, 0, effWI, vpW, marginI, marginI, 0);
+      let rightI = popoverRightPadInt(vpW, leftI, effWI, marginI);
+      let estHI = clampInt0(estimateMenuHeight(sp.items), 1000000);
+      let flipAbove = popoverFlipBelowInt(ayI, 0, vpH, marginI, marginI, 0, estHI);
+      let maxTopI = if (vpH - marginI >= marginI) vpH - marginI else marginI;
+      let topI = if (flipAbove) marginI else clampIntRange(py, marginI, maxTopI);
+      let botI = if (flipAbove) clampIntRange(intToFloat(vpH) - py, marginI, maxTopI) else marginI;
+      let availH = maxFloat(80.0, intToFloat(vpH - topI - botI));
+      let root = carafe.view.emptyBox()
+        |> fill
+        |> alignStart
+        |> (if (flipAbove) justifyEnd else justifyStart)
+        |> padTRBL(intToFloat(topI), intToFloat(rightI), intToFloat(botI), intToFloat(leftI))
+        |> onClick(close)
+        |> testId(sp.scrimTid);
+      attachEnvOverlayView(root, capturedEnv, () ->
+        dslCol([
+          buildMenuPanel(sp.items, close, sp.closeOnSelect, activeIdx, subOpt, subLabelSig, subActiveIdx, sp.panelTid, availH)
+        ])
+        |> width(intToFloat(effWI))
+        |> maxHeight(availH)
+        |> alignStretch
+        |> themeFloatingSurface
+        |> clip
+        |> onClick(() -> ())
+        |> opacity(() -> clampFloat(0.0, 1.0, getAnim(prog)))
+        |> scale(() -> 0.97 + 0.03 * clampFloat(0.0, 1.0, getAnim(prog)))
+      )
+    })
+  }
 }
 
 // ============================================================================
@@ -1518,36 +1518,36 @@ instance IntoView ContextMenuSpec {
 
 /// Preferred vertical placement for `tooltip`.
 pub data TooltipPlacement {
-    TooltipTop,
-    TooltipBottom,
+  TooltipTop,
+  TooltipBottom,
 } : Eq
 
 /// Pipeable builder spec for `tooltip`.
 pub data TooltipSpec {
-    contentFn: () -> String,
-    trigger: View,
-    placement: TooltipPlacement,
-    delayMs: Int,
-    maxW: Float,
-    gapPx: Float,
-    disabledFn: () -> Bool,
-    tid: String,
+  contentFn: () -> String,
+  trigger: View,
+  placement: TooltipPlacement,
+  delayMs: Int,
+  maxW: Float,
+  gapPx: Float,
+  disabledFn: () -> Bool,
+  tid: String,
 }
 
 /// Construct a minimal floating `tooltip` wrapping `trigger`.
 pub def tooltip(content: String, trigger: View): TooltipSpec =
-    tooltipDyn(() -> content, trigger)
+  tooltipDyn(() -> content, trigger)
 
 /// Construct a reactive-content `tooltip` wrapping `trigger`.
 pub def tooltipDyn(contentFn: () -> String, trigger: View): TooltipSpec = TooltipSpec {
-    contentFn: contentFn,
-    trigger: trigger,
-    placement: TooltipTop,
-    delayMs: 320,
-    maxW: 260.0,
-    gapPx: 6.0,
-    disabledFn: () -> false,
-    tid: "ui-tooltip",
+  contentFn: contentFn,
+  trigger: trigger,
+  placement: TooltipTop,
+  delayMs: 320,
+  maxW: 260.0,
+  gapPx: 6.0,
+  disabledFn: () -> false,
+  tid: "ui-tooltip",
 }
 
 pub def tooltipPlacement(p: TooltipPlacement): TooltipSpec -> TooltipSpec = sp -> TooltipSpec { ..sp, placement: p }
@@ -1563,170 +1563,170 @@ def tooltipWarmKey: SlotKey (Cell Float) = slotKeyNew(() -> cell (-1.0))
 /// Estimate tooltip content width accurately for both ASCII and multibyte UTF-8 / CJK glyphs
 /// (avoids the UTF-8 byte-length `3x` over-estimation bug on Chinese/Japanese/Korean labels).
 pub def tooltipEstimateWidthPx(content: String, fontPx: Float, maxW: Float): Float = {
-    let n = strLen(content);
-    let i = cell 0;
-    let units = cell 0.0;
-    while (@i < n) {
-        let b = strByteAt(content, @i) & 255;
-        let clen = if (b < 0x80) 1 else if (b >= 0xF0) 4 else if (b >= 0xE0) 3 else 2;
-        units <- @units + (if (b < 0x80) 0.58 else 1.02);
-        i <- @i + clen
-    };
-    minFloat(maxW, maxFloat(56.0, @units * fontPx + 22.0))
+  let n = strLen(content);
+  let i = cell 0;
+  let units = cell 0.0;
+  while (@i < n) {
+    let b = strByteAt(content, @i) & 255;
+    let clen = if (b < 0x80) 1 else if (b >= 0xF0) 4 else if (b >= 0xE0) 3 else 2;
+    units <- @units + (if (b < 0x80) 0.58 else 1.02);
+    i <- @i + clen
+  };
+  minFloat(maxW, maxFloat(56.0, @units * fontPx + 22.0))
 }
 
 instance IntoView TooltipSpec {
-    def intoView(sp: TooltipSpec): View / {Build, Env} = {
-        let anchor = popoverAnchor();
-        let openSig = signal(false);
-        let timerIdCell = cell (-1);
-        let hoveredCell = cell false;
-        let focusedCell = cell false;
-        let bridgeHoveredCell = cell false;
-        let warmDeadline = reactorSlot(compatReactor(), tooltipWarmKey);
-        let cancelPending = () -> {
-            let tid = @timerIdCell;
-            if (tid >= 0) {
-                timerIdCell <- -1;
-                clearTimer(tid)
+  def intoView(sp: TooltipSpec): View / { Build, Env } = {
+    let anchor = popoverAnchor();
+    let openSig = signal(false);
+    let timerIdCell = cell (-1);
+    let hoveredCell = cell false;
+    let focusedCell = cell false;
+    let bridgeHoveredCell = cell false;
+    let warmDeadline = reactorSlot(compatReactor(), tooltipWarmKey);
+    let cancelPending = () -> {
+      let tid = @timerIdCell;
+      if (tid >= 0) {
+        timerIdCell <- -1;
+        clearTimer(tid)
+      }
+    };
+    let openNow = () -> {
+      if (!((sp.disabledFn)()) && strLen((sp.contentFn)()) > 0) {
+        cancelPending();
+        let _ = setEq(openSig, true);
+        ()
+      }
+    };
+    let scheduleOpen = () -> {
+      if (!((sp.disabledFn)()) && strLen((sp.contentFn)()) > 0) {
+        cancelPending();
+        let isWarm = @warmDeadline > 0.0 && animNowMs() <= @warmDeadline;
+        if (sp.delayMs <= 0 || isWarm) {
+          let _ = setEq(openSig, true);
+          ()
+        } else {
+          let id = setTimeout(sp.delayMs, () -> {
+            timerIdCell <- -1;
+            if ((@hoveredCell || @focusedCell || @bridgeHoveredCell) && !((sp.disabledFn)())) {
+              let _ = setEq(openSig, true);
+              ()
             }
-        };
-        let openNow = () -> {
-            if (!((sp.disabledFn)()) && strLen((sp.contentFn)()) > 0) {
-                cancelPending();
-                let _ = setEq(openSig, true);
+          });
+          timerIdCell <- id
+        }
+      }
+    };
+    let hideNow = () -> {
+      cancelPending();
+      if (peek(openSig)) {
+        warmDeadline <- animNowMs() + 400.0
+      };
+      let _ = setEq(openSig, false);
+      ()
+    };
+    let wrapped = sp.trigger
+      |> bindAnchor(anchor)
+      |> onHover(h -> {
+        hoveredCell <- h;
+        if (h) scheduleOpen()
+        else if (!(@focusedCell) && !(@bridgeHoveredCell)) hideNow()
+      })
+      |> onFocusChange(f -> {
+        focusedCell <- f;
+        if (f) openNow()
+        else if (!(@hoveredCell) && !(@bridgeHoveredCell)) hideNow()
+      });
+    let bound = withNode(wrapped, (n: TreeNode) -> withOwner(nodeEnsureOwner(n), () -> {
+      onCleanup(cancelPending)
+    }));
+    let hostTree = Build.tree();
+    let overlayLayer = dslEmptyBox() |> width(0.0) |> height(0.0);
+    let _ = withNode(overlayLayer, (on: TreeNode) -> {
+      let own = nodeEnsureOwner(on);
+      withBuildScope(overlayLayer.tree, overlayLayer.id, own, () -> {
+        let _ = presentPassiveOverlay(
+          openSig,
+          easeOut(120.0),
+          easeOut(90.0),
+          (prog: Anim Float) -> {
+            match anchorRect(anchor) {
+              Some(ar) -> {
+                let vpW = clampInt0(treeViewportW(hostTree), 1000000);
+                let vpH = clampInt0(treeViewportH(hostTree), 1000000);
+                let marginI = 8;
+                let gapI = clampInt0(sp.gapPx, 10000);
+                let bridgeH = maxFloat(8.0, intToFloat(gapI));
+                let estH = 30;
+                let tipFontPx = (useTheme()).typography.fontXs;
+                let estW = clampInt0(tooltipEstimateWidthPx((sp.contentFn)(), tipFontPx, sp.maxW), 1000000);
+                let effW = popoverPanelWInt(estW, vpW, marginI, marginI);
+                let axI = clampIntRange(ar.x, -1000000, 1000000);
+                let awI = clampInt0(ar.w, 1000000);
+                let ayI = clampIntRange(ar.y, -1000000, 1000000);
+                let ahI = clampInt0(ar.h, 1000000);
+                let leftI = popoverClampXInt(axI, awI, effW, vpW, marginI, marginI, 1);
+                let preferTop = sp.placement == TooltipTop;
+                let placeBelow = tooltipPlaceBelowInt(preferTop, ayI, ahI, vpH, marginI, gapI, estH);
+                let topI = tooltipTopInt(placeBelow, ayI, ahI, vpH, marginI, gapI, estH);
+                let rootTop = if (placeBelow) maxFloat(0.0, intToFloat(topI) - bridgeH) else intToFloat(topI);
+                let tipRoot = carafe.view.emptyBox()
+                  |> fill
+                  |> alignStart
+                  |> justifyStart
+                  |> padTRBL(rootTop, intToFloat(marginI), intToFloat(marginI), intToFloat(leftI))
+                  |> pointerPassThrough;
+                let _ = withNode(tipRoot, (trn: TreeNode) -> {
+                  let trnOwn = nodeEnsureOwner(trn);
+                  let _ = untracked(() ->
+                    runBuildViewAndAttach(tipRoot.tree, tipRoot.id, trnOwn, true, false, () -> {
+                      let bubble = dslRow([
+                        dslText(sp.contentFn)
+                        |> maxWidth(intToFloat(effW) - 18.0)
+                        |> wrap
+                        |> size(() -> (useTheme()).typography.fontXs)
+                        |> weight(500)
+                        |> ink(() -> (useTheme()).surfaces.inkInverse),
+                      ])
+                        |> maxWidth(intToFloat(effW))
+                        |> padXY(9.0, 5.0)
+                        |> alignMid
+                        |> bg(() -> (useTheme()).colors.ink)
+                        |> border(0.75, () -> (useTheme()).floating.panelBorder)
+                        |> radius(() -> (useTheme()).metrics.radiusSm)
+                        |> shadows(() -> (useTheme()).floating.panelShadows)
+                        |> opacity(() -> clampFloat(0.0, 1.0, getAnim(prog)))
+                        |> pointerEvents(false)
+                        |> ariaRole("tooltip")
+                        |> testId(sp.tid);
+                      let hoverBridge = dslEmptyBox()
+                        |> width(intToFloat(effW))
+                        |> height(bridgeH)
+                        |> onHover(bh -> {
+                          bridgeHoveredCell <- bh;
+                          if (!bh && !(@hoveredCell) && !(@focusedCell)) hideNow()
+                        })
+                        |> testId(sp.tid + "-bridge");
+                      if (placeBelow) {
+                        dslCol([hoverBridge, bubble]) |> alignStart |> pointerPassThrough
+                      } else {
+                        dslCol([bubble, hoverBridge]) |> alignStart |> pointerPassThrough
+                      }
+                    })
+                  );
+                  ()
+                });
                 ()
+              },
+              None -> (),
             }
-        };
-        let scheduleOpen = () -> {
-            if (!((sp.disabledFn)()) && strLen((sp.contentFn)()) > 0) {
-                cancelPending();
-                let isWarm = @warmDeadline > 0.0 && animNowMs() <= @warmDeadline;
-                if (sp.delayMs <= 0 || isWarm) {
-                    let _ = setEq(openSig, true);
-                    ()
-                } else {
-                    let id = setTimeout(sp.delayMs, () -> {
-                        timerIdCell <- -1;
-                        if ((@hoveredCell || @focusedCell || @bridgeHoveredCell) && !((sp.disabledFn)())) {
-                            let _ = setEq(openSig, true);
-                            ()
-                        }
-                    });
-                    timerIdCell <- id
-                }
-            }
-        };
-        let hideNow = () -> {
-            cancelPending();
-            if (peek(openSig)) {
-                warmDeadline <- animNowMs() + 400.0
-            };
-            let _ = setEq(openSig, false);
-            ()
-        };
-        let wrapped = sp.trigger
-            |> bindAnchor(anchor)
-            |> onHover(h -> {
-                hoveredCell <- h;
-                if (h) scheduleOpen()
-                else if (!(@focusedCell) && !(@bridgeHoveredCell)) hideNow()
-            })
-            |> onFocusChange(f -> {
-                focusedCell <- f;
-                if (f) openNow()
-                else if (!(@hoveredCell) && !(@bridgeHoveredCell)) hideNow()
-            });
-        let bound = withNode(wrapped, (n: TreeNode) -> withOwner(nodeEnsureOwner(n), () -> {
-            onCleanup(cancelPending)
-        }));
-        let hostTree = Build.tree();
-        let overlayLayer = dslEmptyBox() |> width(0.0) |> height(0.0);
-        let _ = withNode(overlayLayer, (on: TreeNode) -> {
-            let own = nodeEnsureOwner(on);
-            withBuildScope(overlayLayer.tree, overlayLayer.id, own, () -> {
-                let _ = presentPassiveOverlay(
-                    openSig,
-                    easeOut(120.0),
-                    easeOut(90.0),
-                    (prog: Anim Float) -> {
-                        match anchorRect(anchor) {
-                            Some(ar) -> {
-                                let vpW = clampInt0(treeViewportW(hostTree), 1000000);
-                                let vpH = clampInt0(treeViewportH(hostTree), 1000000);
-                                let marginI = 8;
-                                let gapI = clampInt0(sp.gapPx, 10000);
-                                let bridgeH = maxFloat(8.0, intToFloat(gapI));
-                                let estH = 30;
-                                let tipFontPx = (useTheme()).typography.fontXs;
-                                let estW = clampInt0(tooltipEstimateWidthPx((sp.contentFn)(), tipFontPx, sp.maxW), 1000000);
-                                let effW = popoverPanelWInt(estW, vpW, marginI, marginI);
-                                let axI = clampIntRange(ar.x, -1000000, 1000000);
-                                let awI = clampInt0(ar.w, 1000000);
-                                let ayI = clampIntRange(ar.y, -1000000, 1000000);
-                                let ahI = clampInt0(ar.h, 1000000);
-                                let leftI = popoverClampXInt(axI, awI, effW, vpW, marginI, marginI, 1);
-                                let preferTop = sp.placement == TooltipTop;
-                                let placeBelow = tooltipPlaceBelowInt(preferTop, ayI, ahI, vpH, marginI, gapI, estH);
-                                let topI = tooltipTopInt(placeBelow, ayI, ahI, vpH, marginI, gapI, estH);
-                                let rootTop = if (placeBelow) maxFloat(0.0, intToFloat(topI) - bridgeH) else intToFloat(topI);
-                                let tipRoot = carafe.view.emptyBox()
-                                    |> fill
-                                    |> alignStart
-                                    |> justifyStart
-                                    |> padTRBL(rootTop, intToFloat(marginI), intToFloat(marginI), intToFloat(leftI))
-                                    |> pointerPassThrough;
-                                let _ = withNode(tipRoot, (trn: TreeNode) -> {
-                                    let trnOwn = nodeEnsureOwner(trn);
-                                    let _ = untracked(() ->
-                                        runBuildViewAndAttach(tipRoot.tree, tipRoot.id, trnOwn, true, false, () -> {
-                                            let bubble = dslRow([
-                                                dslText(sp.contentFn)
-                                                    |> maxWidth(intToFloat(effW) - 18.0)
-                                                    |> wrap
-                                                    |> size(() -> (useTheme()).typography.fontXs)
-                                                    |> weight(500)
-                                                    |> ink(() -> (useTheme()).surfaces.inkInverse),
-                                            ])
-                                                |> maxWidth(intToFloat(effW))
-                                                |> padXY(9.0, 5.0)
-                                                |> alignMid
-                                                |> bg(() -> (useTheme()).colors.ink)
-                                                |> border(0.75, () -> (useTheme()).floating.panelBorder)
-                                                |> radius(() -> (useTheme()).metrics.radiusSm)
-                                                |> shadows(() -> (useTheme()).floating.panelShadows)
-                                                |> opacity(() -> clampFloat(0.0, 1.0, getAnim(prog)))
-                                                |> pointerEvents(false)
-                                                |> ariaRole("tooltip")
-                                                |> testId(sp.tid);
-                                            let hoverBridge = dslEmptyBox()
-                                                |> width(intToFloat(effW))
-                                                |> height(bridgeH)
-                                                |> onHover(bh -> {
-                                                    bridgeHoveredCell <- bh;
-                                                    if (!bh && !(@hoveredCell) && !(@focusedCell)) hideNow()
-                                                })
-                                                |> testId(sp.tid + "-bridge");
-                                            if (placeBelow) {
-                                                dslCol([hoverBridge, bubble]) |> alignStart |> pointerPassThrough
-                                            } else {
-                                                dslCol([bubble, hoverBridge]) |> alignStart |> pointerPassThrough
-                                            }
-                                        })
-                                    );
-                                    ()
-                                });
-                                ()
-                            },
-                            None -> (),
-                        }
-                    }
-                );
-                ()
-            })
-        });
-        dslStack([bound, overlayLayer])
-    }
+          }
+        );
+        ()
+      })
+    });
+    dslStack([bound, overlayLayer])
+  }
 }
 
 // ============================================================================
@@ -1735,131 +1735,131 @@ instance IntoView TooltipSpec {
 
 /// Edge from which a `drawer` slides in.
 pub data DrawerSide {
-    DrawerLeft,
-    DrawerRight,
-    DrawerBottom,
+  DrawerLeft,
+  DrawerRight,
+  DrawerBottom,
 } : Eq
 
 /// Pipeable builder spec for animated edge-anchored `drawer`.
 pub data DrawerSpec {
-    openFn: () -> Bool,
-    onCloseFn: () -> Void,
-    side: DrawerSide,
-    bodyFn: () -> View / {Build, Env},
-    sizePx: Float,
-    dismissOnBackdrop: Bool,
-    panelTid: String,
-    scrimTid: String,
+  openFn: () -> Bool,
+  onCloseFn: () -> Void,
+  side: DrawerSide,
+  bodyFn: () -> View / { Build, Env },
+  sizePx: Float,
+  dismissOnBackdrop: Bool,
+  panelTid: String,
+  scrimTid: String,
 }
 
 /// Construct an animated edge `drawer` bound to `Signal Bool`.
 pub def drawer(
-    open: Signal Bool,
-    side: DrawerSide,
-    body: () -> View / {Build, Env}
+  open: Signal Bool,
+  side: DrawerSide,
+  body: () -> View / { Build, Env }
 ): DrawerSpec =
-    drawerOn(() -> get(open), () -> { let _ = setEq(open, false); () }, side, body)
+  drawerOn(() -> get(open), () -> { let _ = setEq(open, false); () }, side, body)
 
 /// Construct a controlled animated edge `drawer`.
 pub def drawerOn(
-    openFn: () -> Bool,
-    onClose: () -> Void,
-    side: DrawerSide,
-    body: () -> View / {Build, Env}
+  openFn: () -> Bool,
+  onClose: () -> Void,
+  side: DrawerSide,
+  body: () -> View / { Build, Env }
 ): DrawerSpec = DrawerSpec {
-    openFn: openFn,
-    onCloseFn: onClose,
-    side: side,
-    bodyFn: body,
-    sizePx: match side { DrawerBottom -> 360.0, _ -> 292.0 },
-    dismissOnBackdrop: true,
-    panelTid: "ui-drawer-panel",
-    scrimTid: "ui-drawer-scrim",
+  openFn: openFn,
+  onCloseFn: onClose,
+  side: side,
+  bodyFn: body,
+  sizePx: match side { DrawerBottom -> 360.0, _ -> 292.0 },
+  dismissOnBackdrop: true,
+  panelTid: "ui-drawer-panel",
+  scrimTid: "ui-drawer-scrim",
 }
 
 pub def drawerWidth(w: Float): DrawerSpec -> DrawerSpec = sp ->
-    DrawerSpec { ..sp, sizePx: maxFloat(160.0, w) }
+  DrawerSpec { ..sp, sizePx: maxFloat(160.0, w) }
 pub def drawerHeight(h: Float): DrawerSpec -> DrawerSpec = sp ->
-    DrawerSpec { ..sp, sizePx: maxFloat(120.0, h) }
+  DrawerSpec { ..sp, sizePx: maxFloat(120.0, h) }
 pub def drawerDismissOnBackdrop(flag: Bool): DrawerSpec -> DrawerSpec = sp ->
-    DrawerSpec { ..sp, dismissOnBackdrop: flag }
+  DrawerSpec { ..sp, dismissOnBackdrop: flag }
 pub def drawerTestId(tid: String): DrawerSpec -> DrawerSpec = sp ->
-    DrawerSpec { ..sp, panelTid: tid }
+  DrawerSpec { ..sp, panelTid: tid }
 pub def drawerScrimTestId(tid: String): DrawerSpec -> DrawerSpec = sp ->
-    DrawerSpec { ..sp, scrimTid: tid }
+  DrawerSpec { ..sp, scrimTid: tid }
 
 instance IntoView DrawerSpec {
-    def intoView(sp: DrawerSpec): View / {Build, Env} = {
-        installCarafeThemeBridge();
-        let red = reducedMotion() || themeReducedMotion();
-        let enterM = if (red) Instant else motionSpring(0.26, 0.0);
-        let exitM = if (red) Instant else motionSpring(0.22, 0.0);
-        mountOverlayPortal(sp.openFn, 15, sp.onCloseFn, enterM, exitM, (prog, capturedEnv) -> {
-            let root = carafe.view.emptyBox()
-                |> fill
-                |> pointerEvents(() -> sp.openFn());
-            attachEnvOverlayView(root, capturedEnv, () -> {
-                let scrim0 = dslEmptyBox()
-                    |> fill
-                    |> bg(() -> (useTheme()).floating.scrim)
-                    |> opacity(() -> clampFloat(0.0, 1.0, getAnim(prog)))
-                    |> pointerEvents(() -> sp.openFn())
-                    |> ariaLabel("Close drawer");
-                let scrim1 = if (sp.dismissOnBackdrop) scrim0 |> onClick(sp.onCloseFn) else scrim0;
-                let scrim = if (strLen(sp.scrimTid) > 0) scrim1 |> testId(sp.scrimTid) else scrim1;
+  def intoView(sp: DrawerSpec): View / { Build, Env } = {
+    installCarafeThemeBridge();
+    let red = reducedMotion() || themeReducedMotion();
+    let enterM = if (red) Instant else motionSpring(0.26, 0.0);
+    let exitM = if (red) Instant else motionSpring(0.22, 0.0);
+    mountOverlayPortal(sp.openFn, 15, sp.onCloseFn, enterM, exitM, (prog, capturedEnv) -> {
+      let root = carafe.view.emptyBox()
+        |> fill
+        |> pointerEvents(() -> sp.openFn());
+      attachEnvOverlayView(root, capturedEnv, () -> {
+        let scrim0 = dslEmptyBox()
+          |> fill
+          |> bg(() -> (useTheme()).floating.scrim)
+          |> opacity(() -> clampFloat(0.0, 1.0, getAnim(prog)))
+          |> pointerEvents(() -> sp.openFn())
+          |> ariaLabel("Close drawer");
+        let scrim1 = if (sp.dismissOnBackdrop) scrim0 |> onClick(sp.onCloseFn) else scrim0;
+        let scrim = if (strLen(sp.scrimTid) > 0) scrim1 |> testId(sp.scrimTid) else scrim1;
 
-                let panelInner = (sp.bodyFn)();
-                let panelBase0 = dslCol([panelInner])
-                    |> alignStretch
-                    |> bg(() -> (useTheme()).colors.canvas)
-                    |> shadows(() -> sheetShadows((useTheme()).isDark))
-                    |> clip
-                    |> pointerEvents(() -> sp.openFn())
-                    |> onClick(() -> ())
-                    |> ariaRole("dialog");
-                let panelBase = if (strLen(sp.panelTid) > 0) panelBase0 |> testId(sp.panelTid) else panelBase0;
+        let panelInner = (sp.bodyFn)();
+        let panelBase0 = dslCol([panelInner])
+          |> alignStretch
+          |> bg(() -> (useTheme()).colors.canvas)
+          |> shadows(() -> sheetShadows((useTheme()).isDark))
+          |> clip
+          |> pointerEvents(() -> sp.openFn())
+          |> onClick(() -> ())
+          |> ariaRole("dialog");
+        let panelBase = if (strLen(sp.panelTid) > 0) panelBase0 |> testId(sp.panelTid) else panelBase0;
 
-                let positioned = match sp.side {
-                    DrawerLeft -> {
-                        let p = panelBase
-                            |> width(sp.sizePx)
-                            |> fillH
-                            |> borderTRBL(0.0, 0.75, 0.0, 0.0, () -> (useTheme()).floating.panelBorder)
-                            |> offsetX(() -> (clampFloat(0.0, 1.0, getAnim(prog)) - 1.0) * sp.sizePx);
-                        dslRow([p]) |> fill |> alignStretch |> justifyStart |> pointerPassThrough
-                    },
-                    DrawerRight -> {
-                        let p = panelBase
-                            |> width(sp.sizePx)
-                            |> fillH
-                            |> borderTRBL(0.0, 0.0, 0.0, 0.75, () -> (useTheme()).floating.panelBorder)
-                            |> offsetX(() -> (1.0 - clampFloat(0.0, 1.0, getAnim(prog))) * sp.sizePx);
-                        dslRow([p]) |> fill |> alignStretch |> justifyEnd |> pointerPassThrough
-                    },
-                    DrawerBottom -> {
-                        let p = panelBase
-                            |> fillW
-                            |> height(sp.sizePx)
-                            |> borderTRBL(0.75, 0.0, 0.0, 0.0, () -> (useTheme()).floating.panelBorder)
-                            |> offsetY(() -> (1.0 - getAnim(prog)) * sp.sizePx);
-                        let skirt = dslEmptyBox()
-                            |> fillW
-                            |> height(64.0)
-                            |> bg(() -> (useTheme()).colors.canvas)
-                            |> offsetY(() -> 64.0 + (1.0 - getAnim(prog)) * sp.sizePx)
-                            |> opacity(() -> if (getAnim(prog) > 1.001) 1.0 else 0.0)
-                            |> pointerPassThrough
-                            |> testId("ui-drawer-bottom-skirt");
-                        dslStack([
-                            dslCol([skirt]) |> fill |> alignStretch |> justifyEnd |> pointerPassThrough,
-                            dslCol([p]) |> fill |> alignStretch |> justifyEnd |> pointerPassThrough,
-                        ]) |> fill |> pointerPassThrough
-                    },
-                };
-                dslStack([scrim, positioned]) |> fill
-            })
-        })
-    }
+        let positioned = match sp.side {
+          DrawerLeft -> {
+            let p = panelBase
+              |> width(sp.sizePx)
+              |> fillH
+              |> borderTRBL(0.0, 0.75, 0.0, 0.0, () -> (useTheme()).floating.panelBorder)
+              |> offsetX(() -> (clampFloat(0.0, 1.0, getAnim(prog)) - 1.0) * sp.sizePx);
+            dslRow([p]) |> fill |> alignStretch |> justifyStart |> pointerPassThrough
+          },
+          DrawerRight -> {
+            let p = panelBase
+              |> width(sp.sizePx)
+              |> fillH
+              |> borderTRBL(0.0, 0.0, 0.0, 0.75, () -> (useTheme()).floating.panelBorder)
+              |> offsetX(() -> (1.0 - clampFloat(0.0, 1.0, getAnim(prog))) * sp.sizePx);
+            dslRow([p]) |> fill |> alignStretch |> justifyEnd |> pointerPassThrough
+          },
+          DrawerBottom -> {
+            let p = panelBase
+              |> fillW
+              |> height(sp.sizePx)
+              |> borderTRBL(0.75, 0.0, 0.0, 0.0, () -> (useTheme()).floating.panelBorder)
+              |> offsetY(() -> (1.0 - getAnim(prog)) * sp.sizePx);
+            let skirt = dslEmptyBox()
+              |> fillW
+              |> height(64.0)
+              |> bg(() -> (useTheme()).colors.canvas)
+              |> offsetY(() -> 64.0 + (1.0 - getAnim(prog)) * sp.sizePx)
+              |> opacity(() -> if (getAnim(prog) > 1.001) 1.0 else 0.0)
+              |> pointerPassThrough
+              |> testId("ui-drawer-bottom-skirt");
+            dslStack([
+              dslCol([skirt]) |> fill |> alignStretch |> justifyEnd |> pointerPassThrough,
+              dslCol([p]) |> fill |> alignStretch |> justifyEnd |> pointerPassThrough,
+            ]) |> fill |> pointerPassThrough
+          },
+        };
+        dslStack([scrim, positioned]) |> fill
+      })
+    })
+  }
 }
 
 // ============================================================================
@@ -1869,65 +1869,65 @@ instance IntoView DrawerSpec {
 /// Compute inner scrollable body height for an anchored popover panel safely inside `availH`
 /// after vertical padding `padY`, guaranteeing `>= minBodyH`.
 pub verified def popoverBodyMaxHeightInt(availH: Int, padY: Int, minBodyH: Int): Int
-    requires availH >= 0 && padY >= 0 && minBodyH >= 0
-        && availH <= 1000000 && padY <= 100000 && minBodyH <= 100000
-    ensures h -> (
-        h >= minBodyH
-        && (availH >= padY * 2 + 2 + minBodyH ==> h == availH - padY * 2 - 2)
-        && (availH < padY * 2 + 2 + minBodyH ==> h == minBodyH)
-    )
+  requires availH >= 0 && padY >= 0 && minBodyH >= 0
+  && availH <= 1000000 && padY <= 100000 && minBodyH <= 100000
+  ensures h -> (
+    h >= minBodyH
+    && (availH >= padY * 2 + 2 + minBodyH ==> h == availH - padY * 2 - 2)
+    && (availH < padY * 2 + 2 + minBodyH ==> h == minBodyH)
+  )
 = {
-    let raw = availH - padY * 2 - 2;
-    if (raw < minBodyH) minBodyH else raw
+  let raw = availH - padY * 2 - 2;
+  if (raw < minBodyH) minBodyH else raw
 }
 
 /// Trigger handle passed to `anchoredPopoverManaged`'s trigger builder so triggers can
 /// bind their anchor rect and open/close/toggle the popover cleanly.
 pub data AnchoredPopoverTrigger {
-    anchor: PopoverAnchor,
-    isOpen: () -> Bool,
-    open: () -> Void,
-    close: () -> Void,
-    toggle: () -> Void,
+  anchor: PopoverAnchor,
+  isOpen: () -> Bool,
+  open: () -> Void,
+  close: () -> Void,
+  toggle: () -> Void,
 }
 
 /// Attach an `AnchoredPopoverTrigger`'s `PopoverAnchor` to a trigger view.
 pub def bindPopoverTrigger(trigger: AnchoredPopoverTrigger): View -> View =
-    bindAnchor(trigger.anchor)
+  bindAnchor(trigger.anchor)
 
 /// Pipeable builder spec for generic anchored popovers (viewport flip/clamp, click-outside & ESC
 /// dismiss, smooth GPU scale+fade enter/exit, and optional host mutual-exclusion callbacks).
 pub data AnchoredPopoverSpec {
-    align: PopoverAlign,
-    panelWidth: Float,
-    flipThreshold: Float,
-    gapY: Float,
-    margin: Float,
-    padX: Float,
-    padY: Float,
-    panelTestId: String,
-    scrimTestId: String,
-    transitionOpt: Option TransitionSpec,
-    onBeforeOpen: Option (() -> Void),
-    onOpenChange: Option (Bool -> Void),
-    onClose: Option (() -> Void),
+  align: PopoverAlign,
+  panelWidth: Float,
+  flipThreshold: Float,
+  gapY: Float,
+  margin: Float,
+  padX: Float,
+  padY: Float,
+  panelTestId: String,
+  scrimTestId: String,
+  transitionOpt: Option TransitionSpec,
+  onBeforeOpen: Option (() -> Void),
+  onOpenChange: Option (Bool -> Void),
+  onClose: Option (() -> Void),
 }
 
 /// Default `AnchoredPopoverSpec` (start-aligned, 220px width, 240px flip threshold, 6px gap, 10px margin).
 pub def anchoredPopoverSpec(): AnchoredPopoverSpec = AnchoredPopoverSpec {
-    align: PopoverStart,
-    panelWidth: 220.0,
-    flipThreshold: 240.0,
-    gapY: 6.0,
-    margin: 10.0,
-    padX: 5.0,
-    padY: 5.0,
-    panelTestId: "",
-    scrimTestId: "",
-    transitionOpt: None,
-    onBeforeOpen: None,
-    onOpenChange: None,
-    onClose: None,
+  align: PopoverStart,
+  panelWidth: 220.0,
+  flipThreshold: 240.0,
+  gapY: 6.0,
+  margin: 10.0,
+  padX: 5.0,
+  padY: 5.0,
+  panelTestId: "",
+  scrimTestId: "",
+  transitionOpt: None,
+  onBeforeOpen: None,
+  onOpenChange: None,
+  onClose: None,
 }
 
 pub def anchoredAlign(a: PopoverAlign): AnchoredPopoverSpec -> AnchoredPopoverSpec = sp -> AnchoredPopoverSpec { ..sp, align: a }
@@ -1944,102 +1944,102 @@ pub def anchoredOnOpenChange(cb: Bool -> Void): AnchoredPopoverSpec -> AnchoredP
 pub def anchoredOnClose(cb: () -> Void): AnchoredPopoverSpec -> AnchoredPopoverSpec = sp -> AnchoredPopoverSpec { ..sp, onClose: Some(cb) }
 
 def defaultAnchoredTransition(): TransitionSpec = {
-    let red = reducedMotion() || themeReducedMotion();
-    if (red) scaleTransition(1.0, Instant, Instant)
-    else scaleTransition(0.97, tween(160.0, CubicBezier(0.22, 1.0, 0.36, 1.0)), easeOut(120.0))
+  let red = reducedMotion() || themeReducedMotion();
+  if (red) scaleTransition(1.0, Instant, Instant)
+  else scaleTransition(0.97, tween(160.0, CubicBezier(0.22, 1.0, 0.36, 1.0)), easeOut(120.0))
 }
 
 /// Mount an animated anchored floating popover backed by `carafe.overlay.popover`
 /// with automatic viewport flip/clamp, click-outside/ESC dismiss, padded clipped content slot,
 /// and optional `onOpenChange` / `onClose` callbacks.
 pub def anchoredPopoverHost(
-    open: Signal Bool,
-    anchor: PopoverAnchor,
-    spec: AnchoredPopoverSpec,
-    renderContent: (() -> Void, Float) -> View / {Build, Env}
-): View / {Build, Env} = {
-    installCarafeThemeBridge();
-    let close = () -> {
-        if (peek(open)) {
-            let _ = setEq(open, false);
-            match spec.onClose {
-                Some(cb) -> cb(),
-                None -> (),
-            }
-        }
-    };
-    let trans = match spec.transitionOpt {
-        Some(t) -> t,
-        None -> defaultAnchoredTransition(),
-    };
-    let coreSpec = PopoverSpec {
-        align: spec.align,
-        panelWidth: spec.panelWidth,
-        flipThreshold: spec.flipThreshold,
-        gapY: spec.gapY,
-        margin: spec.margin,
-        scrimColor: transparent(),
-        panelTestId: spec.panelTestId,
-        scrimTestId: spec.scrimTestId,
-        transition: trans,
-    };
-    let pop = popover(open, anchor, coreSpec, close, (c, availH) -> {
-        let availInt = if (availH <= 0.0) 0 else if (availH > 1000000.0) 1000000 else floatToInt(availH);
-        let padInt = if (spec.padY <= 0.0) 0 else if (spec.padY > 100000.0) 100000 else floatToInt(spec.padY);
-        let bodyH = intToFloat(popoverBodyMaxHeightInt(availInt, padInt, 64));
-        dslCol([renderContent(c, bodyH)])
-            |> fillW
-            |> padXY(spec.padX, spec.padY)
-            |> gap(0.0)
-            |> alignStretch
-            |> clip
-    });
-    match spec.onOpenChange {
-        Some(cb) -> withNode(pop, (n: TreeNode) -> withOwner(nodeEnsureOwner(n), () ->
-            bindLive(open, (isOpen: Bool) -> cb(isOpen))
-        )),
-        None -> pop,
+  open: Signal Bool,
+  anchor: PopoverAnchor,
+  spec: AnchoredPopoverSpec,
+  renderContent: (() -> Void, Float) -> View / { Build, Env }
+): View / { Build, Env } = {
+  installCarafeThemeBridge();
+  let close = () -> {
+    if (peek(open)) {
+      let _ = setEq(open, false);
+      match spec.onClose {
+        Some(cb) -> cb(),
+        None -> (),
+      }
     }
+  };
+  let trans = match spec.transitionOpt {
+    Some(t) -> t,
+    None -> defaultAnchoredTransition(),
+  };
+  let coreSpec = PopoverSpec {
+    align: spec.align,
+    panelWidth: spec.panelWidth,
+    flipThreshold: spec.flipThreshold,
+    gapY: spec.gapY,
+    margin: spec.margin,
+    scrimColor: transparent(),
+    panelTestId: spec.panelTestId,
+    scrimTestId: spec.scrimTestId,
+    transition: trans,
+  };
+  let pop = popover(open, anchor, coreSpec, close, (c, availH) -> {
+    let availInt = if (availH <= 0.0) 0 else if (availH > 1000000.0) 1000000 else floatToInt(availH);
+    let padInt = if (spec.padY <= 0.0) 0 else if (spec.padY > 100000.0) 100000 else floatToInt(spec.padY);
+    let bodyH = intToFloat(popoverBodyMaxHeightInt(availInt, padInt, 64));
+    dslCol([renderContent(c, bodyH)])
+      |> fillW
+      |> padXY(spec.padX, spec.padY)
+      |> gap(0.0)
+      |> alignStretch
+      |> clip
+  });
+  match spec.onOpenChange {
+    Some(cb) -> withNode(pop, (n: TreeNode) -> withOwner(nodeEnsureOwner(n), () ->
+      bindLive(open, (isOpen: Bool) -> cb(isOpen))
+    )),
+    None -> pop,
+  }
 }
 
 /// Self-managed anchored floating popover: creates an internal `(open, anchor)` pair,
 /// calls `spec.onBeforeOpen` prior to opening (e.g. for app-wide overlay mutual exclusion),
 /// mounts `anchoredPopoverHost`, and returns the trigger view with the popover attached.
 pub def anchoredPopoverManaged(
-    spec: AnchoredPopoverSpec,
-    renderContent: (() -> Void, Float) -> View / {Build, Env},
-    renderTrigger: AnchoredPopoverTrigger -> View / {Build, Env}
-): View / {Build, Env} = {
-    let open = signal(false);
-    let anchor = popoverAnchor();
-    let close = () -> {
-        if (peek(open)) {
-            let _ = setEq(open, false);
-            match spec.onClose {
-                Some(cb) -> cb(),
-                None -> (),
-            }
-        }
-    };
-    let openFn = () -> {
-        if (!(peek(open))) {
-            match spec.onBeforeOpen {
-                Some(cb) -> cb(),
-                None -> (),
-            };
-            let _ = setEq(open, true);
-            ()
-        }
-    };
-    let toggleFn = () -> if (peek(open)) close() else openFn();
-    let trigger = AnchoredPopoverTrigger {
-        anchor: anchor,
-        isOpen: () -> get(open),
-        open: openFn,
-        close: close,
-        toggle: toggleFn,
-    };
-    let trigV = renderTrigger(trigger);
-    let hostV = anchoredPopoverHost(open, anchor, spec, renderContent);
-    dslStack([trigV, hostV])
+  spec: AnchoredPopoverSpec,
+  renderContent: (() -> Void, Float) -> View / { Build, Env },
+  renderTrigger: AnchoredPopoverTrigger -> View / { Build, Env }
+): View / { Build, Env } = {
+  let open = signal(false);
+  let anchor = popoverAnchor();
+  let close = () -> {
+    if (peek(open)) {
+      let _ = setEq(open, false);
+      match spec.onClose {
+        Some(cb) -> cb(),
+        None -> (),
+      }
+    }
+  };
+  let openFn = () -> {
+    if (!(peek(open))) {
+      match spec.onBeforeOpen {
+        Some(cb) -> cb(),
+        None -> (),
+      };
+      let _ = setEq(open, true);
+      ()
+    }
+  };
+  let toggleFn = () -> if (peek(open)) close() else openFn();
+  let trigger = AnchoredPopoverTrigger {
+    anchor: anchor,
+    isOpen: () -> get(open),
+    open: openFn,
+    close: close,
+    toggle: toggleFn,
+  };
+  let trigV = renderTrigger(trigger);
+  let hostV = anchoredPopoverHost(open, anchor, spec, renderContent);
+  dslStack([trigV, hostV])
 }

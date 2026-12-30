@@ -21,12 +21,12 @@ use carafe.async.copyText
 use carafe.motion.{transitionSpec, collapsibleReveal}
 use carafe.dsl.{Build, empty, spacer, col, row, scrollBoxX, text, switchView, buildList, emit}
 use carafe.view.{
-    View,
-    fillW, growW, width, minWidth, height, padXY, padTRBL, gap,
-    alignStart, alignMid, alignStretch, justifyMid, clip,
-    bg, hoverBg, border, borderTRBL, radius,
-    size, lineHeight, weight, mono, noWrap, tabularNums, maxLines, selectable, ink,
-    cursor, onClick, testId
+  View,
+  fillW, growW, width, minWidth, height, padXY, padTRBL, gap,
+  alignStart, alignMid, alignStretch, justifyMid, clip,
+  bg, hoverBg, border, borderTRBL, radius,
+  size, lineHeight, weight, mono, noWrap, tabularNums, maxLines, selectable, ink,
+  cursor, onClick, testId
 }
 use carafe_ui.theme.{T, Theme, useTheme, themeReducedMotion, tok}
 use carafe_ui.icon.{icon, iconSize, iconChevronDown, iconChevronRight, iconFileCode}
@@ -39,44 +39,44 @@ use carafe_ui.ui.IntoView
 
 /// Semantic kind of a parsed unified diff line.
 pub data DiffLineKind {
-    DiffContext,
-    DiffAdd,
-    DiffDel,
-    DiffHunk,
-    DiffHeader,
+  DiffContext,
+  DiffAdd,
+  DiffDel,
+  DiffHunk,
+  DiffHeader,
 } : Eq
 
 /// Single parsed line in a unified diff (`oldNo`/`newNo` are `0` when absent).
 pub data DiffLine {
-    kind: DiffLineKind,
-    oldNo: Int,
-    newNo: Int,
-    content: String,
+  kind: DiffLineKind,
+  oldNo: Int,
+  newNo: Int,
+  content: String,
 } : Eq
 
 /// Parsed file section inside a unified patch.
 pub data DiffFile {
-    path: String,
-    oldPath: String,
-    newPath: String,
-    added: Int,
-    removed: Int,
-    lines: List DiffLine,
-    rawPatch: String,
+  path: String,
+  oldPath: String,
+  newPath: String,
+  added: Int,
+  removed: Int,
+  lines: List DiffLine,
+  rawPatch: String,
 }
 
 /// Verified line-number advancement rule for unified diff lines.
 /// `kindCode`: `0` = context, `1` = add, `2` = del, other = hunk/header.
 pub verified def diffAdvanceLineNos(kindCode: Int, oldNo: Int, newNo: Int): (Int, Int)
-    requires oldNo >= 0 && newNo >= 0 && oldNo < 1000000000 && newNo < 1000000000
-    ensures res -> {
-        let (o2, n2) = res;
-        o2 >= oldNo && n2 >= newNo
-        && (kindCode == 0 ==> (o2 == oldNo + 1 && n2 == newNo + 1))
-        && (kindCode == 1 ==> (o2 == oldNo && n2 == newNo + 1))
-        && (kindCode == 2 ==> (o2 == oldNo + 1 && n2 == newNo))
-        && (kindCode != 0 && kindCode != 1 && kindCode != 2 ==> (o2 == oldNo && n2 == newNo))
-    }
+  requires oldNo >= 0 && newNo >= 0 && oldNo < 1000000000 && newNo < 1000000000
+  ensures res -> {
+    let (o2, n2) = res;
+    o2 >= oldNo && n2 >= newNo
+      && (kindCode == 0 ==> (o2 == oldNo + 1 && n2 == newNo + 1))
+      && (kindCode == 1 ==> (o2 == oldNo && n2 == newNo + 1))
+      && (kindCode == 2 ==> (o2 == oldNo + 1 && n2 == newNo))
+      && (kindCode != 0 && kindCode != 1 && kindCode != 2 ==> (o2 == oldNo && n2 == newNo))
+  }
 = if (kindCode == 0) (oldNo + 1, newNo + 1)
   else if (kindCode == 1) (oldNo, newNo + 1)
   else if (kindCode == 2) (oldNo + 1, newNo)
@@ -84,183 +84,183 @@ pub verified def diffAdvanceLineNos(kindCode: Int, oldNo: Int, newNo: Int): (Int
 
 /// Clamp the number of initially visible diff lines when folding is enabled.
 pub verified def diffClampFoldLines(total: Int, maxShown: Int): Int
-    requires total >= 0 && maxShown >= 0
-    ensures r -> r >= 0 && r <= total
-        && (total <= maxShown ==> r == total)
-        && (total > maxShown ==> r == maxShown)
-= if (total <= maxShown) total else maxShown
+  requires total >= 0 && maxShown >= 0
+  ensures r -> r >= 0 && r <= total
+  && (total <= maxShown ==> r == total)
+  && (total > maxShown ==> r == maxShown)
+  = if (total <= maxShown) total else maxShown
 
 def stripPrefix(s: String, prefix: String): String =
-    if (strStartsWith(s, prefix)) strSlice(s, strLen(prefix), strLen(s)) else s
+  if (strStartsWith(s, prefix)) strSlice(s, strLen(prefix), strLen(s)) else s
 
 def parseDecimalAt(line: String, start: Int): (Int, Bool, Int) = {
-    let n = strLen(line);
-    let j = cell start;
-    let acc = cell 0;
-    let seen = cell false;
-    while (@j < n) {
-        let db = strByteAt(line, @j) & 255;
-        if (db >= 48 && db <= 57) {
-            if (@acc < 100000000) { acc <- @acc * 10 + (db - 48) };
-            seen <- true;
-            j <- @j + 1
-        } else { break }
-    };
-    (@acc, @seen, @j)
+  let n = strLen(line);
+  let j = cell start;
+  let acc = cell 0;
+  let seen = cell false;
+  while (@j < n) {
+    let db = strByteAt(line, @j) & 255;
+    if (db >= 48 && db <= 57) {
+      if (@acc < 100000000) { acc <- @acc * 10 + (db - 48) };
+      seen <- true;
+      j <- @j + 1
+    } else { break }
+  };
+  (@acc, @seen, @j)
 }
 
 def parseHunkStart(line: String): (Int, Int) = {
-    // Format: `@@ -oldStart[,oldLen] +newStart[,newLen] @@`
-    let n = strLen(line);
-    let oldV = cell 1;
-    let newV = cell 1;
-    let i = cell 0;
-    while (@i < n) {
-        let b = strByteAt(line, @i) & 255;
-        if (b == 45) { // '-'
-            let (acc, seen, nextI) = parseDecimalAt(line, @i + 1);
-            if (seen) { oldV <- if (acc > 0) acc else 1 };
-            i <- nextI
-        } else if (b == 43) { // '+'
-            let (acc, seen, _) = parseDecimalAt(line, @i + 1);
-            if (seen) { newV <- if (acc > 0) acc else 1 };
-            i <- n
-        } else {
-            i <- @i + 1
-        }
-    };
-    (@oldV, @newV)
+  // Format: `@@ -oldStart[,oldLen] +newStart[,newLen] @@`
+  let n = strLen(line);
+  let oldV = cell 1;
+  let newV = cell 1;
+  let i = cell 0;
+  while (@i < n) {
+    let b = strByteAt(line, @i) & 255;
+    if (b == 45) { // '-'
+      let (acc, seen, nextI) = parseDecimalAt(line, @i + 1);
+      if (seen) { oldV <- if (acc > 0) acc else 1 };
+      i <- nextI
+    } else if (b == 43) { // '+'
+      let (acc, seen, _) = parseDecimalAt(line, @i + 1);
+      if (seen) { newV <- if (acc > 0) acc else 1 };
+      i <- n
+    } else {
+      i <- @i + 1
+    }
+  };
+  (@oldV, @newV)
 }
 
 def splitLines(raw: String): List String = {
-    let n = strLen(raw);
-    if (n == 0) Nil
-    else {
-        let out: Vec String = vecNew();
-        let i = cell 0;
-        while (@i <= n) {
-            let s = @i;
-            while (@i < n && (strByteAt(raw, @i) & 255) != 10) {
-                i <- @i + 1
-            };
-            let end = if (@i > s && (strByteAt(raw, @i - 1) & 255) == 13) @i - 1 else @i;
-            vecPush(out, strSlice(raw, s, end));
-            if (@i == n) { i <- n + 1 } else { i <- @i + 1 }
-        };
-        vecToList(out)
-    }
+  let n = strLen(raw);
+  if (n == 0) Nil
+  else {
+    let out: Vec String = vecNew();
+    let i = cell 0;
+    while (@i <= n) {
+      let s = @i;
+      while (@i < n && (strByteAt(raw, @i) & 255) != 10) {
+        i <- @i + 1
+      };
+      let end = if (@i > s && (strByteAt(raw, @i - 1) & 255) == 13) @i - 1 else @i;
+      vecPush(out, strSlice(raw, s, end));
+      if (@i == n) { i <- n + 1 } else { i <- @i + 1 }
+    };
+    vecToList(out)
+  }
 }
 
 def cleanDiffPath(raw: String): String = {
-    let t = strTrim(raw);
-    if (strStartsWith(t, "a/") || strStartsWith(t, "b/")) strSlice(t, 2, strLen(t))
-    else t
+  let t = strTrim(raw);
+  if (strStartsWith(t, "a/") || strStartsWith(t, "b/")) strSlice(t, 2, strLen(t))
+  else t
 }
 
 /// Count `(added, removed)` lines in a `List DiffLine`.
 pub def diffLineStats(lines: List DiffLine): (Int, Int) = {
-    let add = cell 0;
-    let del = cell 0;
-    for l in lines {
-        match l.kind {
-            DiffAdd -> { add <- @add + 1 },
-            DiffDel -> { del <- @del + 1 },
-            _ -> (),
-        }
-    };
-    (@add, @del)
+  let add = cell 0;
+  let del = cell 0;
+  for l in lines {
+    match l.kind {
+      DiffAdd -> { add <- @add + 1 },
+      DiffDel -> { del <- @del + 1 },
+      _ -> (),
+    }
+  };
+  (@add, @del)
 }
 
 def parseUnifiedDiffLinesFromList(lines: List String): List DiffLine = {
-    let out: Vec DiffLine = vecNew();
-    let oldCur = cell 1;
-    let newCur = cell 1;
-    let inHunk = cell false;
-    for line in lines {
-        if (strStartsWith(line, "diff ") || strStartsWith(line, "index ")
-            || strStartsWith(line, "--- ") || strStartsWith(line, "+++ ")
-            || strStartsWith(line, "new file") || strStartsWith(line, "deleted file")) {
-            vecPush(out, DiffLine { kind: DiffHeader, oldNo: 0, newNo: 0, content: line })
-        } else if (strStartsWith(line, "@@")) {
-            let (os, ns) = parseHunkStart(line);
-            oldCur <- os;
-            newCur <- ns;
-            inHunk <- true;
-            vecPush(out, DiffLine { kind: DiffHunk, oldNo: 0, newNo: 0, content: line })
-        } else if (strStartsWith(line, "+") && !strStartsWith(line, "+++")) {
-            let o = if (@inHunk) @oldCur else 0;
-            let nw = if (@inHunk) @newCur else 0;
-            vecPush(out, DiffLine { kind: DiffAdd, oldNo: 0, newNo: nw, content: stripPrefix(line, "+") });
-            let (o2, n2) = diffAdvanceLineNos(1, if (o < 1000000000) o else 0, if (nw < 1000000000) nw else 0);
-            oldCur <- o2;
-            newCur <- n2
-        } else if (strStartsWith(line, "-") && !strStartsWith(line, "---")) {
-            let o = if (@inHunk) @oldCur else 0;
-            let nw = if (@inHunk) @newCur else 0;
-            vecPush(out, DiffLine { kind: DiffDel, oldNo: o, newNo: 0, content: stripPrefix(line, "-") });
-            let (o2, n2) = diffAdvanceLineNos(2, if (o < 1000000000) o else 0, if (nw < 1000000000) nw else 0);
-            oldCur <- o2;
-            newCur <- n2
-        } else {
-            let body = if (strStartsWith(line, " ")) stripPrefix(line, " ") else line;
-            let o = if (@inHunk) @oldCur else 0;
-            let nw = if (@inHunk) @newCur else 0;
-            vecPush(out, DiffLine { kind: DiffContext, oldNo: o, newNo: nw, content: body });
-            let (o2, n2) = diffAdvanceLineNos(0, if (o < 1000000000) o else 0, if (nw < 1000000000) nw else 0);
-            oldCur <- o2;
-            newCur <- n2
-        }
-    };
-    vecToList(out)
+  let out: Vec DiffLine = vecNew();
+  let oldCur = cell 1;
+  let newCur = cell 1;
+  let inHunk = cell false;
+  for line in lines {
+    if (strStartsWith(line, "diff ") || strStartsWith(line, "index ")
+      || strStartsWith(line, "--- ") || strStartsWith(line, "+++ ")
+      || strStartsWith(line, "new file") || strStartsWith(line, "deleted file")) {
+      vecPush(out, DiffLine { kind: DiffHeader, oldNo: 0, newNo: 0, content: line })
+    } else if (strStartsWith(line, "@@")) {
+      let (os, ns) = parseHunkStart(line);
+      oldCur <- os;
+      newCur <- ns;
+      inHunk <- true;
+      vecPush(out, DiffLine { kind: DiffHunk, oldNo: 0, newNo: 0, content: line })
+    } else if (strStartsWith(line, "+") && !strStartsWith(line, "+++")) {
+      let o = if (@inHunk) @oldCur else 0;
+      let nw = if (@inHunk) @newCur else 0;
+      vecPush(out, DiffLine { kind: DiffAdd, oldNo: 0, newNo: nw, content: stripPrefix(line, "+") });
+      let (o2, n2) = diffAdvanceLineNos(1, if (o < 1000000000) o else 0, if (nw < 1000000000) nw else 0);
+      oldCur <- o2;
+      newCur <- n2
+    } else if (strStartsWith(line, "-") && !strStartsWith(line, "---")) {
+      let o = if (@inHunk) @oldCur else 0;
+      let nw = if (@inHunk) @newCur else 0;
+      vecPush(out, DiffLine { kind: DiffDel, oldNo: o, newNo: 0, content: stripPrefix(line, "-") });
+      let (o2, n2) = diffAdvanceLineNos(2, if (o < 1000000000) o else 0, if (nw < 1000000000) nw else 0);
+      oldCur <- o2;
+      newCur <- n2
+    } else {
+      let body = if (strStartsWith(line, " ")) stripPrefix(line, " ") else line;
+      let o = if (@inHunk) @oldCur else 0;
+      let nw = if (@inHunk) @newCur else 0;
+      vecPush(out, DiffLine { kind: DiffContext, oldNo: o, newNo: nw, content: body });
+      let (o2, n2) = diffAdvanceLineNos(0, if (o < 1000000000) o else 0, if (nw < 1000000000) nw else 0);
+      oldCur <- o2;
+      newCur <- n2
+    }
+  };
+  vecToList(out)
 }
 
 /// Parse a unified diff snippet into a flat `List DiffLine` with old/new line numbers.
 pub def parseUnifiedDiffLines(raw: String): List DiffLine =
-    parseUnifiedDiffLinesFromList(splitLines(raw))
+  parseUnifiedDiffLinesFromList(splitLines(raw))
 
 /// Parse a unified patch (single-file or multi-file `diff --git ...`) into `List DiffFile`.
 pub def parseUnifiedDiff(raw: String): List DiffFile = {
-    let rawLines = splitLines(raw);
-    let files: Vec DiffFile = vecNew();
-    let curLines: Cell (List String) = cell Nil;
-    let flush = () -> {
-        let ls = listRev(@curLines);
-        if (len(ls) > 0) {
-            let buf = bytesNew();
-            let first = cell true;
-            let oldP = cell "";
-            let newP = cell "";
-            for ln in ls {
-                if (@first) { first <- false } else { bytesPushStr(buf, "\n") };
-                bytesPushStr(buf, ln);
-                if (strStartsWith(ln, "--- ")) { oldP <- cleanDiffPath(stripPrefix(ln, "--- ")) }
-                else if (strStartsWith(ln, "+++ ")) { newP <- cleanDiffPath(stripPrefix(ln, "+++ ")) }
-            };
-            let parsed = parseUnifiedDiffLinesFromList(ls);
-            let (add, rem) = diffLineStats(parsed);
-            let displayPath = if (strLen(@newP) > 0 && @newP != "/dev/null") @newP
-                else if (strLen(@oldP) > 0 && @oldP != "/dev/null") @oldP
-                else "diff";
-            vecPush(files, DiffFile {
-                path: displayPath,
-                oldPath: @oldP,
-                newPath: @newP,
-                added: add,
-                removed: rem,
-                lines: parsed,
-                rawPatch: bytesToString(buf),
-            });
-            curLines <- Nil
-        }
+  let rawLines = splitLines(raw);
+  let files: Vec DiffFile = vecNew();
+  let curLines: Cell (List String) = cell Nil;
+  let flush = () -> {
+    let ls = listRev(@curLines);
+    if (len(ls) > 0) {
+      let buf = bytesNew();
+      let first = cell true;
+      let oldP = cell "";
+      let newP = cell "";
+      for ln in ls {
+        if (@first) { first <- false } else { bytesPushStr(buf, "\n") };
+        bytesPushStr(buf, ln);
+        if (strStartsWith(ln, "--- ")) { oldP <- cleanDiffPath(stripPrefix(ln, "--- ")) }
+        else if (strStartsWith(ln, "+++ ")) { newP <- cleanDiffPath(stripPrefix(ln, "+++ ")) }
+      };
+      let parsed = parseUnifiedDiffLinesFromList(ls);
+      let (add, rem) = diffLineStats(parsed);
+      let displayPath = if (strLen(@newP) > 0 && @newP != "/dev/null") @newP
+        else if (strLen(@oldP) > 0 && @oldP != "/dev/null") @oldP
+        else "diff";
+      vecPush(files, DiffFile {
+        path: displayPath,
+        oldPath: @oldP,
+        newPath: @newP,
+        added: add,
+        removed: rem,
+        lines: parsed,
+        rawPatch: bytesToString(buf),
+      });
+      curLines <- Nil
+    }
+  };
+  for line in rawLines {
+    if (strStartsWith(line, "diff --git ") && len(@curLines) > 0) {
+      flush()
     };
-    for line in rawLines {
-        if (strStartsWith(line, "diff --git ") && len(@curLines) > 0) {
-            flush()
-        };
-        curLines <- Cons(line, @curLines)
-    };
-    flush();
-    vecToList(files)
+    curLines <- Cons(line, @curLines)
+  };
+  flush();
+  vecToList(files)
 }
 
 // ============================================================================
@@ -269,391 +269,391 @@ pub def parseUnifiedDiff(raw: String): List DiffFile = {
 
 /// Pipeable builder spec for `diffView`.
 pub data DiffViewSpec {
-    files: List DiffFile,
-    foldAfterLines: Int,
-    defaultExpanded: Bool,
-    showLineNumbers: Bool,
-    showCopy: Bool,
-    tid: String,
+  files: List DiffFile,
+  foldAfterLines: Int,
+  defaultExpanded: Bool,
+  showLineNumbers: Bool,
+  showCopy: Bool,
+  tid: String,
 }
 
 /// Construct a unified `diffView` from raw patch text.
 pub def diffView(patch: String): DiffViewSpec =
-    diffViewFiles(parseUnifiedDiff(patch))
+  diffViewFiles(parseUnifiedDiff(patch))
 
 /// Construct a unified `diffView` from pre-parsed `List DiffFile`.
 pub def diffViewFiles(files: List DiffFile): DiffViewSpec = DiffViewSpec {
-    files: files,
-    foldAfterLines: 120,
-    defaultExpanded: true,
-    showLineNumbers: true,
-    showCopy: true,
-    tid: "ui-diff-view",
+  files: files,
+  foldAfterLines: 120,
+  defaultExpanded: true,
+  showLineNumbers: true,
+  showCopy: true,
+  tid: "ui-diff-view",
 }
 
 pub def diffFoldAfter(maxLinesCount: Int): DiffViewSpec -> DiffViewSpec = sp ->
-    DiffViewSpec { ..sp, foldAfterLines: if (maxLinesCount < 0) 0 else maxLinesCount }
+  DiffViewSpec { ..sp, foldAfterLines: if (maxLinesCount < 0) 0 else maxLinesCount }
 pub def diffDefaultExpanded(flag: Bool): DiffViewSpec -> DiffViewSpec = sp ->
-    DiffViewSpec { ..sp, defaultExpanded: flag }
+  DiffViewSpec { ..sp, defaultExpanded: flag }
 pub def diffShowLineNumbers(flag: Bool): DiffViewSpec -> DiffViewSpec = sp ->
-    DiffViewSpec { ..sp, showLineNumbers: flag }
+  DiffViewSpec { ..sp, showLineNumbers: flag }
 pub def diffShowCopy(flag: Bool): DiffViewSpec -> DiffViewSpec = sp ->
-    DiffViewSpec { ..sp, showCopy: flag }
+  DiffViewSpec { ..sp, showCopy: flag }
 pub def diffTestId(tid: String): DiffViewSpec -> DiffViewSpec = sp ->
-    DiffViewSpec { ..sp, tid: tid }
+  DiffViewSpec { ..sp, tid: tid }
 
 def diffLineBg(th: Theme, k: DiffLineKind): Color = match k {
-    DiffAdd -> if (th.isDark) withAlpha(hex(0x2EA043), 38) else withAlpha(hex(0x1F883D), 22),
-    DiffDel -> if (th.isDark) withAlpha(hex(0xF85149), 38) else withAlpha(hex(0xCF222E), 20),
-    DiffHunk -> if (th.isDark) withAlpha(hex(0x388BFD), 26) else withAlpha(hex(0x0969DA), 14),
-    _ -> transparent(),
+  DiffAdd -> if (th.isDark) withAlpha(hex(0x2EA043), 38) else withAlpha(hex(0x1F883D), 22),
+  DiffDel -> if (th.isDark) withAlpha(hex(0xF85149), 38) else withAlpha(hex(0xCF222E), 20),
+  DiffHunk -> if (th.isDark) withAlpha(hex(0x388BFD), 26) else withAlpha(hex(0x0969DA), 14),
+  _ -> transparent(),
 }
 
 def diffLineFg(th: Theme, k: DiffLineKind): Color = match k {
-    DiffAdd -> if (th.isDark) hex(0x7EE787) else hex(0x116329),
-    DiffDel -> if (th.isDark) hex(0xFFA198) else hex(0x82071E),
-    DiffHunk -> if (th.isDark) hex(0x79C0FF) else hex(0x0550AE),
-    DiffHeader -> th.colors.inkSubtle,
-    DiffContext -> th.colors.ink,
+  DiffAdd -> if (th.isDark) hex(0x7EE787) else hex(0x116329),
+  DiffDel -> if (th.isDark) hex(0xFFA198) else hex(0x82071E),
+  DiffHunk -> if (th.isDark) hex(0x79C0FF) else hex(0x0550AE),
+  DiffHeader -> th.colors.inkSubtle,
+  DiffContext -> th.colors.ink,
 }
 
 def diffPrefixChar(k: DiffLineKind): String = match k {
-    DiffAdd -> "+",
-    DiffDel -> "-",
-    DiffHunk -> "",
-    DiffHeader -> "",
-    DiffContext -> " ",
+  DiffAdd -> "+",
+  DiffDel -> "-",
+  DiffHunk -> "",
+  DiffHeader -> "",
+  DiffContext -> " ",
 }
 
 def fmtLineNo(n: Int): String = if (n > 0) intToStr(n) else ""
 
 def takeDiffLines(xs: List DiffLine, count: Int): List DiffLine = {
-    let acc = cell Nil;
-    let cur = cell xs;
-    let left = cell count;
-    while (@left > 0 && match @cur { Nil -> false, _ -> true }) {
-        match @cur {
-            Cons(h, t) -> {
-                acc <- Cons(h, @acc);
-                cur <- t;
-                left <- @left - 1
-            },
-            Nil -> (),
-        }
-    };
-    listRev(@acc)
+  let acc = cell Nil;
+  let cur = cell xs;
+  let left = cell count;
+  while (@left > 0 && match @cur { Nil -> false, _ -> true }) {
+    match @cur {
+      Cons(h, t) -> {
+        acc <- Cons(h, @acc);
+        cur <- t;
+        left <- @left - 1
+      },
+      Nil -> (),
+    }
+  };
+  listRev(@acc)
 }
 
-def renderDiffFileCard(file: DiffFile, sp: DiffViewSpec, fileIdx: Int): View / {Build, Env} = {
-    let expanded = signal(sp.defaultExpanded);
-    let showAll = signal(false);
-    let totalLines = len(file.lines);
-    let canFold = sp.foldAfterLines > 0 && totalLines > sp.foldAfterLines;
-    let maxNo = cell 1;
-    for l in file.lines {
-        if (l.oldNo > @maxNo) { maxNo <- l.oldNo };
-        if (l.newNo > @maxNo) { maxNo <- l.newNo }
-    };
-    let numW = maxFloat(24.0, intToFloat(strLen(intToStr(@maxNo))) * 7.5 + 8.0);
-    let buildLines = (subset: List DiffLine) -> {
-        let rows = buildList(() -> {
-            for ln in subset {
-                let k = ln.kind;
-                let rowBg = tok(th -> diffLineBg(th, k));
-                let fgTok = tok(th -> diffLineFg(th, k));
-                let numTok = tok(th -> withAlpha(th.colors.inkSubtle, 165));
-                let prefix = diffPrefixChar(k);
-                let lineV = row([
-                    if (sp.showLineNumbers)
-                        text(fmtLineNo(ln.oldNo))
-                            |> width(numW)
-                            |> maxLines(1)
-                            |> mono
-                            |> tabularNums
-                            |> size(11.5)
-                            |> ink(numTok)
-                    else empty(),
-                    if (sp.showLineNumbers)
-                        text(fmtLineNo(ln.newNo))
-                            |> width(numW)
-                            |> maxLines(1)
-                            |> mono
-                            |> tabularNums
-                            |> size(11.5)
-                            |> ink(numTok)
-                    else empty(),
-                    if (strLen(prefix) > 0)
-                        text(prefix)
-                            |> width(12.0)
-                            |> maxLines(1)
-                            |> mono
-                            |> size(12.0)
-                            |> weight(600)
-                            |> ink(fgTok)
-                    else empty(),
-                    text(ln.content)
-                        |> mono
-                        |> size(12.0)
-                        |> lineHeight(1.48)
-                        |> selectable
-                        |> ink(fgTok),
-                ])
-                    |> fillW
-                    |> minWidth(0.0)
-                    |> padXY(10.0, 1.5)
-                    |> gap(6.0)
-                    |> alignStart
-                    |> bg(rowBg);
-                emit(lineV)
-            }
-        });
-        col(rows) |> alignStretch
-    };
-    let bodyView = () -> {
-        let visibleLines = if (canFold && !(get(showAll))) {
-            takeDiffLines(file.lines, diffClampFoldLines(totalLines, sp.foldAfterLines))
-        } else file.lines;
-        let foldBtn = if (canFold) {
-            row([
-                text(() -> if (get(showAll)) "Collapse lines" else "Show all " + intToStr(totalLines) + " lines")
-                    |> maxLines(1)
-                    |> size(T.fontXs)
-                    |> weight(500)
-                    |> ink(T.accent),
-            ])
-                |> fillW
-                |> height(30.0)
-                |> alignMid
-                |> justifyMid
-                |> bg(T.surface)
-                |> hoverBg(T.surfaceHover)
-                |> borderTRBL(1.0, 0.0, 0.0, 0.0, T.lineSubtle)
-                |> cursor(CursorPointer)
-                |> onClick(() -> showAll := !(peek(showAll)))
-                |> testId(sp.tid + "-fold-" + intToStr(fileIdx))
-        } else empty();
-        col([
-            scrollBoxX([buildLines(visibleLines)]) |> fillW |> padXY(0.0, 4.0),
-            foldBtn,
-        ]) |> fillW |> alignStretch
-    };
-
-    let header = row([
-        row([
-            icon(() -> if (get(expanded)) iconChevronDown() else iconChevronRight())
-                |> iconSize(13.5)
-                |> ink(T.inkSubtle),
-            icon(iconFileCode()) |> iconSize(13.5) |> ink(T.inkMuted),
-            text(file.path)
-                |> growW(1.0)
-                |> minWidth(0.0)
-                |> maxLines(1)
-                |> mono
-                |> size(12.0)
-                |> weight(500)
-                |> ink(T.ink),
+def renderDiffFileCard(file: DiffFile, sp: DiffViewSpec, fileIdx: Int): View / { Build, Env } = {
+  let expanded = signal(sp.defaultExpanded);
+  let showAll = signal(false);
+  let totalLines = len(file.lines);
+  let canFold = sp.foldAfterLines > 0 && totalLines > sp.foldAfterLines;
+  let maxNo = cell 1;
+  for l in file.lines {
+    if (l.oldNo > @maxNo) { maxNo <- l.oldNo };
+    if (l.newNo > @maxNo) { maxNo <- l.newNo }
+  };
+  let numW = maxFloat(24.0, intToFloat(strLen(intToStr(@maxNo))) * 7.5 + 8.0);
+  let buildLines = (subset: List DiffLine) -> {
+    let rows = buildList(() -> {
+      for ln in subset {
+        let k = ln.kind;
+        let rowBg = tok(th -> diffLineBg(th, k));
+        let fgTok = tok(th -> diffLineFg(th, k));
+        let numTok = tok(th -> withAlpha(th.colors.inkSubtle, 165));
+        let prefix = diffPrefixChar(k);
+        let lineV = row([
+          if (sp.showLineNumbers)
+            text(fmtLineNo(ln.oldNo))
+            |> width(numW)
+            |> maxLines(1)
+            |> mono
+            |> tabularNums
+            |> size(11.5)
+            |> ink(numTok)
+          else empty(),
+          if (sp.showLineNumbers)
+            text(fmtLineNo(ln.newNo))
+            |> width(numW)
+            |> maxLines(1)
+            |> mono
+            |> tabularNums
+            |> size(11.5)
+            |> ink(numTok)
+          else empty(),
+          if (strLen(prefix) > 0)
+            text(prefix)
+            |> width(12.0)
+            |> maxLines(1)
+            |> mono
+            |> size(12.0)
+            |> weight(600)
+            |> ink(fgTok)
+          else empty(),
+          text(ln.content)
+          |> mono
+          |> size(12.0)
+          |> lineHeight(1.48)
+          |> selectable
+          |> ink(fgTok),
         ])
-            |> growW(1.0)
-            |> minWidth(0.0)
-            |> gap(6.0)
-            |> alignMid
-            |> cursor(CursorPointer)
-            |> onClick(() -> expanded := !(peek(expanded))),
-        row([
-            if (file.added > 0)
-                text("+" + intToStr(file.added))
-                    |> maxLines(1)
-                    |> mono
-                    |> tabularNums
-                    |> size(11.5)
-                    |> weight(600)
-                    |> ink(T.success)
-            else empty(),
-            if (file.removed > 0)
-                text("-" + intToStr(file.removed))
-                    |> maxLines(1)
-                    |> mono
-                    |> tabularNums
-                    |> size(11.5)
-                    |> weight(600)
-                    |> ink(T.danger)
-            else empty(),
-        ]) |> gap(6.0) |> alignMid,
-        if (sp.showCopy)
-            copyButtonStyled(
-                () -> file.rawPatch,
-                "Copy",
-                "Copied",
-                () -> (useTheme()).colors.inkMuted,
-                () -> (useTheme()).colors.success,
-                () -> (useTheme()).surfaces.successSoft,
-                () -> (useTheme()).colors.surfaceHover,
-                () -> (useTheme()).colors.surfaceActive,
-                sp.tid + "-copy-" + intToStr(fileIdx)
-            )
-        else empty(),
-    ])
+          |> fillW
+          |> minWidth(0.0)
+          |> padXY(10.0, 1.5)
+          |> gap(6.0)
+          |> alignStart
+          |> bg(rowBg);
+        emit(lineV)
+      }
+    });
+    col(rows) |> alignStretch
+  };
+  let bodyView = () -> {
+    let visibleLines = if (canFold && !(get(showAll))) {
+      takeDiffLines(file.lines, diffClampFoldLines(totalLines, sp.foldAfterLines))
+    } else file.lines;
+    let foldBtn = if (canFold) {
+      row([
+        text(() -> if (get(showAll)) "Collapse lines" else "Show all " + intToStr(totalLines) + " lines")
+        |> maxLines(1)
+        |> size(T.fontXs)
+        |> weight(500)
+        |> ink(T.accent),
+      ])
         |> fillW
-        |> height(36.0)
-        |> padTRBL(0.0, 8.0, 0.0, 12.0)
-        |> gap(8.0)
+        |> height(30.0)
         |> alignMid
+        |> justifyMid
         |> bg(T.surface)
-        |> borderTRBL(0.0, 0.0, 1.0, 0.0, T.lineSubtle);
+        |> hoverBg(T.surfaceHover)
+        |> borderTRBL(1.0, 0.0, 0.0, 0.0, T.lineSubtle)
+        |> cursor(CursorPointer)
+        |> onClick(() -> showAll := !(peek(showAll)))
+        |> testId(sp.tid + "-fold-" + intToStr(fileIdx))
+    } else empty();
+    col([
+      scrollBoxX([buildLines(visibleLines)]) |> fillW |> padXY(0.0, 4.0),
+      foldBtn,
+    ]) |> fillW |> alignStretch
+  };
 
-    let reduced = themeReducedMotion();
-    let bodyReveal = collapsibleReveal(
-        expanded,
-        if (reduced) transitionSpec(Instant, Instant)
-        else transitionSpec(easeOut(200.0), easeOut(160.0)),
-        () -> empty(),
-        bodyView
-    ) |> fillW;
+  let header = row([
+    row([
+      icon(() -> if (get(expanded)) iconChevronDown() else iconChevronRight())
+      |> iconSize(13.5)
+      |> ink(T.inkSubtle),
+      icon(iconFileCode()) |> iconSize(13.5) |> ink(T.inkMuted),
+      text(file.path)
+      |> growW(1.0)
+      |> minWidth(0.0)
+      |> maxLines(1)
+      |> mono
+      |> size(12.0)
+      |> weight(500)
+      |> ink(T.ink),
+    ])
+    |> growW(1.0)
+    |> minWidth(0.0)
+    |> gap(6.0)
+    |> alignMid
+    |> cursor(CursorPointer)
+    |> onClick(() -> expanded := !(peek(expanded))),
+    row([
+      if (file.added > 0)
+        text("+" + intToStr(file.added))
+        |> maxLines(1)
+        |> mono
+        |> tabularNums
+        |> size(11.5)
+        |> weight(600)
+        |> ink(T.success)
+      else empty(),
+      if (file.removed > 0)
+        text("-" + intToStr(file.removed))
+        |> maxLines(1)
+        |> mono
+        |> tabularNums
+        |> size(11.5)
+        |> weight(600)
+        |> ink(T.danger)
+      else empty(),
+    ]) |> gap(6.0) |> alignMid,
+    if (sp.showCopy)
+      copyButtonStyled(
+        () -> file.rawPatch,
+        "Copy",
+        "Copied",
+        () -> (useTheme()).colors.inkMuted,
+        () -> (useTheme()).colors.success,
+        () -> (useTheme()).surfaces.successSoft,
+        () -> (useTheme()).colors.surfaceHover,
+        () -> (useTheme()).colors.surfaceActive,
+        sp.tid + "-copy-" + intToStr(fileIdx)
+      )
+    else empty(),
+  ])
+    |> fillW
+    |> height(36.0)
+    |> padTRBL(0.0, 8.0, 0.0, 12.0)
+    |> gap(8.0)
+    |> alignMid
+    |> bg(T.surface)
+    |> borderTRBL(0.0, 0.0, 1.0, 0.0, T.lineSubtle);
 
-    col([header, bodyReveal])
-        |> fillW
-        |> alignStretch
-        |> bg(T.surfaceSubtle)
-        |> border(1.0, T.line)
-        |> radius(T.radiusMd)
-        |> clip
-        |> testId(sp.tid + "-file-" + intToStr(fileIdx))
+  let reduced = themeReducedMotion();
+  let bodyReveal = collapsibleReveal(
+    expanded,
+    if (reduced) transitionSpec(Instant, Instant)
+    else transitionSpec(easeOut(200.0), easeOut(160.0)),
+    () -> empty(),
+    bodyView
+  ) |> fillW;
+
+  col([header, bodyReveal])
+    |> fillW
+    |> alignStretch
+    |> bg(T.surfaceSubtle)
+    |> border(1.0, T.line)
+    |> radius(T.radiusMd)
+    |> clip
+    |> testId(sp.tid + "-file-" + intToStr(fileIdx))
 }
 
 instance IntoView DiffViewSpec {
-    def intoView(sp: DiffViewSpec): View / {Build, Env} = {
-        let cards = buildList(() -> {
-            let idx = cell 0;
-            for f in sp.files {
-                emit(renderDiffFileCard(f, sp, @idx));
-                idx <- @idx + 1
-            }
-        });
-        col(cards)
-            |> fillW
-            |> gap(10.0)
-            |> alignStretch
-            |> testId(sp.tid)
-    }
+  def intoView(sp: DiffViewSpec): View / { Build, Env } = {
+    let cards = buildList(() -> {
+      let idx = cell 0;
+      for f in sp.files {
+        emit(renderDiffFileCard(f, sp, @idx));
+        idx <- @idx + 1
+      }
+    });
+    col(cards)
+      |> fillW
+      |> gap(10.0)
+      |> alignStretch
+      |> testId(sp.tid)
+  }
 }
 
 /// Frameless flat unified diff block (pure L1 DSL):
 /// zero gray card wrapper, open canvas + soft rose/mint line tints + crisp horizontal scroll +
 /// optional preview fold toggle + copy chip.
 pub def renderFramelessDiff(
-    titleFn: () -> String,
-    lineRange: String,
-    added: Int,
-    removed: Int,
-    lines: List DiffLine,
-    rawDiffText: String,
-    maxPreview: Int,
-    copyLblFn: () -> String,
-    copiedLblFn: () -> String,
-    showAllLblFn: Int -> String,
-    showLessLblFn: () -> String,
-    bodyTid: String,
-    copyTid: String,
-    toggleTid: String
-): View / {Build, Env} = {
-    let copied = signal(false);
-    let totalLines = len(lines);
-    let isLong = maxPreview > 0 && totalLines > maxPreview;
-    let expanded = signal(false);
-    let previewLines = if (isLong) takeDiffLines(lines, maxPreview) else lines;
+  titleFn: () -> String,
+  lineRange: String,
+  added: Int,
+  removed: Int,
+  lines: List DiffLine,
+  rawDiffText: String,
+  maxPreview: Int,
+  copyLblFn: () -> String,
+  copiedLblFn: () -> String,
+  showAllLblFn: Int -> String,
+  showLessLblFn: () -> String,
+  bodyTid: String,
+  copyTid: String,
+  toggleTid: String
+): View / { Build, Env } = {
+  let copied = signal(false);
+  let totalLines = len(lines);
+  let isLong = maxPreview > 0 && totalLines > maxPreview;
+  let expanded = signal(false);
+  let previewLines = if (isLong) takeDiffLines(lines, maxPreview) else lines;
 
-    let renderDiffLines = (lns: List DiffLine) -> {
-        let rows = buildList(() -> {
-            for dl in lns {
-                let isAdd = dl.kind == DiffAdd;
-                let isDel = dl.kind == DiffDel;
-                let isHunk = dl.kind == DiffHunk;
-                let isHdr = dl.kind == DiffHeader;
-                let lineTxt = if (strLen(dl.content) == 0) " " else dl.content;
-                let lineV0 = text(lineTxt)
-                    |> mono
-                    |> noWrap
-                    |> size(12.0)
-                    |> lineHeight(1.45)
-                    |> ink(tok(th ->
-                        if (isAdd) th.colors.success
-                        else if (isDel) th.colors.danger
-                        else if (isHunk) th.colors.inkSubtle
-                        else if (isHdr) th.colors.ink
-                        else th.colors.inkMuted
-                    ));
-                let lineV = if (isHdr) lineV0 |> weight(500) else lineV0;
-                emit(
-                    row([lineV])
-                        |> fillW
-                        |> padTRBL(if (isHunk) 4.0 else 1.0, 8.0, if (isHunk) 2.0 else 1.0, 8.0)
-                        |> bg(tok(th ->
-                            if (isAdd) th.surfaces.successSoft
-                            else if (isDel) th.surfaces.dangerSoft
-                            else transparent()
-                        ))
-                )
-            }
-        });
-        let sc = scrollBoxX([col(rows) |> alignStretch])
-            |> fillW
-            |> padXY(0.0, 4.0)
-            |> borderTRBL(1.0, 0.0, 1.0, 0.0, T.lineSubtle);
-        if (strLen(bodyTid) > 0) sc |> testId(bodyTid) else sc
-    };
+  let renderDiffLines = (lns: List DiffLine) -> {
+    let rows = buildList(() -> {
+      for dl in lns {
+        let isAdd = dl.kind == DiffAdd;
+        let isDel = dl.kind == DiffDel;
+        let isHunk = dl.kind == DiffHunk;
+        let isHdr = dl.kind == DiffHeader;
+        let lineTxt = if (strLen(dl.content) == 0) " " else dl.content;
+        let lineV0 = text(lineTxt)
+          |> mono
+          |> noWrap
+          |> size(12.0)
+          |> lineHeight(1.45)
+          |> ink(tok(th ->
+            if (isAdd) th.colors.success
+            else if (isDel) th.colors.danger
+            else if (isHunk) th.colors.inkSubtle
+            else if (isHdr) th.colors.ink
+            else th.colors.inkMuted
+          ));
+        let lineV = if (isHdr) lineV0 |> weight(500) else lineV0;
+        emit(
+          row([lineV])
+          |> fillW
+          |> padTRBL(if (isHunk) 4.0 else 1.0, 8.0, if (isHunk) 2.0 else 1.0, 8.0)
+          |> bg(tok(th ->
+            if (isAdd) th.surfaces.successSoft
+            else if (isDel) th.surfaces.dangerSoft
+            else transparent()
+          ))
+        )
+      }
+    });
+    let sc = scrollBoxX([col(rows) |> alignStretch])
+      |> fillW
+      |> padXY(0.0, 4.0)
+      |> borderTRBL(1.0, 0.0, 1.0, 0.0, T.lineSubtle);
+    if (strLen(bodyTid) > 0) sc |> testId(bodyTid) else sc
+  };
 
-    let header = row([
-        text(titleFn) |> size(10.5) |> weight(600) |> ink(T.inkSubtle),
-        if (strLen(lineRange) > 0)
-            text(lineRange) |> size(T.fontXs) |> tabularNums |> ink(T.inkSubtle)
-        else empty(),
-        if (added > 0)
-            text("+" + intToStr(added)) |> size(T.fontXs) |> weight(500) |> tabularNums |> ink(T.success)
-        else empty(),
-        if (removed > 0)
-            text("-" + intToStr(removed)) |> size(T.fontXs) |> weight(500) |> tabularNums |> ink(T.danger)
-        else empty(),
-        spacer(),
-        copyChipEx(
-            copied,
-            copyLblFn,
-            copiedLblFn,
-            22.0,
-            8.0,
-            11.5,
-            () -> (useTheme()).colors.inkMuted,
-            () -> (useTheme()).colors.success,
-            () -> (useTheme()).surfaces.successSoft,
-            () -> (useTheme()).colors.surfaceAlt,
-            () -> (useTheme()).colors.surfaceHover,
-            None,
-            0.0,
-            copyTid,
-            () -> copyText(rawDiffText)
-        ),
-    ]) |> fillW |> height(24.0) |> gap(8.0) |> alignMid;
+  let header = row([
+    text(titleFn) |> size(10.5) |> weight(600) |> ink(T.inkSubtle),
+    if (strLen(lineRange) > 0)
+      text(lineRange) |> size(T.fontXs) |> tabularNums |> ink(T.inkSubtle)
+    else empty(),
+    if (added > 0)
+      text("+" + intToStr(added)) |> size(T.fontXs) |> weight(500) |> tabularNums |> ink(T.success)
+    else empty(),
+    if (removed > 0)
+      text("-" + intToStr(removed)) |> size(T.fontXs) |> weight(500) |> tabularNums |> ink(T.danger)
+    else empty(),
+    spacer(),
+    copyChipEx(
+      copied,
+      copyLblFn,
+      copiedLblFn,
+      22.0,
+      8.0,
+      11.5,
+      () -> (useTheme()).colors.inkMuted,
+      () -> (useTheme()).colors.success,
+      () -> (useTheme()).surfaces.successSoft,
+      () -> (useTheme()).colors.surfaceAlt,
+      () -> (useTheme()).colors.surfaceHover,
+      None,
+      0.0,
+      copyTid,
+      () -> copyText(rawDiffText)
+    ),
+  ]) |> fillW |> height(24.0) |> gap(8.0) |> alignMid;
 
-    let bodyAndToggle = if (!isLong) {
-        renderDiffLines(lines)
-    } else {
-        let tog0 = row([
-            text(() -> if (get(expanded)) showLessLblFn() else showAllLblFn(totalLines))
-                |> size(T.fontXs) |> weight(500) |> ink(T.inkMuted),
-            icon(() -> if (get(expanded)) iconChevronDown() else iconChevronRight())
-                |> iconSize(11.5) |> ink(T.inkSubtle),
-        ])
-            |> padXY(4.0, 4.0) |> gap(5.0) |> alignMid
-            |> hoverBg(T.surfaceSubtle) |> radius(5.0)
-            |> cursor(CursorPointer)
-            |> onClick(() -> expanded := !(peek(expanded)));
-        let tog = if (strLen(toggleTid) > 0) tog0 |> testId(toggleTid) else tog0;
-        col([
-            switchView(expanded, (isFull: Bool) ->
-                renderDiffLines(if (isFull) lines else previewLines)
-            ) |> fillW,
-            tog,
-        ]) |> fillW |> gap(3.0) |> alignStretch
-    };
+  let bodyAndToggle = if (!isLong) {
+    renderDiffLines(lines)
+  } else {
+    let tog0 = row([
+      text(() -> if (get(expanded)) showLessLblFn() else showAllLblFn(totalLines))
+      |> size(T.fontXs) |> weight(500) |> ink(T.inkMuted),
+      icon(() -> if (get(expanded)) iconChevronDown() else iconChevronRight())
+      |> iconSize(11.5) |> ink(T.inkSubtle),
+    ])
+      |> padXY(4.0, 4.0) |> gap(5.0) |> alignMid
+      |> hoverBg(T.surfaceSubtle) |> radius(5.0)
+      |> cursor(CursorPointer)
+      |> onClick(() -> expanded := !(peek(expanded)));
+    let tog = if (strLen(toggleTid) > 0) tog0 |> testId(toggleTid) else tog0;
+    col([
+      switchView(expanded, (isFull: Bool) ->
+        renderDiffLines(if (isFull) lines else previewLines)
+      ) |> fillW,
+      tog,
+    ]) |> fillW |> gap(3.0) |> alignStretch
+  };
 
-    col([header, bodyAndToggle]) |> fillW |> gap(3.0) |> alignStretch
+  col([header, bodyAndToggle]) |> fillW |> gap(3.0) |> alignStretch
 }

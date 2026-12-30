@@ -18,55 +18,55 @@ use carafe_ui.theme.theme
 /// `strokeWidth` is specified in logical output pixels (`1.5` default) so icons retain
 /// uniform optical stroke weight across sizes (`12px`–`32px`).
 pub data IconSpec {
-    path: String,
-    viewBox: Float,
-    strokeWidth: Float,
-    flags: Int,
+  path: String,
+  viewBox: Float,
+  strokeWidth: Float,
+  flags: Int,
 } : Eq
 
 instance Live IconSpec IconSpec {
-    def liveIsDyn(_: IconSpec): Bool = false
-    def liveRead(s: IconSpec): IconSpec = s
+  def liveIsDyn(_: IconSpec): Bool = false
+  def liveRead(s: IconSpec): IconSpec = s
 }
 
 /// Construct a standard 1.5px optical-stroke vector icon on a 24x24 viewBox from an SVG path string.
 pub def iconPath(d: String): IconSpec = IconSpec {
-    path: d,
-    viewBox: 24.0,
-    strokeWidth: 1.5,
-    flags: iconFlagStroke(),
+  path: d,
+  viewBox: 24.0,
+  strokeWidth: 1.5,
+  flags: iconFlagStroke(),
 }
 
 /// Construct a solid filled vector icon on a 24x24 viewBox from an SVG path string.
 pub def iconFilled(d: String): IconSpec = IconSpec {
-    path: d,
-    viewBox: 24.0,
-    strokeWidth: 0.0,
-    flags: iconFlagFill(),
+  path: d,
+  viewBox: 24.0,
+  strokeWidth: 0.0,
+  flags: iconFlagFill(),
 }
 
 /// Construct a filled + 1.5px stroked vector icon on a 24x24 viewBox from an SVG path string.
 pub def iconFillStroke(d: String): IconSpec = IconSpec {
-    path: d,
-    viewBox: 24.0,
-    strokeWidth: 1.5,
-    flags: iconFlagFillStroke(),
+  path: d,
+  viewBox: 24.0,
+  strokeWidth: 1.5,
+  flags: iconFlagFillStroke(),
 }
 
 /// Override the optical stroke width (in logical output pixels) of an `IconSpec`.
 pub def withStrokeWidth(spec: IconSpec, sw: Float): IconSpec = IconSpec {
-    path: spec.path,
-    viewBox: spec.viewBox,
-    strokeWidth: sw,
-    flags: spec.flags,
+  path: spec.path,
+  viewBox: spec.viewBox,
+  strokeWidth: sw,
+  flags: spec.flags,
 }
 
 /// Override the source coordinate `viewBox` size (e.g. `16.0`, `20.0`, `24.0`) of an `IconSpec`.
 pub def withViewBox(spec: IconSpec, vb: Float): IconSpec = IconSpec {
-    path: spec.path,
-    viewBox: vb,
-    strokeWidth: spec.strokeWidth,
-    flags: spec.flags,
+  path: spec.path,
+  viewBox: vb,
+  strokeWidth: spec.strokeWidth,
+  flags: spec.flags,
 }
 
 // ============================================================================
@@ -77,9 +77,9 @@ pub def withViewBox(spec: IconSpec, vb: Float): IconSpec = IconSpec {
 /// Small icons (`<= 13.5px`) slim to `0.9x` (`1.5 -> 1.35px`) so fine strokes stay crisp instead of muddy;
 /// large icons (`>= 20px`) step up to `1.1x` (`1.5 -> 1.65px`); filled icons (`baseStroke <= 0`) stay `0.0`.
 pub verified def iconOpticalStroke(sz: Float, baseStroke: Float): Float
-    ensures sw -> isFinite(sw) && sw >= 0.0
-        && (!(isFinite(baseStroke)) || baseStroke <= 0.0 ==> sw == 0.0)
-= if (!(isFinite(baseStroke)) || baseStroke <= 0.0) {
+  ensures sw -> isFinite(sw) && sw >= 0.0
+  && (!(isFinite(baseStroke)) || baseStroke <= 0.0 ==> sw == 0.0)
+  = if (!(isFinite(baseStroke)) || baseStroke <= 0.0) {
     0.0
   } else {
     let b = if (baseStroke > 16.0) 16.0 else baseStroke;
@@ -93,78 +93,78 @@ pub verified def iconOpticalStroke(sz: Float, baseStroke: Float): Float
 /// Defaults to `16x16` logical px, `1.5px` optical stroke width (auto-calibrated for small/large sizes),
 /// and reactive `theme().ink`. Customize with `|> iconSize(sz)`, `|> strokeWidth(sw)`, and `|> ink(color)`.
 pub def (Live s IconSpec) => icon(src: s): View / Build = {
-    let v = emptyBox() |> width(16.0) |> height(16.0);
-    withNode(v, (n: TreeNode) -> {
-        setNodeIcon(n, NodeIcon { ..nodeIcon(n), hasIcon: true });
-        withOwner(nodeEnsureOwner(n), () -> {
-            bindLive(src, (spec: IconSpec) -> {
-                let cur = nodeIcon(n);
-                let curSz = match nodeWidth(n) { SizeFixed(w) -> w, _ -> 16.0 };
-                let nextSw = if (cur.customStroke) cur.strokeWidth else iconOpticalStroke(curSz, spec.strokeWidth);
-                let changed = cur.path != spec.path
-                    || cur.viewBox != spec.viewBox
-                    || cur.strokeWidth != nextSw
-                    || cur.flags != spec.flags;
-                if (changed) {
-                    setNodeIcon(n, NodeIcon {
-                        ..cur,
-                        hasIcon: true,
-                        path: spec.path,
-                        viewBox: spec.viewBox,
-                        strokeWidth: nextSw,
-                        flags: spec.flags,
-                    });
-                    markNodePaintDirty(v.tree, v.id)
-                }
-            });
-            effect(() -> {
-                let th = theme();
-                if (!(nodeCustomTextColor(n)) && nodeTextColor(n) != th.ink) {
-                    setNodeTextColor(n, th.ink);
-                    markNodePaintDirty(v.tree, v.id)
-                }
-            })
-        })
+  let v = emptyBox() |> width(16.0) |> height(16.0);
+  withNode(v, (n: TreeNode) -> {
+    setNodeIcon(n, NodeIcon { ..nodeIcon(n), hasIcon: true });
+    withOwner(nodeEnsureOwner(n), () -> {
+      bindLive(src, (spec: IconSpec) -> {
+        let cur = nodeIcon(n);
+        let curSz = match nodeWidth(n) { SizeFixed(w) -> w, _ -> 16.0 };
+        let nextSw = if (cur.customStroke) cur.strokeWidth else iconOpticalStroke(curSz, spec.strokeWidth);
+        let changed = cur.path != spec.path
+          || cur.viewBox != spec.viewBox
+          || cur.strokeWidth != nextSw
+          || cur.flags != spec.flags;
+        if (changed) {
+          setNodeIcon(n, NodeIcon {
+            ..cur,
+            hasIcon: true,
+            path: spec.path,
+            viewBox: spec.viewBox,
+            strokeWidth: nextSw,
+            flags: spec.flags,
+          });
+          markNodePaintDirty(v.tree, v.id)
+        }
+      });
+      effect(() -> {
+        let th = theme();
+        if (!(nodeCustomTextColor (n)) && nodeTextColor (n) != th.ink) {
+          setNodeTextColor(n, th.ink);
+          markNodePaintDirty(v.tree, v.id)
+        }
+      })
     })
+  })
 }
 
 /// Set square logical dimensions `(sz x sz)` on an `icon(...)` node (polymorphic over `Live s Float`).
 /// Automatically calibrates optical stroke width (`1.35px` at `<=13.5px`, `1.5px` mid, `1.65px` at `>=20px`)
 /// unless the caller explicitly pinned `|> strokeWidth(...)`.
 pub def (Live s Float) => iconSize(src: s): View -> View = (v: View) -> withNode(v, (n: TreeNode) ->
-    withOwner(nodeEnsureOwner(n), () -> bindLive(src, (sz: Float) -> {
-        let next = SizeFixed(sz);
-        let curIc = nodeIcon(n);
-        let sizeChanged = nodeWidth(n) != next || nodeHeight(n) != next;
-        let nextSw = if (curIc.customStroke || !(curIc.hasIcon) || curIc.strokeWidth <= 0.0) {
-            curIc.strokeWidth
-        } else {
-            iconOpticalStroke(sz, 1.5)
-        };
-        let strokeChanged = !(curIc.customStroke) && curIc.hasIcon && curIc.strokeWidth != nextSw;
-        if (sizeChanged || strokeChanged) {
-            if (sizeChanged) {
-                setNodeWidth(n, next);
-                setNodeHeight(n, next);
-                markNodeLayoutDirty(v.tree, v.id)
-            };
-            if (strokeChanged) {
-                setNodeIcon(n, NodeIcon { ..curIc, strokeWidth: nextSw });
-                markNodePaintDirty(v.tree, v.id)
-            }
-        }
-    }))
+  withOwner(nodeEnsureOwner(n), () -> bindLive(src, (sz: Float) -> {
+    let next = SizeFixed(sz);
+    let curIc = nodeIcon(n);
+    let sizeChanged = nodeWidth(n) != next || nodeHeight(n) != next;
+    let nextSw = if (curIc.customStroke || !(curIc.hasIcon) || curIc.strokeWidth <= 0.0) {
+      curIc.strokeWidth
+    } else {
+      iconOpticalStroke(sz, 1.5)
+    };
+    let strokeChanged = !(curIc.customStroke) && curIc.hasIcon && curIc.strokeWidth != nextSw;
+    if (sizeChanged || strokeChanged) {
+      if (sizeChanged) {
+        setNodeWidth(n, next);
+        setNodeHeight(n, next);
+        markNodeLayoutDirty(v.tree, v.id)
+      };
+      if (strokeChanged) {
+        setNodeIcon(n, NodeIcon { ..curIc, strokeWidth: nextSw });
+        markNodePaintDirty(v.tree, v.id)
+      }
+    }
+  }))
 )
 
 /// Set optical stroke width in logical pixels on an `icon(...)` node (polymorphic over `Live s Float`).
 pub def (Live s Float) => strokeWidth(src: s): View -> View = (v: View) -> withNode(v, (n: TreeNode) -> {
-    carafe.tree.setNodeIcon(n, NodeIcon { ..carafe.tree.nodeIcon(n), customStroke: true });
-    withOwner(nodeEnsureOwner(n), () -> bindLive(src, (sw: Float) -> {
-        if ((carafe.tree.nodeIcon(n)).strokeWidth != sw) {
-            carafe.tree.setNodeIcon(n, NodeIcon { ..carafe.tree.nodeIcon(n), strokeWidth: sw });
-            markNodePaintDirty(v.tree, v.id)
-        }
-    }))
+  carafe.tree.setNodeIcon(n, NodeIcon { ..carafe.tree.nodeIcon(n), customStroke: true });
+  withOwner(nodeEnsureOwner(n), () -> bindLive(src, (sw: Float) -> {
+    if ((carafe.tree.nodeIcon(n)).strokeWidth != sw) {
+      carafe.tree.setNodeIcon(n, NodeIcon { ..carafe.tree.nodeIcon(n), strokeWidth: sw });
+      markNodePaintDirty(v.tree, v.id)
+    }
+  }))
 })
 
 // ============================================================================
@@ -174,761 +174,761 @@ pub def (Live s Float) => strokeWidth(src: s): View -> View = (v: View) -> withN
 // -- Navigation & Chevrons ---------------------------------------------------
 
 pub def iconChevronLeft(): IconSpec =
-    iconPath("M15 6L9 12L15 18")
+  iconPath("M15 6L9 12L15 18")
 
 pub def iconChevronRight(): IconSpec =
-    iconPath("M9 6L15 12L9 18")
+  iconPath("M9 6L15 12L9 18")
 
 pub def iconChevronUp(): IconSpec =
-    iconPath("M6 15L12 9L18 15")
+  iconPath("M6 15L12 9L18 15")
 
 pub def iconChevronDown(): IconSpec =
-    iconPath("M6 9L12 15L18 9")
+  iconPath("M6 9L12 15L18 9")
 
 pub def iconChevronsUpDown(): IconSpec =
-    iconPath("M8 9L12 5L16 9 M8 15L12 19L16 15")
+  iconPath("M8 9L12 5L16 9 M8 15L12 19L16 15")
 
 pub def iconChevronsDownUp(): IconSpec =
-    iconPath("M8 5L12 9L16 5 M8 19L12 15L16 19")
+  iconPath("M8 5L12 9L16 5 M8 19L12 15L16 19")
 
 pub def iconArrowLeft(): IconSpec =
-    iconPath("M19 12H5 M11 6L5 12L11 18")
+  iconPath("M19 12H5 M11 6L5 12L11 18")
 
 pub def iconArrowRight(): IconSpec =
-    iconPath("M5 12H19 M13 6L19 12L13 18")
+  iconPath("M5 12H19 M13 6L19 12L13 18")
 
 pub def iconArrowUp(): IconSpec =
-    iconPath("M12 19V5 M6 11L12 5L18 11")
+  iconPath("M12 19V5 M6 11L12 5L18 11")
 
 pub def iconArrowDown(): IconSpec =
-    iconPath("M12 5V19 M6 13L12 19L18 13")
+  iconPath("M12 5V19 M6 13L12 19L18 13")
 
 pub def iconArrowUpRight(): IconSpec =
-    iconPath("M7 17L17 7 M9 7H17V15")
+  iconPath("M7 17L17 7 M9 7H17V15")
 
 pub def iconExternalLink(): IconSpec =
-    iconPath("M14 5H19V10 M11 13L19 5 M19 14V18Q19 19 18 19H6Q5 19 5 18V6Q5 5 6 5H10")
+  iconPath("M14 5H19V10 M11 13L19 5 M19 14V18Q19 19 18 19H6Q5 19 5 18V6Q5 5 6 5H10")
 
 // -- Actions & Controls ------------------------------------------------------
 
 pub def iconPlus(): IconSpec =
-    iconPath("M12 5V19 M5 12H19")
+  iconPath("M12 5V19 M5 12H19")
 
 pub def iconMinus(): IconSpec =
-    iconPath("M5 12H19")
+  iconPath("M5 12H19")
 
 pub def iconClose(): IconSpec =
-    iconPath("M6 6L18 18 M18 6L6 18")
+  iconPath("M6 6L18 18 M18 6L6 18")
 
 pub def iconCheck(): IconSpec =
-    iconPath("M5 12.5L9.5 17L19 7")
+  iconPath("M5 12.5L9.5 17L19 7")
 
 pub def iconSearch(): IconSpec =
-    iconPath("M11 4A7 7 0 1 0 11 18A7 7 0 1 0 11 4Z M16.2 16.2L20 20")
+  iconPath("M11 4A7 7 0 1 0 11 18A7 7 0 1 0 11 4Z M16.2 16.2L20 20")
 
 pub def iconFilter(): IconSpec =
-    iconPath("M4 6H20 M7 12H17 M10 18H14")
+  iconPath("M4 6H20 M7 12H17 M10 18H14")
 
 pub def iconMenu(): IconSpec =
-    iconPath("M4 7H20 M4 12H20 M4 17H20")
+  iconPath("M4 7H20 M4 12H20 M4 17H20")
 
 pub def iconMoreHorizontal(): IconSpec =
-    iconPath("M6 12A0.9 0.9 0 1 0 6.01 12Z M12 12A0.9 0.9 0 1 0 12.01 12Z M18 12A0.9 0.9 0 1 0 18.01 12Z")
+  iconPath("M6 12A0.9 0.9 0 1 0 6.01 12Z M12 12A0.9 0.9 0 1 0 12.01 12Z M18 12A0.9 0.9 0 1 0 18.01 12Z")
 
 pub def iconMoreVertical(): IconSpec =
-    iconPath("M12 6A0.9 0.9 0 1 0 12.01 6Z M12 12A0.9 0.9 0 1 0 12.01 12Z M12 18A0.9 0.9 0 1 0 12.01 18Z")
+  iconPath("M12 6A0.9 0.9 0 1 0 12.01 6Z M12 12A0.9 0.9 0 1 0 12.01 12Z M12 18A0.9 0.9 0 1 0 12.01 18Z")
 
 pub def iconRefresh(): IconSpec =
-    iconPath("M19.5 12A7.5 7.5 0 1 1 17.3 6.7L19.5 9 M19.5 4.5V9H15")
+  iconPath("M19.5 12A7.5 7.5 0 1 1 17.3 6.7L19.5 9 M19.5 4.5V9H15")
 
 pub def iconSend(): IconSpec =
-    iconPath("M20 4L10.5 13.5 M20 4L13.5 20L10.5 13.5L4 10.5L20 4Z")
+  iconPath("M20 4L10.5 13.5 M20 4L13.5 20L10.5 13.5L4 10.5L20 4Z")
 
 pub def iconStop(): IconSpec =
-    iconPath("M7.5 6H16.5Q18 6 18 7.5V16.5Q18 18 16.5 18H7.5Q6 18 6 16.5V7.5Q6 6 7.5 6Z")
+  iconPath("M7.5 6H16.5Q18 6 18 7.5V16.5Q18 18 16.5 18H7.5Q6 18 6 16.5V7.5Q6 6 7.5 6Z")
 
 pub def iconPlay(): IconSpec =
-    iconPath("M7 5.5L19 12L7 18.5Z")
+  iconPath("M7 5.5L19 12L7 18.5Z")
 
 pub def iconPause(): IconSpec =
-    iconPath("M7.5 5.5H10V18.5H7.5Z M14 5.5H16.5V18.5H14Z")
+  iconPath("M7.5 5.5H10V18.5H7.5Z M14 5.5H16.5V18.5H14Z")
 
 // -- Editing, Content & Files ------------------------------------------------
 
 pub def iconCopy(): IconSpec =
-    iconPath("M9 9H17Q19 9 19 11V18Q19 20 17 20H10Q8 20 8 18V11Q8 9 9 9Z M15 9V6Q15 4 13 4H7Q5 4 5 6V14Q5 16 7 16H8")
+  iconPath("M9 9H17Q19 9 19 11V18Q19 20 17 20H10Q8 20 8 18V11Q8 9 9 9Z M15 9V6Q15 4 13 4H7Q5 4 5 6V14Q5 16 7 16H8")
 
 pub def iconEdit(): IconSpec =
-    iconPath("M11 5H6.5Q4.5 5 4.5 7V17.5Q4.5 19.5 6.5 19.5H17Q19 19.5 19 17.5V13 M15.8 4.8L19.2 8.2L11 16.4L7.5 17L8.1 13.5Z")
+  iconPath("M11 5H6.5Q4.5 5 4.5 7V17.5Q4.5 19.5 6.5 19.5H17Q19 19.5 19 17.5V13 M15.8 4.8L19.2 8.2L11 16.4L7.5 17L8.1 13.5Z")
 
 pub def iconTrash(): IconSpec =
-    iconPath("M4.5 7H19.5 M9 7V5Q9 4 10 4H14Q15 4 15 5V7 M6.5 7L7.3 18.2Q7.5 20 9.3 20H14.7Q16.5 20 16.7 18.2L17.5 7 M10 11V16 M14 11V16")
+  iconPath("M4.5 7H19.5 M9 7V5Q9 4 10 4H14Q15 4 15 5V7 M6.5 7L7.3 18.2Q7.5 20 9.3 20H14.7Q16.5 20 16.7 18.2L17.5 7 M10 11V16 M14 11V16")
 
 pub def iconPaperclip(): IconSpec =
-    iconPath("M16.5 7.5L9.2 14.8A2.2 2.2 0 0 0 12.3 17.9L19.4 10.8A4 4 0 0 0 13.7 5.1L6.6 12.2A5.8 5.8 0 0 0 14.8 20.4L20 15.2")
+  iconPath("M16.5 7.5L9.2 14.8A2.2 2.2 0 0 0 12.3 17.9L19.4 10.8A4 4 0 0 0 13.7 5.1L6.6 12.2A5.8 5.8 0 0 0 14.8 20.4L20 15.2")
 
 pub def iconFile(): IconSpec =
-    iconPath("M7 4H14L18.5 8.5V18Q18.5 20 16.5 20H7.5Q5.5 20 5.5 18V6Q5.5 4 7 4Z M13.5 4V9H18.5")
+  iconPath("M7 4H14L18.5 8.5V18Q18.5 20 16.5 20H7.5Q5.5 20 5.5 18V6Q5.5 4 7 4Z M13.5 4V9H18.5")
 
 pub def iconFolder(): IconSpec =
-    iconPath("M4 7.5Q4 5.5 6 5.5H9.5L11.5 8H18Q20 8 20 10V17Q20 19 18 19H6Q4 19 4 17Z")
+  iconPath("M4 7.5Q4 5.5 6 5.5H9.5L11.5 8H18Q20 8 20 10V17Q20 19 18 19H6Q4 19 4 17Z")
 
 pub def iconDownload(): IconSpec =
-    iconPath("M12 4.5V15 M7.5 10.5L12 15L16.5 10.5 M5 19H19")
+  iconPath("M12 4.5V15 M7.5 10.5L12 15L16.5 10.5 M5 19H19")
 
 pub def iconUpload(): IconSpec =
-    iconPath("M12 15.5V5 M7.5 9.5L12 5L16.5 9.5 M5 19H19")
+  iconPath("M12 15.5V5 M7.5 9.5L12 5L16.5 9.5 M5 19H19")
 
 pub def iconImage(): IconSpec =
-    iconPath("M5.5 5H18.5Q20 5 20 6.5V17.5Q20 19 18.5 19H5.5Q4 19 4 17.5V6.5Q4 5 5.5 5Z M9 9A1.5 1.5 0 1 0 9 12A1.5 1.5 0 1 0 9 9Z M5 17L10 12.5L13.5 15.5L16 13L19.5 16.5")
+  iconPath("M5.5 5H18.5Q20 5 20 6.5V17.5Q20 19 18.5 19H5.5Q4 19 4 17.5V6.5Q4 5 5.5 5Z M9 9A1.5 1.5 0 1 0 9 12A1.5 1.5 0 1 0 9 9Z M5 17L10 12.5L13.5 15.5L16 13L19.5 16.5")
 
 pub def iconLink(): IconSpec =
-    iconPath("M10 14L14 10 M8.5 15.5L6.8 17.2A3.2 3.2 0 1 1 2.3 12.7L4 11 M15.5 8.5L17.2 6.8A3.2 3.2 0 1 1 21.7 11.3L20 13")
+  iconPath("M10 14L14 10 M8.5 15.5L6.8 17.2A3.2 3.2 0 1 1 2.3 12.7L4 11 M15.5 8.5L17.2 6.8A3.2 3.2 0 1 1 21.7 11.3L20 13")
 
 pub def iconCode(): IconSpec =
-    iconPath("M8.5 7.5L4 12L8.5 16.5 M15.5 7.5L20 12L15.5 16.5 M13.5 5.5L10.5 18.5")
+  iconPath("M8.5 7.5L4 12L8.5 16.5 M15.5 7.5L20 12L15.5 16.5 M13.5 5.5L10.5 18.5")
 
 pub def iconTerminal(): IconSpec =
-    iconPath("M5 6.5L10.5 12L5 17.5 M12.5 17.5H19.5")
+  iconPath("M5 6.5L10.5 12L5 17.5 M12.5 17.5H19.5")
 
 // -- App Chrome, Theme & Status ----------------------------------------------
 
 pub def iconSettings(): IconSpec =
-    iconPath("M12 9A3 3 0 1 0 12 15A3 3 0 1 0 12 9Z M10.2 3.8H13.8L14.5 6L16.5 6.9L18.5 5.8L20.5 8.4L19 10.4V13.6L20.5 15.6L18.5 18.2L16.5 17.1L14.5 18L13.8 20.2H10.2L9.5 18L7.5 17.1L5.5 18.2L3.5 15.6L5 13.6V10.4L3.5 8.4L5.5 5.8L7.5 6.9L9.5 6Z")
+  iconPath("M12 9A3 3 0 1 0 12 15A3 3 0 1 0 12 9Z M10.2 3.8H13.8L14.5 6L16.5 6.9L18.5 5.8L20.5 8.4L19 10.4V13.6L20.5 15.6L18.5 18.2L16.5 17.1L14.5 18L13.8 20.2H10.2L9.5 18L7.5 17.1L5.5 18.2L3.5 15.6L5 13.6V10.4L3.5 8.4L5.5 5.8L7.5 6.9L9.5 6Z")
 
 pub def iconBell(): IconSpec =
-    iconPath("M12 3.5V5 M6.5 16.5V11A5.5 5.5 0 0 1 17.5 11V16.5 M4.5 16.5H19.5 M10 20A2 2 0 0 0 14 20")
+  iconPath("M12 3.5V5 M6.5 16.5V11A5.5 5.5 0 0 1 17.5 11V16.5 M4.5 16.5H19.5 M10 20A2 2 0 0 0 14 20")
 
 pub def iconClock(): IconSpec =
-    iconPath("M12 4A8 8 0 1 0 12 20A8 8 0 1 0 12 4Z M12 7.5V12L15 14")
+  iconPath("M12 4A8 8 0 1 0 12 20A8 8 0 1 0 12 4Z M12 7.5V12L15 14")
 
 pub def iconSun(): IconSpec =
-    iconPath("M12 8A4 4 0 1 0 12 16A4 4 0 1 0 12 8Z M12 3.5V5 M12 19V20.5 M3.5 12H5 M19 12H20.5 M6 6L7.1 7.1 M16.9 16.9L18 18 M18 6L16.9 7.1 M7.1 16.9L6 18")
+  iconPath("M12 8A4 4 0 1 0 12 16A4 4 0 1 0 12 8Z M12 3.5V5 M12 19V20.5 M3.5 12H5 M19 12H20.5 M6 6L7.1 7.1 M16.9 16.9L18 18 M18 6L16.9 7.1 M7.1 16.9L6 18")
 
 pub def iconMoon(): IconSpec =
-    iconPath("M19 14.5A7.5 7.5 0 1 1 9.5 5A6 6 0 0 0 19 14.5Z")
+  iconPath("M19 14.5A7.5 7.5 0 1 1 9.5 5A6 6 0 0 0 19 14.5Z")
 
 pub def iconMessage(): IconSpec =
-    iconPath("M12 4.5C17 4.5 20 7 20 11.5C20 16 17 18.5 12 18.5H9.5L5 20.5L5.8 16.5C4.5 15.2 4 13.5 4 11.5C4 7 7 4.5 12 4.5Z")
+  iconPath("M12 4.5C17 4.5 20 7 20 11.5C20 16 17 18.5 12 18.5H9.5L5 20.5L5.8 16.5C4.5 15.2 4 13.5 4 11.5C4 7 7 4.5 12 4.5Z")
 
 pub def iconSparkles(): IconSpec =
-    iconPath("M12 3.5L13.8 9.2L19.5 11L13.8 12.8L12 18.5L10.2 12.8L4.5 11L10.2 9.2Z M18.5 16L19.2 18L21.2 18.7L19.2 19.4L18.5 21.4L17.8 19.4L15.8 18.7L17.8 18Z")
+  iconPath("M12 3.5L13.8 9.2L19.5 11L13.8 12.8L12 18.5L10.2 12.8L4.5 11L10.2 9.2Z M18.5 16L19.2 18L21.2 18.7L19.2 19.4L18.5 21.4L17.8 19.4L15.8 18.7L17.8 18Z")
 
 pub def iconInfo(): IconSpec =
-    iconPath("M12 4A8 8 0 1 0 12 20A8 8 0 1 0 12 4Z M12 11V16 M12 8.2A0.5 0.5 0 1 0 12.01 8.2Z")
+  iconPath("M12 4A8 8 0 1 0 12 20A8 8 0 1 0 12 4Z M12 11V16 M12 8.2A0.5 0.5 0 1 0 12.01 8.2Z")
 
 pub def iconAlertCircle(): IconSpec =
-    iconPath("M12 4A8 8 0 1 0 12 20A8 8 0 1 0 12 4Z M12 8V12.5 M12 15.8A0.5 0.5 0 1 0 12.01 15.8Z")
+  iconPath("M12 4A8 8 0 1 0 12 20A8 8 0 1 0 12 4Z M12 8V12.5 M12 15.8A0.5 0.5 0 1 0 12.01 15.8Z")
 
 pub def iconCheckCircle(): IconSpec =
-    iconPath("M12 4A8 8 0 1 0 12 20A8 8 0 1 0 12 4Z M8.5 12.2L11 14.7L15.8 9.5")
+  iconPath("M12 4A8 8 0 1 0 12 20A8 8 0 1 0 12 4Z M8.5 12.2L11 14.7L15.8 9.5")
 
 pub def iconSidebar(): IconSpec =
-    iconPath("M5.5 4.5H18.5Q20 4.5 20 6V18Q20 19.5 18.5 19.5H5.5Q4 19.5 4 18V6Q4 4.5 5.5 4.5Z M9.5 4.5V19.5")
+  iconPath("M5.5 4.5H18.5Q20 4.5 20 6V18Q20 19.5 18.5 19.5H5.5Q4 19.5 4 18V6Q4 4.5 5.5 4.5Z M9.5 4.5V19.5")
 
 pub def iconArchive(): IconSpec =
-    iconPath("M4.5 5H19.5Q20.5 5 20.5 6V8Q20.5 9 19.5 9H4.5Q3.5 9 3.5 8V6Q3.5 5 4.5 5Z M5.5 9V17.5Q5.5 19.5 7.5 19.5H16.5Q18.5 19.5 18.5 17.5V9 M10 13H14")
+  iconPath("M4.5 5H19.5Q20.5 5 20.5 6V8Q20.5 9 19.5 9H4.5Q3.5 9 3.5 8V6Q3.5 5 4.5 5Z M5.5 9V17.5Q5.5 19.5 7.5 19.5H16.5Q18.5 19.5 18.5 17.5V9 M10 13H14")
 
 pub def iconPin(): IconSpec =
-    iconPath("M9 4.5H15L14 10L17 13V14.5H7V13L10 10Z M12 14.5V20")
+  iconPath("M9 4.5H15L14 10L17 13V14.5H7V13L10 10Z M12 14.5V20")
 
 pub def iconEye(): IconSpec =
-    iconPath("M2.5 12C4.6 8 8 6 12 6C16 6 19.4 8 21.5 12C19.4 16 16 18 12 18C8 18 4.6 16 2.5 12Z M12 9A3 3 0 1 0 12 15A3 3 0 1 0 12 9Z")
+  iconPath("M2.5 12C4.6 8 8 6 12 6C16 6 19.4 8 21.5 12C19.4 16 16 18 12 18C8 18 4.6 16 2.5 12Z M12 9A3 3 0 1 0 12 15A3 3 0 1 0 12 9Z")
 
 pub def iconEyeOff(): IconSpec =
-    iconPath("M3 3L21 21 M10.6 6.2Q11.3 6 12 6C16 6 19.4 8 21.5 12Q20.3 14.2 18.6 15.6 M6.3 7.6Q4.1 9.3 2.5 12C4.6 16 8 18 12 18Q13.7 18 15.3 17.5 M9.9 9.9A3 3 0 0 0 14.1 14.1")
+  iconPath("M3 3L21 21 M10.6 6.2Q11.3 6 12 6C16 6 19.4 8 21.5 12Q20.3 14.2 18.6 15.6 M6.3 7.6Q4.1 9.3 2.5 12C4.6 16 8 18 12 18Q13.7 18 15.3 17.5 M9.9 9.9A3 3 0 0 0 14.1 14.1")
 
 pub def iconCalendar(): IconSpec =
-    iconPath("M5 6.5H19Q20 6.5 20 7.5V18.5Q20 19.5 19 19.5H5Q4 19.5 4 18.5V7.5Q4 6.5 5 6.5Z M4 10.5H20 M8.5 4V7 M15.5 4V7")
+  iconPath("M5 6.5H19Q20 6.5 20 7.5V18.5Q20 19.5 19 19.5H5Q4 19.5 4 18.5V7.5Q4 6.5 5 6.5Z M4 10.5H20 M8.5 4V7 M15.5 4V7")
 
 // -- Navigation, Map & Layout ------------------------------------------------
 
 pub def iconHome(): IconSpec =
-    iconPath("M4 10.5L12 4L20 10.5 M6 9.5V19Q6 20 7 20H17Q18 20 18 19V9.5 M10 20V14H14V20")
+  iconPath("M4 10.5L12 4L20 10.5 M6 9.5V19Q6 20 7 20H17Q18 20 18 19V9.5 M10 20V14H14V20")
 
 pub def iconCompass(): IconSpec =
-    iconPath("M12 4A8 8 0 1 0 12 20A8 8 0 1 0 12 4Z M15.5 8.5L13.5 13.5L8.5 15.5L10.5 10.5Z")
+  iconPath("M12 4A8 8 0 1 0 12 20A8 8 0 1 0 12 4Z M15.5 8.5L13.5 13.5L8.5 15.5L10.5 10.5Z")
 
 pub def iconMap(): IconSpec =
-    iconPath("M4 6L9 4L15 6L20 4V18L15 20L9 18L4 20Z M9 4V18 M15 6V20")
+  iconPath("M4 6L9 4L15 6L20 4V18L15 20L9 18L4 20Z M9 4V18 M15 6V20")
 
 pub def iconMapPin(): IconSpec =
-    iconPath("M12 21C16 17 18.5 13.8 18.5 10A6.5 6.5 0 1 0 5.5 10C5.5 13.8 8 17 12 21Z M12 7.5A2.5 2.5 0 1 0 12 12.5A2.5 2.5 0 1 0 12 7.5Z")
+  iconPath("M12 21C16 17 18.5 13.8 18.5 10A6.5 6.5 0 1 0 5.5 10C5.5 13.8 8 17 12 21Z M12 7.5A2.5 2.5 0 1 0 12 12.5A2.5 2.5 0 1 0 12 7.5Z")
 
 pub def iconGlobe(): IconSpec =
-    iconPath("M12 4A8 8 0 1 0 12 20A8 8 0 1 0 12 4Z M4.2 12H19.8 M12 4C9.2 6.8 9.2 17.2 12 20 M12 4C14.8 6.8 14.8 17.2 12 20")
+  iconPath("M12 4A8 8 0 1 0 12 20A8 8 0 1 0 12 4Z M4.2 12H19.8 M12 4C9.2 6.8 9.2 17.2 12 20 M12 4C14.8 6.8 14.8 17.2 12 20")
 
 pub def iconLayoutGrid(): IconSpec =
-    iconPath("M4.5 4.5H10.5V10.5H4.5Z M13.5 4.5H19.5V10.5H13.5Z M4.5 13.5H10.5V19.5H4.5Z M13.5 13.5H19.5V19.5H13.5Z")
+  iconPath("M4.5 4.5H10.5V10.5H4.5Z M13.5 4.5H19.5V10.5H13.5Z M4.5 13.5H10.5V19.5H4.5Z M13.5 13.5H19.5V19.5H13.5Z")
 
 pub def iconLayoutList(): IconSpec =
-    iconPath("M4.5 5.5H8.5V9.5H4.5Z M4.5 14.5H8.5V18.5H4.5Z M12 7.5H19.5 M12 16.5H19.5")
+  iconPath("M4.5 5.5H8.5V9.5H4.5Z M4.5 14.5H8.5V18.5H4.5Z M12 7.5H19.5 M12 16.5H19.5")
 
 pub def iconLayoutDashboard(): IconSpec =
-    iconPath("M4.5 4.5H11V11.5H4.5Z M13.5 4.5H19.5V8.5H13.5Z M13.5 11H19.5V19.5H13.5Z M4.5 14H11V19.5H4.5Z")
+  iconPath("M4.5 4.5H11V11.5H4.5Z M13.5 4.5H19.5V8.5H13.5Z M13.5 11H19.5V19.5H13.5Z M4.5 14H11V19.5H4.5Z")
 
 pub def iconColumns(): IconSpec =
-    iconPath("M5 4.5H19Q20 4.5 20 5.5V18.5Q20 19.5 19 19.5H5Q4 19.5 4 18.5V5.5Q4 4.5 5 4.5Z M12 4.5V19.5")
+  iconPath("M5 4.5H19Q20 4.5 20 5.5V18.5Q20 19.5 19 19.5H5Q4 19.5 4 18.5V5.5Q4 4.5 5 4.5Z M12 4.5V19.5")
 
 pub def iconRows(): IconSpec =
-    iconPath("M5 4.5H19Q20 4.5 20 5.5V18.5Q20 19.5 19 19.5H5Q4 19.5 4 18.5V5.5Q4 4.5 5 4.5Z M4 12H20")
+  iconPath("M5 4.5H19Q20 4.5 20 5.5V18.5Q20 19.5 19 19.5H5Q4 19.5 4 18.5V5.5Q4 4.5 5 4.5Z M4 12H20")
 
 pub def iconPanelRight(): IconSpec =
-    iconPath("M5.5 4.5H18.5Q20 4.5 20 6V18Q20 19.5 18.5 19.5H5.5Q4 19.5 4 18V6Q4 4.5 5.5 4.5Z M14.5 4.5V19.5")
+  iconPath("M5.5 4.5H18.5Q20 4.5 20 6V18Q20 19.5 18.5 19.5H5.5Q4 19.5 4 18V6Q4 4.5 5.5 4.5Z M14.5 4.5V19.5")
 
 pub def iconMaximize(): IconSpec =
-    iconPath("M8.5 4.5H4.5V8.5 M15.5 4.5H19.5V8.5 M8.5 19.5H4.5V15.5 M15.5 19.5H19.5V15.5")
+  iconPath("M8.5 4.5H4.5V8.5 M15.5 4.5H19.5V8.5 M8.5 19.5H4.5V15.5 M15.5 19.5H19.5V15.5")
 
 pub def iconMinimize(): IconSpec =
-    iconPath("M4.5 8.5H8.5V4.5 M19.5 8.5H15.5V4.5 M4.5 15.5H8.5V19.5 M19.5 15.5H15.5V19.5")
+  iconPath("M4.5 8.5H8.5V4.5 M19.5 8.5H15.5V4.5 M4.5 15.5H8.5V19.5 M19.5 15.5H15.5V19.5")
 
 pub def iconMove(): IconSpec =
-    iconPath("M12 3.5V20.5 M3.5 12H20.5 M9.5 6L12 3.5L14.5 6 M9.5 18L12 20.5L14.5 18 M6 9.5L3.5 12L6 14.5 M18 9.5L20.5 12L18 14.5")
+  iconPath("M12 3.5V20.5 M3.5 12H20.5 M9.5 6L12 3.5L14.5 6 M9.5 18L12 20.5L14.5 18 M6 9.5L3.5 12L6 14.5 M18 9.5L20.5 12L18 14.5")
 
 // -- Actions & Window Controls -----------------------------------------------
 
 pub def iconPlusCircle(): IconSpec =
-    iconPath("M12 4A8 8 0 1 0 12 20A8 8 0 1 0 12 4Z M12 8.5V15.5 M8.5 12H15.5")
+  iconPath("M12 4A8 8 0 1 0 12 20A8 8 0 1 0 12 4Z M12 8.5V15.5 M8.5 12H15.5")
 
 pub def iconMinusCircle(): IconSpec =
-    iconPath("M12 4A8 8 0 1 0 12 20A8 8 0 1 0 12 4Z M8.5 12H15.5")
+  iconPath("M12 4A8 8 0 1 0 12 20A8 8 0 1 0 12 4Z M8.5 12H15.5")
 
 pub def iconXCircle(): IconSpec =
-    iconPath("M12 4A8 8 0 1 0 12 20A8 8 0 1 0 12 4Z M9 9L15 15 M15 9L9 15")
+  iconPath("M12 4A8 8 0 1 0 12 20A8 8 0 1 0 12 4Z M9 9L15 15 M15 9L9 15")
 
 pub def iconUndo(): IconSpec =
-    iconPath("M8.5 7.5H4.5V3.5 M5.2 7.5A7.5 7.5 0 1 1 6.5 16.5")
+  iconPath("M8.5 7.5H4.5V3.5 M5.2 7.5A7.5 7.5 0 1 1 6.5 16.5")
 
 pub def iconRedo(): IconSpec =
-    iconPath("M15.5 7.5H19.5V3.5 M18.8 7.5A7.5 7.5 0 1 0 17.5 16.5")
+  iconPath("M15.5 7.5H19.5V3.5 M18.8 7.5A7.5 7.5 0 1 0 17.5 16.5")
 
 pub def iconRotateCcw(): IconSpec =
-    iconPath("M4.5 12A7.5 7.5 0 1 0 6.7 6.7L4.5 9 M4.5 4.5V9H9")
+  iconPath("M4.5 12A7.5 7.5 0 1 0 6.7 6.7L4.5 9 M4.5 4.5V9H9")
 
 pub def iconRotateCw(): IconSpec =
-    iconPath("M19.5 12A7.5 7.5 0 1 1 17.3 6.7L19.5 9 M19.5 4.5V9H15")
+  iconPath("M19.5 12A7.5 7.5 0 1 1 17.3 6.7L19.5 9 M19.5 4.5V9H15")
 
 pub def iconZoomIn(): IconSpec =
-    iconPath("M11 4A7 7 0 1 0 11 18A7 7 0 1 0 11 4Z M16.2 16.2L20 20 M11 8V14 M8 11H14")
+  iconPath("M11 4A7 7 0 1 0 11 18A7 7 0 1 0 11 4Z M16.2 16.2L20 20 M11 8V14 M8 11H14")
 
 pub def iconZoomOut(): IconSpec =
-    iconPath("M11 4A7 7 0 1 0 11 18A7 7 0 1 0 11 4Z M16.2 16.2L20 20 M8 11H14")
+  iconPath("M11 4A7 7 0 1 0 11 18A7 7 0 1 0 11 4Z M16.2 16.2L20 20 M8 11H14")
 
 pub def iconSliders(): IconSpec =
-    iconPath("M4 7H9 M13 7H20 M4 12H14 M18 12H20 M4 17H7 M11 17H20 M9 5V9 M18 10V14 M11 15V19")
+  iconPath("M4 7H9 M13 7H20 M4 12H14 M18 12H20 M4 17H7 M11 17H20 M9 5V9 M18 10V14 M11 15V19")
 
 // -- Editing & Typography ----------------------------------------------------
 
 pub def iconBold(): IconSpec =
-    iconPath("M7 5H13A3.5 3.5 0 0 1 13 12H7Z M7 12H14A3.5 3.5 0 0 1 14 19H7Z")
+  iconPath("M7 5H13A3.5 3.5 0 0 1 13 12H7Z M7 12H14A3.5 3.5 0 0 1 14 19H7Z")
 
 pub def iconItalic(): IconSpec =
-    iconPath("M10 5H18 M6 19H14 M14 5L10 19")
+  iconPath("M10 5H18 M6 19H14 M14 5L10 19")
 
 pub def iconUnderline(): IconSpec =
-    iconPath("M7 4.5V11A5 5 0 0 0 17 11V4.5 M5 19.5H19")
+  iconPath("M7 4.5V11A5 5 0 0 0 17 11V4.5 M5 19.5H19")
 
 pub def iconStrikethrough(): IconSpec =
-    iconPath("M4.5 12H19.5 M16.5 7.5C16.5 5.5 14.5 4.5 12 4.5C9.5 4.5 7.8 5.6 7.8 7.4C7.8 8.9 9 9.8 11 10.5 M7.5 16.2C7.8 18.2 9.6 19.5 12.2 19.5C14.8 19.5 16.5 18.3 16.5 16.5")
+  iconPath("M4.5 12H19.5 M16.5 7.5C16.5 5.5 14.5 4.5 12 4.5C9.5 4.5 7.8 5.6 7.8 7.4C7.8 8.9 9 9.8 11 10.5 M7.5 16.2C7.8 18.2 9.6 19.5 12.2 19.5C14.8 19.5 16.5 18.3 16.5 16.5")
 
 pub def iconAlignLeft(): IconSpec =
-    iconPath("M4 6H20 M4 10H14 M4 14H18 M4 18H12")
+  iconPath("M4 6H20 M4 10H14 M4 14H18 M4 18H12")
 
 pub def iconAlignCenter(): IconSpec =
-    iconPath("M4 6H20 M7 10H17 M5.5 14H18.5 M8 18H16")
+  iconPath("M4 6H20 M7 10H17 M5.5 14H18.5 M8 18H16")
 
 pub def iconAlignRight(): IconSpec =
-    iconPath("M4 6H20 M10 10H20 M6 14H20 M12 18H20")
+  iconPath("M4 6H20 M10 10H20 M6 14H20 M12 18H20")
 
 pub def iconList(): IconSpec =
-    iconPath("M9 6H20 M9 12H20 M9 18H20 M5 6A0.6 0.6 0 1 0 5.01 6Z M5 12A0.6 0.6 0 1 0 5.01 12Z M5 18A0.6 0.6 0 1 0 5.01 18Z")
+  iconPath("M9 6H20 M9 12H20 M9 18H20 M5 6A0.6 0.6 0 1 0 5.01 6Z M5 12A0.6 0.6 0 1 0 5.01 12Z M5 18A0.6 0.6 0 1 0 5.01 18Z")
 
 pub def iconListOrdered(): IconSpec =
-    iconPath("M10 6H20 M10 12H20 M10 18H20 M4.5 5.5L5.8 4.5V8 M4.2 11.2Q5 10.2 6 11Q6.8 12 4.2 13.8H6.5 M4.2 16.6H6.2L5 17.8Q6.5 18.3 6 19.5Q5 20.2 4 19.4")
+  iconPath("M10 6H20 M10 12H20 M10 18H20 M4.5 5.5L5.8 4.5V8 M4.2 11.2Q5 10.2 6 11Q6.8 12 4.2 13.8H6.5 M4.2 16.6H6.2L5 17.8Q6.5 18.3 6 19.5Q5 20.2 4 19.4")
 
 pub def iconCheckSquare(): IconSpec =
-    iconPath("M6 4.5H18Q19.5 4.5 19.5 6V18Q19.5 19.5 18 19.5H6Q4.5 19.5 4.5 18V6Q4.5 4.5 6 4.5Z M8.5 12.2L11 14.7L15.8 9.5")
+  iconPath("M6 4.5H18Q19.5 4.5 19.5 6V18Q19.5 19.5 18 19.5H6Q4.5 19.5 4.5 18V6Q4.5 4.5 6 4.5Z M8.5 12.2L11 14.7L15.8 9.5")
 
 pub def iconQuote(): IconSpec =
-    iconPath("M5 8H10V13Q10 17 6 18 M14 8H19V13Q19 17 15 18")
+  iconPath("M5 8H10V13Q10 17 6 18 M14 8H19V13Q19 17 15 18")
 
 pub def iconType(): IconSpec =
-    iconPath("M5 7V5H19V7 M12 5V19 M9 19H15")
+  iconPath("M5 7V5H19V7 M12 5V19 M9 19H15")
 
 pub def iconHighlighter(): IconSpec =
-    iconPath("M14.5 4.5L19.5 9.5L10.5 18.5L5.5 13.5Z M4.5 19.5H9.5")
+  iconPath("M14.5 4.5L19.5 9.5L10.5 18.5L5.5 13.5Z M4.5 19.5H9.5")
 
 pub def iconScissors(): IconSpec =
-    iconPath("M6.5 4.5A2.5 2.5 0 1 0 6.5 9.5A2.5 2.5 0 1 0 6.5 4.5Z M6.5 14.5A2.5 2.5 0 1 0 6.5 19.5A2.5 2.5 0 1 0 6.5 14.5Z M8.5 8.5L19.5 18.5 M8.5 15.5L19.5 5.5")
+  iconPath("M6.5 4.5A2.5 2.5 0 1 0 6.5 9.5A2.5 2.5 0 1 0 6.5 4.5Z M6.5 14.5A2.5 2.5 0 1 0 6.5 19.5A2.5 2.5 0 1 0 6.5 14.5Z M8.5 8.5L19.5 18.5 M8.5 15.5L19.5 5.5")
 
 // -- Files, Storage & Containers ---------------------------------------------
 
 pub def iconFileText(): IconSpec =
-    iconPath("M7 4H14L18.5 8.5V18Q18.5 20 16.5 20H7.5Q5.5 20 5.5 18V6Q5.5 4 7 4Z M13.5 4V9H18.5 M9 13H15 M9 16.5H13.5")
+  iconPath("M7 4H14L18.5 8.5V18Q18.5 20 16.5 20H7.5Q5.5 20 5.5 18V6Q5.5 4 7 4Z M13.5 4V9H18.5 M9 13H15 M9 16.5H13.5")
 
 pub def iconFileCode(): IconSpec =
-    iconPath("M7 4H14L18.5 8.5V18Q18.5 20 16.5 20H7.5Q5.5 20 5.5 18V6Q5.5 4 7 4Z M13.5 4V9H18.5 M10.5 12.5L8.5 14.5L10.5 16.5 M13.5 12.5L15.5 14.5L13.5 16.5")
+  iconPath("M7 4H14L18.5 8.5V18Q18.5 20 16.5 20H7.5Q5.5 20 5.5 18V6Q5.5 4 7 4Z M13.5 4V9H18.5 M10.5 12.5L8.5 14.5L10.5 16.5 M13.5 12.5L15.5 14.5L13.5 16.5")
 
 pub def iconFilePlus(): IconSpec =
-    iconPath("M7 4H14L18.5 8.5V18Q18.5 20 16.5 20H7.5Q5.5 20 5.5 18V6Q5.5 4 7 4Z M13.5 4V9H18.5 M12 11.5V16.5 M9.5 14H14.5")
+  iconPath("M7 4H14L18.5 8.5V18Q18.5 20 16.5 20H7.5Q5.5 20 5.5 18V6Q5.5 4 7 4Z M13.5 4V9H18.5 M12 11.5V16.5 M9.5 14H14.5")
 
 pub def iconFolderOpen(): IconSpec =
-    iconPath("M4 17V7Q4 5.5 5.5 5.5H9L11 8H17Q18.5 8 18.5 9.5V10.5 M3.8 18.5L6 11.5Q6.3 10.5 7.4 10.5H19.5Q20.7 10.5 20.3 11.7L18.5 18Q18.2 19 17 19H5Q3.5 19 3.8 18.5Z")
+  iconPath("M4 17V7Q4 5.5 5.5 5.5H9L11 8H17Q18.5 8 18.5 9.5V10.5 M3.8 18.5L6 11.5Q6.3 10.5 7.4 10.5H19.5Q20.7 10.5 20.3 11.7L18.5 18Q18.2 19 17 19H5Q3.5 19 3.8 18.5Z")
 
 pub def iconFolderPlus(): IconSpec =
-    iconPath("M4 7.5Q4 5.5 6 5.5H9.5L11.5 8H18Q20 8 20 10V17Q20 19 18 19H6Q4 19 4 17Z M12 11V16 M9.5 13.5H14.5")
+  iconPath("M4 7.5Q4 5.5 6 5.5H9.5L11.5 8H18Q20 8 20 10V17Q20 19 18 19H6Q4 19 4 17Z M12 11V16 M9.5 13.5H14.5")
 
 pub def iconClipboard(): IconSpec =
-    iconPath("M9 4.5H15V7H9Z M9 5.5H6.5Q5 5.5 5 7V18.5Q5 20 6.5 20H17.5Q19 20 19 18.5V7Q19 5.5 17.5 5.5H15 M8.5 12H15.5 M8.5 15.5H13.5")
+  iconPath("M9 4.5H15V7H9Z M9 5.5H6.5Q5 5.5 5 7V18.5Q5 20 6.5 20H17.5Q19 20 19 18.5V7Q19 5.5 17.5 5.5H15 M8.5 12H15.5 M8.5 15.5H13.5")
 
 pub def iconSave(): IconSpec =
-    iconPath("M5.5 4.5H16L19.5 8V18.5Q19.5 20 18 20H6Q4.5 20 4.5 18.5V6Q4.5 4.5 5.5 4.5Z M8 4.5V9H15V4.5 M8 20V14H16V20")
+  iconPath("M5.5 4.5H16L19.5 8V18.5Q19.5 20 18 20H6Q4.5 20 4.5 18.5V6Q4.5 4.5 5.5 4.5Z M8 4.5V9H15V4.5 M8 20V14H16V20")
 
 pub def iconHardDrive(): IconSpec =
-    iconPath("M4 13.5L6.5 5.5Q7 4.5 8 4.5H16Q17 4.5 17.5 5.5L20 13.5 M4 13.5H20V18Q20 19.5 18.5 19.5H5.5Q4 19.5 4 18Z M16 16.5A0.6 0.6 0 1 0 16.01 16.5Z M12.5 16.5A0.6 0.6 0 1 0 12.51 16.5Z")
+  iconPath("M4 13.5L6.5 5.5Q7 4.5 8 4.5H16Q17 4.5 17.5 5.5L20 13.5 M4 13.5H20V18Q20 19.5 18.5 19.5H5.5Q4 19.5 4 18Z M16 16.5A0.6 0.6 0 1 0 16.01 16.5Z M12.5 16.5A0.6 0.6 0 1 0 12.51 16.5Z")
 
 pub def iconDatabase(): IconSpec =
-    iconPath("M5 6.5C5 4.8 8.1 3.8 12 3.8C15.9 3.8 19 4.8 19 6.5C19 8.2 15.9 9.2 12 9.2C8.1 9.2 5 8.2 5 6.5Z M5 6.5V17.5C5 19.2 8.1 20.2 12 20.2C15.9 20.2 19 19.2 19 17.5V6.5 M5 12C5 13.7 8.1 14.7 12 14.7C15.9 14.7 19 13.7 19 12")
+  iconPath("M5 6.5C5 4.8 8.1 3.8 12 3.8C15.9 3.8 19 4.8 19 6.5C19 8.2 15.9 9.2 12 9.2C8.1 9.2 5 8.2 5 6.5Z M5 6.5V17.5C5 19.2 8.1 20.2 12 20.2C15.9 20.2 19 19.2 19 17.5V6.5 M5 12C5 13.7 8.1 14.7 12 14.7C15.9 14.7 19 13.7 19 12")
 
 pub def iconLayers(): IconSpec =
-    iconPath("M12 4L3.5 8.5L12 13L20.5 8.5Z M3.5 12.5L12 17L20.5 12.5 M3.5 16L12 20.5L20.5 16")
+  iconPath("M12 4L3.5 8.5L12 13L20.5 8.5Z M3.5 12.5L12 17L20.5 12.5 M3.5 16L12 20.5L20.5 16")
 
 pub def iconBox(): IconSpec =
-    iconPath("M12 3.8L19.5 7.8V16.2L12 20.2L4.5 16.2V7.8Z M4.5 7.8L12 11.8L19.5 7.8 M12 11.8V20.2")
+  iconPath("M12 3.8L19.5 7.8V16.2L12 20.2L4.5 16.2V7.8Z M4.5 7.8L12 11.8L19.5 7.8 M12 11.8V20.2")
 
 pub def iconPackage(): IconSpec =
-    iconPath("M12 3.8L19.5 7.8V16.2L12 20.2L4.5 16.2V7.8Z M4.5 7.8L12 11.8L19.5 7.8 M12 11.8V20.2 M8.2 5.8L15.7 9.8")
+  iconPath("M12 3.8L19.5 7.8V16.2L12 20.2L4.5 16.2V7.8Z M4.5 7.8L12 11.8L19.5 7.8 M12 11.8V20.2 M8.2 5.8L15.7 9.8")
 
 // -- Communication & Social --------------------------------------------------
 
 pub def iconMail(): IconSpec =
-    iconPath("M4.5 6H19.5Q20.5 6 20.5 7V17Q20.5 18 19.5 18H4.5Q3.5 18 3.5 17V7Q3.5 6 4.5 6Z M4 7L12 12.5L20 7")
+  iconPath("M4.5 6H19.5Q20.5 6 20.5 7V17Q20.5 18 19.5 18H4.5Q3.5 18 3.5 17V7Q3.5 6 4.5 6Z M4 7L12 12.5L20 7")
 
 pub def iconMailOpen(): IconSpec =
-    iconPath("M3.5 9.5L12 4L20.5 9.5V18Q20.5 19.5 19 19.5H5Q3.5 19.5 3.5 18Z M3.5 9.5L12 14.5L20.5 9.5")
+  iconPath("M3.5 9.5L12 4L20.5 9.5V18Q20.5 19.5 19 19.5H5Q3.5 19.5 3.5 18Z M3.5 9.5L12 14.5L20.5 9.5")
 
 pub def iconInbox(): IconSpec =
-    iconPath("M4 13H8.5L10 15.5H14L15.5 13H20 M4 13L6.2 5.5Q6.5 4.5 7.5 4.5H16.5Q17.5 4.5 17.8 5.5L20 13V18Q20 19.5 18.5 19.5H5.5Q4 19.5 4 18Z")
+  iconPath("M4 13H8.5L10 15.5H14L15.5 13H20 M4 13L6.2 5.5Q6.5 4.5 7.5 4.5H16.5Q17.5 4.5 17.8 5.5L20 13V18Q20 19.5 18.5 19.5H5.5Q4 19.5 4 18Z")
 
 pub def iconMessageSquare(): IconSpec =
-    iconPath("M5.5 4.5H18.5Q20 4.5 20 6V15Q20 16.5 18.5 16.5H9L5 20V6Q5 4.5 5.5 4.5Z")
+  iconPath("M5.5 4.5H18.5Q20 4.5 20 6V15Q20 16.5 18.5 16.5H9L5 20V6Q5 4.5 5.5 4.5Z")
 
 pub def iconPhone(): IconSpec =
-    iconPath("M6.5 4.5H9.5L11 8.5L8.8 10.2A11 11 0 0 0 13.8 15.2L15.5 13L19.5 14.5V17.5Q19.5 19.5 17.5 19.5C10.5 19.5 4.5 13.5 4.5 6.5Q4.5 4.5 6.5 4.5Z")
+  iconPath("M6.5 4.5H9.5L11 8.5L8.8 10.2A11 11 0 0 0 13.8 15.2L15.5 13L19.5 14.5V17.5Q19.5 19.5 17.5 19.5C10.5 19.5 4.5 13.5 4.5 6.5Q4.5 4.5 6.5 4.5Z")
 
 pub def iconVideo(): IconSpec =
-    iconPath("M4.5 7H14Q15.5 7 15.5 8.5V15.5Q15.5 17 14 17H4.5Q3.5 17 3.5 16V8Q3.5 7 4.5 7Z M15.5 10.5L20.5 7.5V16.5L15.5 13.5")
+  iconPath("M4.5 7H14Q15.5 7 15.5 8.5V15.5Q15.5 17 14 17H4.5Q3.5 17 3.5 16V8Q3.5 7 4.5 7Z M15.5 10.5L20.5 7.5V16.5L15.5 13.5")
 
 pub def iconShare(): IconSpec =
-    iconPath("M18 4A2.2 2.2 0 1 0 18 8.4A2.2 2.2 0 1 0 18 4Z M6 9.8A2.2 2.2 0 1 0 6 14.2A2.2 2.2 0 1 0 6 9.8Z M18 15.6A2.2 2.2 0 1 0 18 20A2.2 2.2 0 1 0 18 15.6Z M8 11L16 7.2 M8 13L16 16.8")
+  iconPath("M18 4A2.2 2.2 0 1 0 18 8.4A2.2 2.2 0 1 0 18 4Z M6 9.8A2.2 2.2 0 1 0 6 14.2A2.2 2.2 0 1 0 6 9.8Z M18 15.6A2.2 2.2 0 1 0 18 20A2.2 2.2 0 1 0 18 15.6Z M8 11L16 7.2 M8 13L16 16.8")
 
 pub def iconAtSign(): IconSpec =
-    iconPath("M12 8.5A3.5 3.5 0 1 0 12 15.5A3.5 3.5 0 1 0 12 8.5Z M15.5 12V13.5A2 2 0 0 0 19.5 13.5V12A7.5 7.5 0 1 0 16.2 18.2")
+  iconPath("M12 8.5A3.5 3.5 0 1 0 12 15.5A3.5 3.5 0 1 0 12 8.5Z M15.5 12V13.5A2 2 0 0 0 19.5 13.5V12A7.5 7.5 0 1 0 16.2 18.2")
 
 pub def iconHash(): IconSpec =
-    iconPath("M4.5 9H19.5 M4.5 15H19.5 M9.5 4L8 20 M16 4L14.5 20")
+  iconPath("M4.5 9H19.5 M4.5 15H19.5 M9.5 4L8 20 M16 4L14.5 20")
 
 pub def iconBookmark(): IconSpec =
-    iconPath("M6.5 4.5H17.5Q18.5 4.5 18.5 5.5V19.5L12 15.2L5.5 19.5V5.5Q5.5 4.5 6.5 4.5Z")
+  iconPath("M6.5 4.5H17.5Q18.5 4.5 18.5 5.5V19.5L12 15.2L5.5 19.5V5.5Q5.5 4.5 6.5 4.5Z")
 
 // -- Dev, Terminal & Git -----------------------------------------------------
 
 pub def iconGitBranch(): IconSpec =
-    iconPath("M7 4A2 2 0 1 0 7 8A2 2 0 1 0 7 4Z M7 16A2 2 0 1 0 7 20A2 2 0 1 0 7 16Z M17 5A2 2 0 1 0 17 9A2 2 0 1 0 17 5Z M7 8V16 M17 9C17 13 13 14 9 14H7")
+  iconPath("M7 4A2 2 0 1 0 7 8A2 2 0 1 0 7 4Z M7 16A2 2 0 1 0 7 20A2 2 0 1 0 7 16Z M17 5A2 2 0 1 0 17 9A2 2 0 1 0 17 5Z M7 8V16 M17 9C17 13 13 14 9 14H7")
 
 pub def iconGitCommit(): IconSpec =
-    iconPath("M12 9A3 3 0 1 0 12 15A3 3 0 1 0 12 9Z M3.5 12H9 M15 12H20.5")
+  iconPath("M12 9A3 3 0 1 0 12 15A3 3 0 1 0 12 9Z M3.5 12H9 M15 12H20.5")
 
 pub def iconGitMerge(): IconSpec =
-    iconPath("M7 4A2 2 0 1 0 7 8A2 2 0 1 0 7 4Z M7 16A2 2 0 1 0 7 20A2 2 0 1 0 7 16Z M17 11A2 2 0 1 0 17 15A2 2 0 1 0 17 11Z M7 8V16 M7 8C7 11.5 11 13 15 13")
+  iconPath("M7 4A2 2 0 1 0 7 8A2 2 0 1 0 7 4Z M7 16A2 2 0 1 0 7 20A2 2 0 1 0 7 16Z M17 11A2 2 0 1 0 17 15A2 2 0 1 0 17 11Z M7 8V16 M7 8C7 11.5 11 13 15 13")
 
 pub def iconGitPullRequest(): IconSpec =
-    iconPath("M6.5 4A2 2 0 1 0 6.5 8A2 2 0 1 0 6.5 4Z M6.5 16A2 2 0 1 0 6.5 20A2 2 0 1 0 6.5 16Z M17.5 16A2 2 0 1 0 17.5 20A2 2 0 1 0 17.5 16Z M6.5 8V16 M17.5 16V9Q17.5 6 14.5 6H12 M14 4L12 6L14 8")
+  iconPath("M6.5 4A2 2 0 1 0 6.5 8A2 2 0 1 0 6.5 4Z M6.5 16A2 2 0 1 0 6.5 20A2 2 0 1 0 6.5 16Z M17.5 16A2 2 0 1 0 17.5 20A2 2 0 1 0 17.5 16Z M6.5 8V16 M17.5 16V9Q17.5 6 14.5 6H12 M14 4L12 6L14 8")
 
 pub def iconBug(): IconSpec =
-    iconPath("M9 9H15V15A3 3 0 0 1 9 15Z M9.5 9V7.5A2.5 2.5 0 0 1 14.5 7.5V9 M4.5 11.5H9 M15 11.5H19.5 M5.5 16.5L9 14.5 M18.5 16.5L15 14.5 M5.5 6.5L9 8.5 M18.5 6.5L15 8.5")
+  iconPath("M9 9H15V15A3 3 0 0 1 9 15Z M9.5 9V7.5A2.5 2.5 0 0 1 14.5 7.5V9 M4.5 11.5H9 M15 11.5H19.5 M5.5 16.5L9 14.5 M18.5 16.5L15 14.5 M5.5 6.5L9 8.5 M18.5 6.5L15 8.5")
 
 pub def iconCpu(): IconSpec =
-    iconPath("M7.5 6.5H16.5Q17.5 6.5 17.5 7.5V16.5Q17.5 17.5 16.5 17.5H7.5Q6.5 17.5 6.5 16.5V7.5Q6.5 6.5 7.5 6.5Z M10 10H14V14H10Z M9.5 3.5V6.5 M14.5 3.5V6.5 M9.5 17.5V20.5 M14.5 17.5V20.5 M3.5 9.5H6.5 M3.5 14.5H6.5 M17.5 9.5H20.5 M17.5 14.5H20.5")
+  iconPath("M7.5 6.5H16.5Q17.5 6.5 17.5 7.5V16.5Q17.5 17.5 16.5 17.5H7.5Q6.5 17.5 6.5 16.5V7.5Q6.5 6.5 7.5 6.5Z M10 10H14V14H10Z M9.5 3.5V6.5 M14.5 3.5V6.5 M9.5 17.5V20.5 M14.5 17.5V20.5 M3.5 9.5H6.5 M3.5 14.5H6.5 M17.5 9.5H20.5 M17.5 14.5H20.5")
 
 pub def iconCommand(): IconSpec =
-    iconPath("M9 9H15V15H9Z M9 9V6.5A2.5 2.5 0 1 0 6.5 9H9 M15 9H17.5A2.5 2.5 0 1 0 15 6.5V9 M9 15H6.5A2.5 2.5 0 1 0 9 17.5V15 M15 15V17.5A2.5 2.5 0 1 0 17.5 15H15")
+  iconPath("M9 9H15V15H9Z M9 9V6.5A2.5 2.5 0 1 0 6.5 9H9 M15 9H17.5A2.5 2.5 0 1 0 15 6.5V9 M9 15H6.5A2.5 2.5 0 1 0 9 17.5V15 M15 15V17.5A2.5 2.5 0 1 0 17.5 15H15")
 
 pub def iconBraces(): IconSpec =
-    iconPath("M8.5 4.5Q6.5 4.5 6.5 6.5V9.5Q6.5 12 4.5 12Q6.5 12 6.5 14.5V17.5Q6.5 19.5 8.5 19.5 M15.5 4.5Q17.5 4.5 17.5 6.5V9.5Q17.5 12 19.5 12Q17.5 12 17.5 14.5V17.5Q17.5 19.5 15.5 19.5")
+  iconPath("M8.5 4.5Q6.5 4.5 6.5 6.5V9.5Q6.5 12 4.5 12Q6.5 12 6.5 14.5V17.5Q6.5 19.5 8.5 19.5 M15.5 4.5Q17.5 4.5 17.5 6.5V9.5Q17.5 12 19.5 12Q17.5 12 17.5 14.5V17.5Q17.5 19.5 15.5 19.5")
 
 pub def iconBrackets(): IconSpec =
-    iconPath("M8.5 4.5H5.5V19.5H8.5 M15.5 4.5H18.5V19.5H15.5")
+  iconPath("M8.5 4.5H5.5V19.5H8.5 M15.5 4.5H18.5V19.5H15.5")
 
 pub def iconWebhook(): IconSpec =
-    iconPath("M12 5A2.2 2.2 0 1 0 12 9.4A2.2 2.2 0 1 0 12 5Z M6 15A2.2 2.2 0 1 0 6 19.4A2.2 2.2 0 1 0 6 15Z M18 15A2.2 2.2 0 1 0 18 19.4A2.2 2.2 0 1 0 18 15Z M10.6 8.8L7.4 15.4 M13.4 8.8L16.6 15.4 M8.2 17.2H15.8")
+  iconPath("M12 5A2.2 2.2 0 1 0 12 9.4A2.2 2.2 0 1 0 12 5Z M6 15A2.2 2.2 0 1 0 6 19.4A2.2 2.2 0 1 0 6 15Z M18 15A2.2 2.2 0 1 0 18 19.4A2.2 2.2 0 1 0 18 15Z M10.6 8.8L7.4 15.4 M13.4 8.8L16.6 15.4 M8.2 17.2H15.8")
 
 // -- Data & Charts -----------------------------------------------------------
 
 pub def iconBarChart(): IconSpec =
-    iconPath("M4.5 19.5H19.5 M7 19.5V13 M12 19.5V6 M17 19.5V10")
+  iconPath("M4.5 19.5H19.5 M7 19.5V13 M12 19.5V6 M17 19.5V10")
 
 pub def iconBarChart2(): IconSpec =
-    iconPath("M4.5 19.5V4.5 M4.5 19.5H19.5 M8.5 16V12 M12.5 16V7.5 M16.5 16V10")
+  iconPath("M4.5 19.5V4.5 M4.5 19.5H19.5 M8.5 16V12 M12.5 16V7.5 M16.5 16V10")
 
 pub def iconLineChart(): IconSpec =
-    iconPath("M4.5 4.5V19.5H19.5 M7.5 15L11 10.5L14.5 13L18.5 7.5")
+  iconPath("M4.5 4.5V19.5H19.5 M7.5 15L11 10.5L14.5 13L18.5 7.5")
 
 pub def iconPieChart(): IconSpec =
-    iconPath("M12 4A8 8 0 1 0 20 12H12Z M15 4.6A8 8 0 0 1 19.4 9H15Z")
+  iconPath("M12 4A8 8 0 1 0 20 12H12Z M15 4.6A8 8 0 0 1 19.4 9H15Z")
 
 pub def iconTrendingUp(): IconSpec =
-    iconPath("M4 16.5L9.5 11L13.5 15L20 8.5 M15 8.5H20V13.5")
+  iconPath("M4 16.5L9.5 11L13.5 15L20 8.5 M15 8.5H20V13.5")
 
 pub def iconTrendingDown(): IconSpec =
-    iconPath("M4 8.5L9.5 14L13.5 10L20 16.5 M15 16.5H20V11.5")
+  iconPath("M4 8.5L9.5 14L13.5 10L20 16.5 M15 16.5H20V11.5")
 
 pub def iconActivity(): IconSpec =
-    iconPath("M3.5 12H7L9.5 5.5L14 18.5L16.5 12H20.5")
+  iconPath("M3.5 12H7L9.5 5.5L14 18.5L16.5 12H20.5")
 
 pub def iconTable(): IconSpec =
-    iconPath("M5 4.5H19Q20 4.5 20 5.5V18.5Q20 19.5 19 19.5H5Q4 19.5 4 18.5V5.5Q4 4.5 5 4.5Z M4 9.5H20 M4 14.5H20 M10 9.5V19.5")
+  iconPath("M5 4.5H19Q20 4.5 20 5.5V18.5Q20 19.5 19 19.5H5Q4 19.5 4 18.5V5.5Q4 4.5 5 4.5Z M4 9.5H20 M4 14.5H20 M10 9.5V19.5")
 
 // -- Media, Audio & Video ----------------------------------------------------
 
 pub def iconVolume(): IconSpec =
-    iconPath("M4.5 9.5H8L12.5 5.5V18.5L8 14.5H4.5Z M15.8 9A4.2 4.2 0 0 1 15.8 15 M18.3 6.8A7.5 7.5 0 0 1 18.3 17.2")
+  iconPath("M4.5 9.5H8L12.5 5.5V18.5L8 14.5H4.5Z M15.8 9A4.2 4.2 0 0 1 15.8 15 M18.3 6.8A7.5 7.5 0 0 1 18.3 17.2")
 
 pub def iconVolumeMute(): IconSpec =
-    iconPath("M4.5 9.5H8L12.5 5.5V18.5L8 14.5H4.5Z M16 9.5L20.5 14.5 M20.5 9.5L16 14.5")
+  iconPath("M4.5 9.5H8L12.5 5.5V18.5L8 14.5H4.5Z M16 9.5L20.5 14.5 M20.5 9.5L16 14.5")
 
 pub def iconMic(): IconSpec =
-    iconPath("M12 4A2.8 2.8 0 0 1 14.8 6.8V11.5A2.8 2.8 0 0 1 9.2 11.5V6.8A2.8 2.8 0 0 1 12 4Z M6.5 11.5A5.5 5.5 0 0 0 17.5 11.5 M12 17V20 M9 20H15")
+  iconPath("M12 4A2.8 2.8 0 0 1 14.8 6.8V11.5A2.8 2.8 0 0 1 9.2 11.5V6.8A2.8 2.8 0 0 1 12 4Z M6.5 11.5A5.5 5.5 0 0 0 17.5 11.5 M12 17V20 M9 20H15")
 
 pub def iconMicOff(): IconSpec =
-    iconPath("M3.5 3.5L20.5 20.5 M9.2 9.2V11.5A2.8 2.8 0 0 0 14 13.5 M14.8 10V6.8A2.8 2.8 0 0 0 9.6 5.4 M6.5 11.5A5.5 5.5 0 0 0 15.8 15.4 M17.5 11.5Q17.5 12.6 17.1 13.6 M12 17V20 M9 20H15")
+  iconPath("M3.5 3.5L20.5 20.5 M9.2 9.2V11.5A2.8 2.8 0 0 0 14 13.5 M14.8 10V6.8A2.8 2.8 0 0 0 9.6 5.4 M6.5 11.5A5.5 5.5 0 0 0 15.8 15.4 M17.5 11.5Q17.5 12.6 17.1 13.6 M12 17V20 M9 20H15")
 
 pub def iconHeadphones(): IconSpec =
-    iconPath("M4.5 14V11.5A7.5 7.5 0 0 1 19.5 11.5V14 M4.5 14H7V19H5.5Q4.5 19 4.5 18Z M19.5 14H17V19H18.5Q19.5 19 19.5 18Z")
+  iconPath("M4.5 14V11.5A7.5 7.5 0 0 1 19.5 11.5V14 M4.5 14H7V19H5.5Q4.5 19 4.5 18Z M19.5 14H17V19H18.5Q19.5 19 19.5 18Z")
 
 pub def iconCamera(): IconSpec =
-    iconPath("M4.5 8H7.5L9 5.5H15L16.5 8H19.5Q20.5 8 20.5 9V17.5Q20.5 18.5 19.5 18.5H4.5Q3.5 18.5 3.5 17.5V9Q3.5 8 4.5 8Z M12 10A3.2 3.2 0 1 0 12 16.4A3.2 3.2 0 1 0 12 10Z")
+  iconPath("M4.5 8H7.5L9 5.5H15L16.5 8H19.5Q20.5 8 20.5 9V17.5Q20.5 18.5 19.5 18.5H4.5Q3.5 18.5 3.5 17.5V9Q3.5 8 4.5 8Z M12 10A3.2 3.2 0 1 0 12 16.4A3.2 3.2 0 1 0 12 10Z")
 
 pub def iconSkipBack(): IconSpec =
-    iconPath("M6 6V18 M18.5 6.5L10 12L18.5 17.5Z")
+  iconPath("M6 6V18 M18.5 6.5L10 12L18.5 17.5Z")
 
 pub def iconSkipForward(): IconSpec =
-    iconPath("M18 6V18 M5.5 6.5L14 12L5.5 17.5Z")
+  iconPath("M18 6V18 M5.5 6.5L14 12L5.5 17.5Z")
 
 pub def iconRepeat(): IconSpec =
-    iconPath("M16.5 4.5L19.5 7.5L16.5 10.5 M4.5 12V10Q4.5 7.5 7 7.5H19.5 M7.5 19.5L4.5 16.5L7.5 13.5 M19.5 12V14Q19.5 16.5 17 16.5H4.5")
+  iconPath("M16.5 4.5L19.5 7.5L16.5 10.5 M4.5 12V10Q4.5 7.5 7 7.5H19.5 M7.5 19.5L4.5 16.5L7.5 13.5 M19.5 12V14Q19.5 16.5 17 16.5H4.5")
 
 pub def iconShuffle(): IconSpec =
-    iconPath("M16.5 4.5H20V8 M4 19L20 4.5 M16.5 19.5H20V16 M4 5L9.5 10.5 M14 14.5L20 19.5")
+  iconPath("M16.5 4.5H20V8 M4 19L20 4.5 M16.5 19.5H20V16 M4 5L9.5 10.5 M14 14.5L20 19.5")
 
 // -- Users & Organizations ---------------------------------------------------
 
 pub def iconUser(): IconSpec =
-    iconPath("M12 4.5A3.5 3.5 0 1 0 12 11.5A3.5 3.5 0 1 0 12 4.5Z M5 19.5C5 16 8.2 13.8 12 13.8C15.8 13.8 19 16 19 19.5")
+  iconPath("M12 4.5A3.5 3.5 0 1 0 12 11.5A3.5 3.5 0 1 0 12 4.5Z M5 19.5C5 16 8.2 13.8 12 13.8C15.8 13.8 19 16 19 19.5")
 
 pub def iconUserPlus(): IconSpec =
-    iconPath("M9.5 5A3.2 3.2 0 1 0 9.5 11.4A3.2 3.2 0 1 0 9.5 5Z M3.5 19.5C3.5 16.2 6.2 14 9.5 14C12.8 14 15.5 16.2 15.5 19.5 M18 8.5V14.5 M15 11.5H21")
+  iconPath("M9.5 5A3.2 3.2 0 1 0 9.5 11.4A3.2 3.2 0 1 0 9.5 5Z M3.5 19.5C3.5 16.2 6.2 14 9.5 14C12.8 14 15.5 16.2 15.5 19.5 M18 8.5V14.5 M15 11.5H21")
 
 pub def iconUserMinus(): IconSpec =
-    iconPath("M9.5 5A3.2 3.2 0 1 0 9.5 11.4A3.2 3.2 0 1 0 9.5 5Z M3.5 19.5C3.5 16.2 6.2 14 9.5 14C12.8 14 15.5 16.2 15.5 19.5 M15.5 11.5H21")
+  iconPath("M9.5 5A3.2 3.2 0 1 0 9.5 11.4A3.2 3.2 0 1 0 9.5 5Z M3.5 19.5C3.5 16.2 6.2 14 9.5 14C12.8 14 15.5 16.2 15.5 19.5 M15.5 11.5H21")
 
 pub def iconUserCheck(): IconSpec =
-    iconPath("M9.5 5A3.2 3.2 0 1 0 9.5 11.4A3.2 3.2 0 1 0 9.5 5Z M3.5 19.5C3.5 16.2 6.2 14 9.5 14C12.8 14 15.5 16.2 15.5 19.5 M15.5 11.5L17.5 13.5L21 9.5")
+  iconPath("M9.5 5A3.2 3.2 0 1 0 9.5 11.4A3.2 3.2 0 1 0 9.5 5Z M3.5 19.5C3.5 16.2 6.2 14 9.5 14C12.8 14 15.5 16.2 15.5 19.5 M15.5 11.5L17.5 13.5L21 9.5")
 
 pub def iconUsers(): IconSpec =
-    iconPath("M9 5.5A3 3 0 1 0 9 11.5A3 3 0 1 0 9 5.5Z M3.5 19C3.5 16 6 14 9 14C12 14 14.5 16 14.5 19 M16 6.2A2.6 2.6 0 0 1 16 11.2 M20.5 19C20.5 16.8 19 15 16.8 14.3")
+  iconPath("M9 5.5A3 3 0 1 0 9 11.5A3 3 0 1 0 9 5.5Z M3.5 19C3.5 16 6 14 9 14C12 14 14.5 16 14.5 19 M16 6.2A2.6 2.6 0 0 1 16 11.2 M20.5 19C20.5 16.8 19 15 16.8 14.3")
 
 pub def iconBuilding(): IconSpec =
-    iconPath("M5 20V5Q5 4 6 4H14Q15 4 15 5V20 M15 10H18.5Q19.5 10 19.5 11V20 M3.5 20H20.5 M8.5 8H11.5 M8.5 12H11.5 M8.5 16H11.5")
+  iconPath("M5 20V5Q5 4 6 4H14Q15 4 15 5V20 M15 10H18.5Q19.5 10 19.5 11V20 M3.5 20H20.5 M8.5 8H11.5 M8.5 12H11.5 M8.5 16H11.5")
 
 // -- Security, Locks & Keys --------------------------------------------------
 
 pub def iconLock(): IconSpec =
-    iconPath("M6.5 11H17.5Q19 11 19 12.5V18.5Q19 20 17.5 20H6.5Q5 20 5 18.5V12.5Q5 11 6.5 11Z M8.5 11V7.5A3.5 3.5 0 0 1 15.5 7.5V11")
+  iconPath("M6.5 11H17.5Q19 11 19 12.5V18.5Q19 20 17.5 20H6.5Q5 20 5 18.5V12.5Q5 11 6.5 11Z M8.5 11V7.5A3.5 3.5 0 0 1 15.5 7.5V11")
 
 pub def iconUnlock(): IconSpec =
-    iconPath("M6.5 11H17.5Q19 11 19 12.5V18.5Q19 20 17.5 20H6.5Q5 20 5 18.5V12.5Q5 11 6.5 11Z M8.5 11V7.5A3.5 3.5 0 0 1 15 6")
+  iconPath("M6.5 11H17.5Q19 11 19 12.5V18.5Q19 20 17.5 20H6.5Q5 20 5 18.5V12.5Q5 11 6.5 11Z M8.5 11V7.5A3.5 3.5 0 0 1 15 6")
 
 pub def iconKey(): IconSpec =
-    iconPath("M8.5 10A4 4 0 1 0 8.5 18A4 4 0 1 0 8.5 10Z M11.5 11.2L19.5 4.5 M16.5 7L19 9.5 M14.2 9L16 10.8")
+  iconPath("M8.5 10A4 4 0 1 0 8.5 18A4 4 0 1 0 8.5 10Z M11.5 11.2L19.5 4.5 M16.5 7L19 9.5 M14.2 9L16 10.8")
 
 pub def iconShield(): IconSpec =
-    iconPath("M12 3.8L19 6.8V11.8C19 16 16 18.8 12 20.5C8 18.8 5 16 5 11.8V6.8Z")
+  iconPath("M12 3.8L19 6.8V11.8C19 16 16 18.8 12 20.5C8 18.8 5 16 5 11.8V6.8Z")
 
 pub def iconShieldCheck(): IconSpec =
-    iconPath("M12 3.8L19 6.8V11.8C19 16 16 18.8 12 20.5C8 18.8 5 16 5 11.8V6.8Z M8.8 12L11 14.2L15.4 9.5")
+  iconPath("M12 3.8L19 6.8V11.8C19 16 16 18.8 12 20.5C8 18.8 5 16 5 11.8V6.8Z M8.8 12L11 14.2L15.4 9.5")
 
 pub def iconShieldAlert(): IconSpec =
-    iconPath("M12 3.8L19 6.8V11.8C19 16 16 18.8 12 20.5C8 18.8 5 16 5 11.8V6.8Z M12 8.5V12.5 M12 15.5A0.5 0.5 0 1 0 12.01 15.5Z")
+  iconPath("M12 3.8L19 6.8V11.8C19 16 16 18.8 12 20.5C8 18.8 5 16 5 11.8V6.8Z M12 8.5V12.5 M12 15.5A0.5 0.5 0 1 0 12.01 15.5Z")
 
 pub def iconFingerprint(): IconSpec =
-    iconPath("M12 4.5A7.5 7.5 0 0 0 4.5 12 M12 4.5A7.5 7.5 0 0 1 19.5 12V14.5 M12 8A4 4 0 0 0 8 12C8 15 7.5 17 6.5 19 M12 8A4 4 0 0 1 16 12C16 14.5 15.8 16.5 14.8 19 M12 11.5C12 14.5 11.5 17 10.5 19.8")
+  iconPath("M12 4.5A7.5 7.5 0 0 0 4.5 12 M12 4.5A7.5 7.5 0 0 1 19.5 12V14.5 M12 8A4 4 0 0 0 8 12C8 15 7.5 17 6.5 19 M12 8A4 4 0 0 1 16 12C16 14.5 15.8 16.5 14.8 19 M12 11.5C12 14.5 11.5 17 10.5 19.8")
 
 pub def iconLogOut(): IconSpec =
-    iconPath("M10 4.5H6Q4.5 4.5 4.5 6V18Q4.5 19.5 6 19.5H10 M15 8L19.5 12L15 16 M9 12H19.5")
+  iconPath("M10 4.5H6Q4.5 4.5 4.5 6V18Q4.5 19.5 6 19.5H10 M15 8L19.5 12L15 16 M9 12H19.5")
 
 // -- Status, Alerts & Badges -------------------------------------------------
 
 pub def iconAlertTriangle(): IconSpec =
-    iconPath("M12 4.2L20.5 19H3.5Z M12 9.5V13.5 M12 16.3A0.5 0.5 0 1 0 12.01 16.3Z")
+  iconPath("M12 4.2L20.5 19H3.5Z M12 9.5V13.5 M12 16.3A0.5 0.5 0 1 0 12.01 16.3Z")
 
 pub def iconHelpCircle(): IconSpec =
-    iconPath("M12 4A8 8 0 1 0 12 20A8 8 0 1 0 12 4Z M9.5 9.5A2.5 2.5 0 0 1 14.5 9.5C14.5 11.2 12 11.5 12 13.5 M12 16.2A0.5 0.5 0 1 0 12.01 16.2Z")
+  iconPath("M12 4A8 8 0 1 0 12 20A8 8 0 1 0 12 4Z M9.5 9.5A2.5 2.5 0 0 1 14.5 9.5C14.5 11.2 12 11.5 12 13.5 M12 16.2A0.5 0.5 0 1 0 12.01 16.2Z")
 
 pub def iconBan(): IconSpec =
-    iconPath("M12 4A8 8 0 1 0 12 20A8 8 0 1 0 12 4Z M6.4 6.4L17.6 17.6")
+  iconPath("M12 4A8 8 0 1 0 12 20A8 8 0 1 0 12 4Z M6.4 6.4L17.6 17.6")
 
 pub def iconFlag(): IconSpec =
-    iconPath("M5.5 20V4.5 M5.5 5H17.5L15 9.5L17.5 14H5.5")
+  iconPath("M5.5 20V4.5 M5.5 5H17.5L15 9.5L17.5 14H5.5")
 
 pub def iconStar(): IconSpec =
-    iconPath("M12 4L14.4 9L19.8 9.8L15.9 13.6L16.8 19L12 16.4L7.2 19L8.1 13.6L4.2 9.8L9.6 9Z")
+  iconPath("M12 4L14.4 9L19.8 9.8L15.9 13.6L16.8 19L12 16.4L7.2 19L8.1 13.6L4.2 9.8L9.6 9Z")
 
 pub def iconHeart(): IconSpec =
-    iconPath("M12 19.2C7 15.5 4 12.5 4 9.2A4.2 4.2 0 0 1 12 7.2A4.2 4.2 0 0 1 20 9.2C20 12.5 17 15.5 12 19.2Z")
+  iconPath("M12 19.2C7 15.5 4 12.5 4 9.2A4.2 4.2 0 0 1 12 7.2A4.2 4.2 0 0 1 20 9.2C20 12.5 17 15.5 12 19.2Z")
 
 pub def iconTag(): IconSpec =
-    iconPath("M4.5 4.5H11.5L19.5 12.5L12.5 19.5L4.5 11.5Z M8.2 8.2A0.7 0.7 0 1 0 8.21 8.2Z")
+  iconPath("M4.5 4.5H11.5L19.5 12.5L12.5 19.5L4.5 11.5Z M8.2 8.2A0.7 0.7 0 1 0 8.21 8.2Z")
 
 // -- Devices, Network & Cloud ------------------------------------------------
 
 pub def iconWifi(): IconSpec =
-    iconPath("M3.5 9.2A12.5 12.5 0 0 1 20.5 9.2 M6.5 12.5A8.2 8.2 0 0 1 17.5 12.5 M9.5 15.8A4 4 0 0 1 14.5 15.8 M12 18.8A0.6 0.6 0 1 0 12.01 18.8Z")
+  iconPath("M3.5 9.2A12.5 12.5 0 0 1 20.5 9.2 M6.5 12.5A8.2 8.2 0 0 1 17.5 12.5 M9.5 15.8A4 4 0 0 1 14.5 15.8 M12 18.8A0.6 0.6 0 1 0 12.01 18.8Z")
 
 pub def iconWifiOff(): IconSpec =
-    iconPath("M3.5 3.5L20.5 20.5 M3.5 9.2A12.5 12.5 0 0 1 9 5.8 M13 5.5A12.5 12.5 0 0 1 20.5 9.2 M6.5 12.5A8.2 8.2 0 0 1 10.5 10.4 M14.8 10.8Q16.3 11.5 17.5 12.5 M9.5 15.8A4 4 0 0 1 14.5 15.8 M12 18.8A0.6 0.6 0 1 0 12.01 18.8Z")
+  iconPath("M3.5 3.5L20.5 20.5 M3.5 9.2A12.5 12.5 0 0 1 9 5.8 M13 5.5A12.5 12.5 0 0 1 20.5 9.2 M6.5 12.5A8.2 8.2 0 0 1 10.5 10.4 M14.8 10.8Q16.3 11.5 17.5 12.5 M9.5 15.8A4 4 0 0 1 14.5 15.8 M12 18.8A0.6 0.6 0 1 0 12.01 18.8Z")
 
 pub def iconCloud(): IconSpec =
-    iconPath("M7 18.5H17.5A4 4 0 0 0 18.2 10.6A5.5 5.5 0 0 0 7.5 9.2A4.2 4.2 0 0 0 7 18.5Z")
+  iconPath("M7 18.5H17.5A4 4 0 0 0 18.2 10.6A5.5 5.5 0 0 0 7.5 9.2A4.2 4.2 0 0 0 7 18.5Z")
 
 pub def iconCloudUpload(): IconSpec =
-    iconPath("M6.5 18H5.5A3.8 3.8 0 0 1 6.2 10.5A5.5 5.5 0 0 1 16.8 9.2A3.8 3.8 0 0 1 18.5 17 M12 20V12.5 M9 15.5L12 12.5L15 15.5")
+  iconPath("M6.5 18H5.5A3.8 3.8 0 0 1 6.2 10.5A5.5 5.5 0 0 1 16.8 9.2A3.8 3.8 0 0 1 18.5 17 M12 20V12.5 M9 15.5L12 12.5L15 15.5")
 
 pub def iconCloudDownload(): IconSpec =
-    iconPath("M6.5 18H5.5A3.8 3.8 0 0 1 6.2 10.5A5.5 5.5 0 0 1 16.8 9.2A3.8 3.8 0 0 1 18.5 17 M12 12.5V20 M9 17L12 20L15 17")
+  iconPath("M6.5 18H5.5A3.8 3.8 0 0 1 6.2 10.5A5.5 5.5 0 0 1 16.8 9.2A3.8 3.8 0 0 1 18.5 17 M12 12.5V20 M9 17L12 20L15 17")
 
 pub def iconServer(): IconSpec =
-    iconPath("M5 4.5H19Q20 4.5 20 5.5V9.5Q20 10.5 19 10.5H5Q4 10.5 4 9.5V5.5Q4 4.5 5 4.5Z M5 13.5H19Q20 13.5 20 14.5V18.5Q20 19.5 19 19.5H5Q4 19.5 4 18.5V14.5Q4 13.5 5 13.5Z M7.5 7.5A0.6 0.6 0 1 0 7.51 7.5Z M7.5 16.5A0.6 0.6 0 1 0 7.51 16.5Z")
+  iconPath("M5 4.5H19Q20 4.5 20 5.5V9.5Q20 10.5 19 10.5H5Q4 10.5 4 9.5V5.5Q4 4.5 5 4.5Z M5 13.5H19Q20 13.5 20 14.5V18.5Q20 19.5 19 19.5H5Q4 19.5 4 18.5V14.5Q4 13.5 5 13.5Z M7.5 7.5A0.6 0.6 0 1 0 7.51 7.5Z M7.5 16.5A0.6 0.6 0 1 0 7.51 16.5Z")
 
 pub def iconMonitor(): IconSpec =
-    iconPath("M5 4.5H19Q20 4.5 20 5.5V14.5Q20 15.5 19 15.5H5Q4 15.5 4 14.5V5.5Q4 4.5 5 4.5Z M12 15.5V19.5 M8.5 19.5H15.5")
+  iconPath("M5 4.5H19Q20 4.5 20 5.5V14.5Q20 15.5 19 15.5H5Q4 15.5 4 14.5V5.5Q4 4.5 5 4.5Z M12 15.5V19.5 M8.5 19.5H15.5")
 
 pub def iconSmartphone(): IconSpec =
-    iconPath("M8 3.5H16Q17.5 3.5 17.5 5V19Q17.5 20.5 16 20.5H8Q6.5 20.5 6.5 19V5Q6.5 3.5 8 3.5Z M12 17.5A0.6 0.6 0 1 0 12.01 17.5Z")
+  iconPath("M8 3.5H16Q17.5 3.5 17.5 5V19Q17.5 20.5 16 20.5H8Q6.5 20.5 6.5 19V5Q6.5 3.5 8 3.5Z M12 17.5A0.6 0.6 0 1 0 12.01 17.5Z")
 
 // -- Time & History ----------------------------------------------------------
 
 pub def iconTimer(): IconSpec =
-    iconPath("M9.5 3.5H14.5 M12 3.5V6 M12 6A7 7 0 1 0 12 20A7 7 0 1 0 12 6Z M12 9.5V13L14.5 14.5")
+  iconPath("M9.5 3.5H14.5 M12 3.5V6 M12 6A7 7 0 1 0 12 20A7 7 0 1 0 12 6Z M12 9.5V13L14.5 14.5")
 
 pub def iconHourglass(): IconSpec =
-    iconPath("M6.5 4H17.5 M6.5 20H17.5 M7.5 4C7.5 8.5 12 10 12 12C12 14 7.5 15.5 7.5 20 M16.5 4C16.5 8.5 12 10 12 12C12 14 16.5 15.5 16.5 20")
+  iconPath("M6.5 4H17.5 M6.5 20H17.5 M7.5 4C7.5 8.5 12 10 12 12C12 14 7.5 15.5 7.5 20 M16.5 4C16.5 8.5 12 10 12 12C12 14 16.5 15.5 16.5 20")
 
 pub def iconCalendarDays(): IconSpec =
-    iconPath("M5 6.5H19Q20 6.5 20 7.5V18.5Q20 19.5 19 19.5H5Q4 19.5 4 18.5V7.5Q4 6.5 5 6.5Z M4 10.5H20 M8.5 4V7 M15.5 4V7 M8.5 14H8.6 M12 14H12.1 M15.5 14H15.6 M8.5 17H8.6 M12 17H12.1")
+  iconPath("M5 6.5H19Q20 6.5 20 7.5V18.5Q20 19.5 19 19.5H5Q4 19.5 4 18.5V7.5Q4 6.5 5 6.5Z M4 10.5H20 M8.5 4V7 M15.5 4V7 M8.5 14H8.6 M12 14H12.1 M15.5 14H15.6 M8.5 17H8.6 M12 17H12.1")
 
 pub def iconHistory(): IconSpec =
-    iconPath("M4.5 12A7.5 7.5 0 1 0 6.7 6.7L4.5 9 M4.5 4.5V9H9 M12 8V12.5L15 14")
+  iconPath("M4.5 12A7.5 7.5 0 1 0 6.7 6.7L4.5 9 M4.5 4.5V9H9 M12 8V12.5L15 14")
 
 // -- Full Built-In Icon Catalog (for Gallery & Search UIs) -------------------
 
 /// Complete list of all built-in `(name, IconSpec)` pairs (174 optical-stroke 24x24 icons).
 pub def allBuiltinIcons(): List (String, IconSpec) = [
-    // Navigation & Chevrons
-    ("chevron-left", iconChevronLeft()),
-    ("chevron-right", iconChevronRight()),
-    ("chevron-up", iconChevronUp()),
-    ("chevron-down", iconChevronDown()),
-    ("chevrons-up-down", iconChevronsUpDown()),
-    ("chevrons-down-up", iconChevronsDownUp()),
-    ("arrow-left", iconArrowLeft()),
-    ("arrow-right", iconArrowRight()),
-    ("arrow-up", iconArrowUp()),
-    ("arrow-down", iconArrowDown()),
-    ("arrow-up-right", iconArrowUpRight()),
-    ("external-link", iconExternalLink()),
-    ("home", iconHome()),
-    ("compass", iconCompass()),
-    ("map", iconMap()),
-    ("map-pin", iconMapPin()),
-    ("globe", iconGlobe()),
-    ("layout-grid", iconLayoutGrid()),
-    ("layout-list", iconLayoutList()),
-    ("layout-dashboard", iconLayoutDashboard()),
-    ("columns", iconColumns()),
-    ("rows", iconRows()),
-    ("panel-right", iconPanelRight()),
-    ("maximize", iconMaximize()),
-    ("minimize", iconMinimize()),
-    ("move", iconMove()),
-    // Actions & Controls
-    ("plus", iconPlus()),
-    ("minus", iconMinus()),
-    ("close", iconClose()),
-    ("check", iconCheck()),
-    ("search", iconSearch()),
-    ("filter", iconFilter()),
-    ("menu", iconMenu()),
-    ("more-horizontal", iconMoreHorizontal()),
-    ("more-vertical", iconMoreVertical()),
-    ("refresh", iconRefresh()),
-    ("send", iconSend()),
-    ("stop", iconStop()),
-    ("play", iconPlay()),
-    ("pause", iconPause()),
-    ("plus-circle", iconPlusCircle()),
-    ("minus-circle", iconMinusCircle()),
-    ("x-circle", iconXCircle()),
-    ("undo", iconUndo()),
-    ("redo", iconRedo()),
-    ("rotate-ccw", iconRotateCcw()),
-    ("rotate-cw", iconRotateCw()),
-    ("zoom-in", iconZoomIn()),
-    ("zoom-out", iconZoomOut()),
-    ("sliders", iconSliders()),
-    // Editing & Typography
-    ("copy", iconCopy()),
-    ("edit", iconEdit()),
-    ("trash", iconTrash()),
-    ("paperclip", iconPaperclip()),
-    ("bold", iconBold()),
-    ("italic", iconItalic()),
-    ("underline", iconUnderline()),
-    ("strikethrough", iconStrikethrough()),
-    ("align-left", iconAlignLeft()),
-    ("align-center", iconAlignCenter()),
-    ("align-right", iconAlignRight()),
-    ("list", iconList()),
-    ("list-ordered", iconListOrdered()),
-    ("check-square", iconCheckSquare()),
-    ("quote", iconQuote()),
-    ("type", iconType()),
-    ("highlighter", iconHighlighter()),
-    ("scissors", iconScissors()),
-    // Files, Storage & Containers
-    ("file", iconFile()),
-    ("folder", iconFolder()),
-    ("download", iconDownload()),
-    ("upload", iconUpload()),
-    ("image", iconImage()),
-    ("link", iconLink()),
-    ("file-text", iconFileText()),
-    ("file-code", iconFileCode()),
-    ("file-plus", iconFilePlus()),
-    ("folder-open", iconFolderOpen()),
-    ("folder-plus", iconFolderPlus()),
-    ("clipboard", iconClipboard()),
-    ("save", iconSave()),
-    ("hard-drive", iconHardDrive()),
-    ("database", iconDatabase()),
-    ("layers", iconLayers()),
-    ("box", iconBox()),
-    ("package", iconPackage()),
-    // Communication & Social
-    ("message", iconMessage()),
-    ("mail", iconMail()),
-    ("mail-open", iconMailOpen()),
-    ("inbox", iconInbox()),
-    ("message-square", iconMessageSquare()),
-    ("phone", iconPhone()),
-    ("video", iconVideo()),
-    ("share", iconShare()),
-    ("at-sign", iconAtSign()),
-    ("hash", iconHash()),
-    ("bookmark", iconBookmark()),
-    // Dev, Terminal & Git
-    ("code", iconCode()),
-    ("terminal", iconTerminal()),
-    ("git-branch", iconGitBranch()),
-    ("git-commit", iconGitCommit()),
-    ("git-merge", iconGitMerge()),
-    ("git-pull-request", iconGitPullRequest()),
-    ("bug", iconBug()),
-    ("cpu", iconCpu()),
-    ("command", iconCommand()),
-    ("braces", iconBraces()),
-    ("brackets", iconBrackets()),
-    ("webhook", iconWebhook()),
-    // Data & Charts
-    ("bar-chart", iconBarChart()),
-    ("bar-chart-2", iconBarChart2()),
-    ("line-chart", iconLineChart()),
-    ("pie-chart", iconPieChart()),
-    ("trending-up", iconTrendingUp()),
-    ("trending-down", iconTrendingDown()),
-    ("activity", iconActivity()),
-    ("table", iconTable()),
-    // Media, Audio & Video
-    ("volume", iconVolume()),
-    ("volume-mute", iconVolumeMute()),
-    ("mic", iconMic()),
-    ("mic-off", iconMicOff()),
-    ("headphones", iconHeadphones()),
-    ("camera", iconCamera()),
-    ("skip-back", iconSkipBack()),
-    ("skip-forward", iconSkipForward()),
-    ("repeat", iconRepeat()),
-    ("shuffle", iconShuffle()),
-    // Users & Organizations
-    ("user", iconUser()),
-    ("user-plus", iconUserPlus()),
-    ("user-minus", iconUserMinus()),
-    ("user-check", iconUserCheck()),
-    ("users", iconUsers()),
-    ("building", iconBuilding()),
-    // Security, Locks & Keys
-    ("lock", iconLock()),
-    ("unlock", iconUnlock()),
-    ("key", iconKey()),
-    ("shield", iconShield()),
-    ("shield-check", iconShieldCheck()),
-    ("shield-alert", iconShieldAlert()),
-    ("fingerprint", iconFingerprint()),
-    ("log-out", iconLogOut()),
-    // App Chrome, Theme & Status
-    ("settings", iconSettings()),
-    ("bell", iconBell()),
-    ("sun", iconSun()),
-    ("moon", iconMoon()),
-    ("sparkles", iconSparkles()),
-    ("info", iconInfo()),
-    ("alert-circle", iconAlertCircle()),
-    ("check-circle", iconCheckCircle()),
-    ("sidebar", iconSidebar()),
-    ("archive", iconArchive()),
-    ("pin", iconPin()),
-    ("eye", iconEye()),
-    ("eye-off", iconEyeOff()),
-    ("alert-triangle", iconAlertTriangle()),
-    ("help-circle", iconHelpCircle()),
-    ("ban", iconBan()),
-    ("flag", iconFlag()),
-    ("star", iconStar()),
-    ("heart", iconHeart()),
-    ("tag", iconTag()),
-    // Devices, Network & Cloud
-    ("wifi", iconWifi()),
-    ("wifi-off", iconWifiOff()),
-    ("cloud", iconCloud()),
-    ("cloud-upload", iconCloudUpload()),
-    ("cloud-download", iconCloudDownload()),
-    ("server", iconServer()),
-    ("monitor", iconMonitor()),
-    ("smartphone", iconSmartphone()),
-    // Time & Calendar
-    ("clock", iconClock()),
-    ("calendar", iconCalendar()),
-    ("timer", iconTimer()),
-    ("hourglass", iconHourglass()),
-    ("calendar-days", iconCalendarDays()),
-    ("history", iconHistory()),
+  // Navigation & Chevrons
+  ("chevron-left", iconChevronLeft()),
+  ("chevron-right", iconChevronRight()),
+  ("chevron-up", iconChevronUp()),
+  ("chevron-down", iconChevronDown()),
+  ("chevrons-up-down", iconChevronsUpDown()),
+  ("chevrons-down-up", iconChevronsDownUp()),
+  ("arrow-left", iconArrowLeft()),
+  ("arrow-right", iconArrowRight()),
+  ("arrow-up", iconArrowUp()),
+  ("arrow-down", iconArrowDown()),
+  ("arrow-up-right", iconArrowUpRight()),
+  ("external-link", iconExternalLink()),
+  ("home", iconHome()),
+  ("compass", iconCompass()),
+  ("map", iconMap()),
+  ("map-pin", iconMapPin()),
+  ("globe", iconGlobe()),
+  ("layout-grid", iconLayoutGrid()),
+  ("layout-list", iconLayoutList()),
+  ("layout-dashboard", iconLayoutDashboard()),
+  ("columns", iconColumns()),
+  ("rows", iconRows()),
+  ("panel-right", iconPanelRight()),
+  ("maximize", iconMaximize()),
+  ("minimize", iconMinimize()),
+  ("move", iconMove()),
+  // Actions & Controls
+  ("plus", iconPlus()),
+  ("minus", iconMinus()),
+  ("close", iconClose()),
+  ("check", iconCheck()),
+  ("search", iconSearch()),
+  ("filter", iconFilter()),
+  ("menu", iconMenu()),
+  ("more-horizontal", iconMoreHorizontal()),
+  ("more-vertical", iconMoreVertical()),
+  ("refresh", iconRefresh()),
+  ("send", iconSend()),
+  ("stop", iconStop()),
+  ("play", iconPlay()),
+  ("pause", iconPause()),
+  ("plus-circle", iconPlusCircle()),
+  ("minus-circle", iconMinusCircle()),
+  ("x-circle", iconXCircle()),
+  ("undo", iconUndo()),
+  ("redo", iconRedo()),
+  ("rotate-ccw", iconRotateCcw()),
+  ("rotate-cw", iconRotateCw()),
+  ("zoom-in", iconZoomIn()),
+  ("zoom-out", iconZoomOut()),
+  ("sliders", iconSliders()),
+  // Editing & Typography
+  ("copy", iconCopy()),
+  ("edit", iconEdit()),
+  ("trash", iconTrash()),
+  ("paperclip", iconPaperclip()),
+  ("bold", iconBold()),
+  ("italic", iconItalic()),
+  ("underline", iconUnderline()),
+  ("strikethrough", iconStrikethrough()),
+  ("align-left", iconAlignLeft()),
+  ("align-center", iconAlignCenter()),
+  ("align-right", iconAlignRight()),
+  ("list", iconList()),
+  ("list-ordered", iconListOrdered()),
+  ("check-square", iconCheckSquare()),
+  ("quote", iconQuote()),
+  ("type", iconType()),
+  ("highlighter", iconHighlighter()),
+  ("scissors", iconScissors()),
+  // Files, Storage & Containers
+  ("file", iconFile()),
+  ("folder", iconFolder()),
+  ("download", iconDownload()),
+  ("upload", iconUpload()),
+  ("image", iconImage()),
+  ("link", iconLink()),
+  ("file-text", iconFileText()),
+  ("file-code", iconFileCode()),
+  ("file-plus", iconFilePlus()),
+  ("folder-open", iconFolderOpen()),
+  ("folder-plus", iconFolderPlus()),
+  ("clipboard", iconClipboard()),
+  ("save", iconSave()),
+  ("hard-drive", iconHardDrive()),
+  ("database", iconDatabase()),
+  ("layers", iconLayers()),
+  ("box", iconBox()),
+  ("package", iconPackage()),
+  // Communication & Social
+  ("message", iconMessage()),
+  ("mail", iconMail()),
+  ("mail-open", iconMailOpen()),
+  ("inbox", iconInbox()),
+  ("message-square", iconMessageSquare()),
+  ("phone", iconPhone()),
+  ("video", iconVideo()),
+  ("share", iconShare()),
+  ("at-sign", iconAtSign()),
+  ("hash", iconHash()),
+  ("bookmark", iconBookmark()),
+  // Dev, Terminal & Git
+  ("code", iconCode()),
+  ("terminal", iconTerminal()),
+  ("git-branch", iconGitBranch()),
+  ("git-commit", iconGitCommit()),
+  ("git-merge", iconGitMerge()),
+  ("git-pull-request", iconGitPullRequest()),
+  ("bug", iconBug()),
+  ("cpu", iconCpu()),
+  ("command", iconCommand()),
+  ("braces", iconBraces()),
+  ("brackets", iconBrackets()),
+  ("webhook", iconWebhook()),
+  // Data & Charts
+  ("bar-chart", iconBarChart()),
+  ("bar-chart-2", iconBarChart2()),
+  ("line-chart", iconLineChart()),
+  ("pie-chart", iconPieChart()),
+  ("trending-up", iconTrendingUp()),
+  ("trending-down", iconTrendingDown()),
+  ("activity", iconActivity()),
+  ("table", iconTable()),
+  // Media, Audio & Video
+  ("volume", iconVolume()),
+  ("volume-mute", iconVolumeMute()),
+  ("mic", iconMic()),
+  ("mic-off", iconMicOff()),
+  ("headphones", iconHeadphones()),
+  ("camera", iconCamera()),
+  ("skip-back", iconSkipBack()),
+  ("skip-forward", iconSkipForward()),
+  ("repeat", iconRepeat()),
+  ("shuffle", iconShuffle()),
+  // Users & Organizations
+  ("user", iconUser()),
+  ("user-plus", iconUserPlus()),
+  ("user-minus", iconUserMinus()),
+  ("user-check", iconUserCheck()),
+  ("users", iconUsers()),
+  ("building", iconBuilding()),
+  // Security, Locks & Keys
+  ("lock", iconLock()),
+  ("unlock", iconUnlock()),
+  ("key", iconKey()),
+  ("shield", iconShield()),
+  ("shield-check", iconShieldCheck()),
+  ("shield-alert", iconShieldAlert()),
+  ("fingerprint", iconFingerprint()),
+  ("log-out", iconLogOut()),
+  // App Chrome, Theme & Status
+  ("settings", iconSettings()),
+  ("bell", iconBell()),
+  ("sun", iconSun()),
+  ("moon", iconMoon()),
+  ("sparkles", iconSparkles()),
+  ("info", iconInfo()),
+  ("alert-circle", iconAlertCircle()),
+  ("check-circle", iconCheckCircle()),
+  ("sidebar", iconSidebar()),
+  ("archive", iconArchive()),
+  ("pin", iconPin()),
+  ("eye", iconEye()),
+  ("eye-off", iconEyeOff()),
+  ("alert-triangle", iconAlertTriangle()),
+  ("help-circle", iconHelpCircle()),
+  ("ban", iconBan()),
+  ("flag", iconFlag()),
+  ("star", iconStar()),
+  ("heart", iconHeart()),
+  ("tag", iconTag()),
+  // Devices, Network & Cloud
+  ("wifi", iconWifi()),
+  ("wifi-off", iconWifiOff()),
+  ("cloud", iconCloud()),
+  ("cloud-upload", iconCloudUpload()),
+  ("cloud-download", iconCloudDownload()),
+  ("server", iconServer()),
+  ("monitor", iconMonitor()),
+  ("smartphone", iconSmartphone()),
+  // Time & Calendar
+  ("clock", iconClock()),
+  ("calendar", iconCalendar()),
+  ("timer", iconTimer()),
+  ("hourglass", iconHourglass()),
+  ("calendar-days", iconCalendarDays()),
+  ("history", iconHistory()),
 ]
 
 /// Minimalist architectural Carafe brand mark: geometric pour-over vessel silhouette
 /// with flared pouring rim, tapered neck, flat grounded base, and crisp liquid meniscus line.
 /// Designed to remain razor-sharp at `16px–24px` (zero gradients, single uniform optical stroke).
 pub def iconCarafe(): IconSpec =
-    withStrokeWidth(
-        iconPath("M8 4H16 M8 4L10 9.4C10.2 10 10.1 10.7 9.7 11.2L5.7 16.8C4.8 18.1 5.7 20 7.3 20H16.7C18.3 20 19.2 18.1 18.3 16.8L14.3 11.2C13.9 10.7 13.8 10 14 9.4L16 4 M7.1 15.2H16.9"),
-        1.75
-    )
+  withStrokeWidth(
+    iconPath("M8 4H16 M8 4L10 9.4C10.2 10 10.1 10.7 9.7 11.2L5.7 16.8C4.8 18.1 5.7 20 7.3 20H16.7C18.3 20 19.2 18.1 18.3 16.8L14.3 11.2C13.9 10.7 13.8 10 14 9.4L16 4 M7.1 15.2H16.9"),
+    1.75
+  )

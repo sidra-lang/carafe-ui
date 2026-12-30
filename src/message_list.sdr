@@ -20,12 +20,12 @@ use carafe.list.{VirtualListSpec, VirtualListController, virtualListController, 
 use carafe.tree.{TreeNode, nodeEnsureOwner}
 use carafe.dsl.{Build, empty, stack, row, text, when}
 use carafe.view.{
-    View, ScrollController, scrollController, scrollSnapshot, scrollToBottom,
-    withNode,
-    fill, height, padXY, padTRBL, gap,
-    alignMid, alignEnd, justifyEnd, pointerPassThrough,
-    bg, hoverBg, border, radius, shadows,
-    size, weight, tabularNums, maxLines, ink, cursor, onClick, ariaLabel, testId
+  View, ScrollController, scrollController, scrollSnapshot, scrollToBottom,
+  withNode,
+  fill, height, padXY, padTRBL, gap,
+  alignMid, alignEnd, justifyEnd, pointerPassThrough,
+  bg, hoverBg, border, radius, shadows,
+  size, weight, tabularNums, maxLines, ink, cursor, onClick, ariaLabel, testId
 }
 use carafe_ui.theme.{T, useTheme}
 use carafe_ui.icon.{icon, iconSize, iconArrowDown}
@@ -36,46 +36,46 @@ use carafe_ui.icon.{icon, iconSize, iconArrowDown}
 
 /// Integer-pixel check for whether a scroll container is resting at the bottom within `threshold`.
 pub verified def scrollAtBottomInt(scrollY: Int, contentH: Int, viewportH: Int, threshold: Int): Bool
-    requires scrollY >= 0 && contentH >= 0 && viewportH >= 0 && threshold >= 0
-        && contentH <= 100000000 && viewportH <= 100000000 && threshold <= 1000000
-    ensures at -> (
-        (contentH <= viewportH ==> at)
-        && (contentH > viewportH ==> (at <==> (contentH - viewportH - scrollY <= threshold)))
-    )
+  requires scrollY >= 0 && contentH >= 0 && viewportH >= 0 && threshold >= 0
+  && contentH <= 100000000 && viewportH <= 100000000 && threshold <= 1000000
+  ensures at -> (
+    (contentH <= viewportH ==> at)
+    && (contentH > viewportH ==> (at <==> (contentH - viewportH - scrollY <= threshold)))
+  )
 = if (contentH <= viewportH) true
-  else (contentH - viewportH - scrollY <= threshold)
+else (contentH - viewportH - scrollY <= threshold)
 
 /// Pure state transition when the user/layout scrolls:
 /// reaching the bottom pins and clears unread; scrolling away unpins and preserves unread.
 pub verified def bottomAnchorOnScroll(pinned: Bool, unread: Int, atBottom: Bool): (Bool, Int)
-    requires unread >= 0
-    ensures res -> {
-        let (nextPinned, nextUnread) = res;
-        nextUnread >= 0
-        && (atBottom ==> (nextPinned && nextUnread == 0))
-        && (!atBottom ==> (!nextPinned && nextUnread == unread))
-    }
+  requires unread >= 0
+  ensures res -> {
+    let (nextPinned, nextUnread) = res;
+    nextUnread >= 0
+      && (atBottom ==> (nextPinned && nextUnread == 0))
+      && (!atBottom ==> (!nextPinned && nextUnread == unread))
+  }
 = if (atBottom) (true, 0) else (false, unread)
 
 /// Pure state transition when `added` new items are appended to the stream:
 /// pinned stays pinned with 0 unread; unpinned stays unpinned and increments unread by `added`.
 pub verified def bottomAnchorOnAppend(pinned: Bool, unread: Int, added: Int): (Bool, Int)
-    requires unread >= 0 && added >= 0 && unread <= 100000000 && added <= 1000000
-    ensures res -> {
-        let (nextPinned, nextUnread) = res;
-        nextPinned == pinned
-        && nextUnread >= 0
-        && (pinned ==> nextUnread == 0)
-        && (!pinned ==> nextUnread == unread + added)
-    }
+  requires unread >= 0 && added >= 0 && unread <= 100000000 && added <= 1000000
+  ensures res -> {
+    let (nextPinned, nextUnread) = res;
+    nextPinned == pinned
+      && nextUnread >= 0
+      && (pinned ==> nextUnread == 0)
+      && (!pinned ==> nextUnread == unread + added)
+  }
 = if (pinned) (true, 0) else (false, unread + added)
 
 /// Pure state transition when jumping back to the bottom.
 pub verified def bottomAnchorJumpToBottom(): (Bool, Int)
-    ensures res -> {
-        let (nextPinned, nextUnread) = res;
-        nextPinned && nextUnread == 0
-    }
+  ensures res -> {
+    let (nextPinned, nextUnread) = res;
+    nextPinned && nextUnread == 0
+  }
 = (true, 0)
 
 // ============================================================================
@@ -84,20 +84,20 @@ pub verified def bottomAnchorJumpToBottom(): (Bool, Int)
 
 /// Controller tracking scroll position, bottom-anchor pin state, and unread count for `messageList`.
 pub data MessageListController k {
-    scroll: ScrollController,
-    list: VirtualListController k,
-    pinnedSig: Signal Bool,
-    unreadSig: Signal Int,
-    thresholdPx: Float,
+  scroll: ScrollController,
+  list: VirtualListController k,
+  pinnedSig: Signal Bool,
+  unreadSig: Signal Int,
+  thresholdPx: Float,
 }
 
 /// Create a fresh `MessageListController` pinned to the bottom.
 pub def messageListController(): MessageListController k = MessageListController {
-    scroll: scrollController(),
-    list: virtualListController(),
-    pinnedSig: signal(true),
-    unreadSig: signal(0),
-    thresholdPx: 48.0,
+  scroll: scrollController(),
+  list: virtualListController(),
+  pinnedSig: signal(true),
+  unreadSig: signal(0),
+  thresholdPx: 48.0,
 }
 
 /// Whether the message list is currently pinned to the bottom.
@@ -108,31 +108,31 @@ pub def msgUnreadCount(ctrl: MessageListController k): Int = get(ctrl.unreadSig)
 
 /// Pin the stream and scroll immediately to the bottom.
 pub def msgJumpToBottom(ctrl: MessageListController k): Void = {
-    let (p, u) = bottomAnchorJumpToBottom();
-    let _ = setEq(ctrl.pinnedSig, p);
-    let _ = setEq(ctrl.unreadSig, u);
-    scrollToBottom(ctrl.scroll)
+  let (p, u) = bottomAnchorJumpToBottom();
+  let _ = setEq(ctrl.pinnedSig, p);
+  let _ = setEq(ctrl.unreadSig, u);
+  scrollToBottom(ctrl.scroll)
 }
 
 /// Notify the controller that `added` items were appended; auto-scrolls when pinned.
 pub def msgNotifyAppended(ctrl: MessageListController k, added: Int): Void = {
-    let safeAdd = if (added < 0) 0 else if (added > 1000000) 1000000 else added;
-    let curUnread = peek(ctrl.unreadSig);
-    let safeUnread = if (curUnread < 0) 0 else if (curUnread > 100000000) 100000000 else curUnread;
-    let (nextPinned, nextUnread) = bottomAnchorOnAppend(peek(ctrl.pinnedSig), safeUnread, safeAdd);
-    let _ = setEq(ctrl.pinnedSig, nextPinned);
-    let _ = setEq(ctrl.unreadSig, nextUnread);
-    if (nextPinned) {
-        scrollToBottom(ctrl.scroll)
-    }
+  let safeAdd = if (added < 0) 0 else if (added > 1000000) 1000000 else added;
+  let curUnread = peek(ctrl.unreadSig);
+  let safeUnread = if (curUnread < 0) 0 else if (curUnread > 100000000) 100000000 else curUnread;
+  let (nextPinned, nextUnread) = bottomAnchorOnAppend(peek(ctrl.pinnedSig), safeUnread, safeAdd);
+  let _ = setEq(ctrl.pinnedSig, nextPinned);
+  let _ = setEq(ctrl.unreadSig, nextUnread);
+  if (nextPinned) {
+    scrollToBottom(ctrl.scroll)
+  }
 }
 
 def clampNonNegInt(v: Float, maxV: Int): Int =
-    if (v <= 0.0) 0
-    else {
-        let i = floatToInt(v);
-        if (i < 0) 0 else if (i > maxV) maxV else i
-    }
+  if (v <= 0.0) 0
+  else {
+    let i = floatToInt(v);
+    if (i < 0) 0 else if (i > maxV) maxV else i
+  }
 
 // ============================================================================
 // Virtualized Bottom-Anchored Message List View
@@ -140,94 +140,94 @@ def clampNonNegInt(v: Float, maxV: Int): Int =
 
 /// Render a virtualized bottom-anchored message stream with automatic stick-to-bottom,
 /// user-scroll unpin, and a floating "Latest / ↓ N new" pill button when unpinned.
-pub def (Live s (List a), Eq a, Eq k, Hash k) => messageListWithController(
-    ctrl: MessageListController k,
-    items: s,
-    keyFn: a -> k,
-    spec: VirtualListSpec a,
-    renderItem: Signal a -> View / {Build, Env},
-    showJumpPill: Bool,
-    tid: String
-): View / {Build, Env} = {
-    let effSpec = VirtualListSpec { ..spec, controller: Some(ctrl.scroll), anchorBottom: true };
-    let vlist0 = virtualListWithController(items, keyFn, effSpec, ctrl.list, renderItem) |> fill;
-    let prevCount = cell len(liveReadPeek(items));
-    let scroller = withNode(vlist0, (n: TreeNode) -> withOwner(nodeEnsureOwner(n), () -> {
-        // Track user scroll position -> pin/unpin state transitions.
-        let snapSig = scrollSnapshot(ctrl.scroll);
-        bindLive(snapSig, (snap: ScrollSnapshot) -> {
-            let atBot = scrollAtBottomInt(
-                clampNonNegInt(snap.offsetY, 100000000),
-                clampNonNegInt(snap.maxY, 100000000),
-                0,
-                clampNonNegInt(maxFloat(0.0, ctrl.thresholdPx), 1000000)
-            );
-            let curUnread = peek(ctrl.unreadSig);
-            let safeUnread = if (curUnread < 0) 0 else curUnread;
-            let (nextPinned, nextUnread) = bottomAnchorOnScroll(peek(ctrl.pinnedSig), safeUnread, atBot);
-            let _ = setEq(ctrl.pinnedSig, nextPinned);
-            let _ = setEq(ctrl.unreadSig, nextUnread);
-            ()
-        });
-        // Auto-follow bottom on appended items while pinned; accumulate unread when unpinned.
-        bindLive(items, list -> {
-            let nextLen = len(list);
-            let delta = nextLen - @prevCount;
-            prevCount <- nextLen;
-            if (delta > 0) {
-                msgNotifyAppended(ctrl, delta)
-            }
+pub def (Live s(List a), Eq a, Eq k, Hash k) => messageListWithController(
+  ctrl: MessageListController k,
+  items: s,
+  keyFn: a -> k,
+  spec: VirtualListSpec a,
+  renderItem: Signal a -> View / { Build, Env },
+  showJumpPill: Bool,
+  tid: String
+): View / { Build, Env } = {
+  let effSpec = VirtualListSpec { ..spec, controller: Some(ctrl.scroll), anchorBottom: true };
+  let vlist0 = virtualListWithController(items, keyFn, effSpec, ctrl.list, renderItem) |> fill;
+  let prevCount = cell len(liveReadPeek(items));
+  let scroller = withNode(vlist0, (n: TreeNode) -> withOwner(nodeEnsureOwner(n), () -> {
+    // Track user scroll position -> pin/unpin state transitions.
+    let snapSig = scrollSnapshot(ctrl.scroll);
+    bindLive(snapSig, (snap: ScrollSnapshot) -> {
+      let atBot = scrollAtBottomInt(
+        clampNonNegInt(snap.offsetY, 100000000),
+        clampNonNegInt(snap.maxY, 100000000),
+        0,
+        clampNonNegInt(maxFloat(0.0, ctrl.thresholdPx), 1000000)
+      );
+      let curUnread = peek(ctrl.unreadSig);
+      let safeUnread = if (curUnread < 0) 0 else curUnread;
+      let (nextPinned, nextUnread) = bottomAnchorOnScroll(peek(ctrl.pinnedSig), safeUnread, atBot);
+      let _ = setEq(ctrl.pinnedSig, nextPinned);
+      let _ = setEq(ctrl.unreadSig, nextUnread);
+      ()
+    });
+    // Auto-follow bottom on appended items while pinned; accumulate unread when unpinned.
+    bindLive(items, list -> {
+      let nextLen = len(list);
+      let delta = nextLen - @prevCount;
+      prevCount <- nextLen;
+      if (delta > 0) {
+        msgNotifyAppended(ctrl, delta)
+      }
+    })
+  }));
+
+  let pill = if (showJumpPill) {
+    when(() -> !(get(ctrl.pinnedSig)), () ->
+      row([
+        icon(iconArrowDown()) |> iconSize(13.0) |> ink(T.ink),
+        text(() -> {
+          let u = get(ctrl.unreadSig);
+          if (u > 0) intToStr(u) + " new" else "Latest"
         })
-    }));
+        |> maxLines(1)
+        |> size(T.fontXs)
+        |> weight(500)
+        |> tabularNums
+        |> ink(T.ink),
+      ])
+      |> height(28.0)
+      |> padXY(11.0, 0.0)
+      |> gap(5.0)
+      |> alignMid
+      |> bg(() -> (useTheme()).floating.panelBg)
+      |> hoverBg(T.surfaceHover)
+      |> border(1.0, () -> (useTheme()).floating.panelBorder)
+      |> radius(T.radiusPill)
+      |> shadows(() -> (useTheme()).floating.panelShadows)
+      |> cursor(CursorPointer)
+      |> ariaLabel("Jump to latest")
+      |> onClick(() -> msgJumpToBottom(ctrl))
+      |> testId(tid + "-jump-bottom")
+    )
+  } else empty();
 
-    let pill = if (showJumpPill) {
-        when(() -> !(get(ctrl.pinnedSig)), () ->
-            row([
-                icon(iconArrowDown()) |> iconSize(13.0) |> ink(T.ink),
-                text(() -> {
-                    let u = get(ctrl.unreadSig);
-                    if (u > 0) intToStr(u) + " new" else "Latest"
-                })
-                    |> maxLines(1)
-                    |> size(T.fontXs)
-                    |> weight(500)
-                    |> tabularNums
-                    |> ink(T.ink),
-            ])
-                |> height(28.0)
-                |> padXY(11.0, 0.0)
-                |> gap(5.0)
-                |> alignMid
-                |> bg(() -> (useTheme()).floating.panelBg)
-                |> hoverBg(T.surfaceHover)
-                |> border(1.0, () -> (useTheme()).floating.panelBorder)
-                |> radius(T.radiusPill)
-                |> shadows(() -> (useTheme()).floating.panelShadows)
-                |> cursor(CursorPointer)
-                |> ariaLabel("Jump to latest")
-                |> onClick(() -> msgJumpToBottom(ctrl))
-                |> testId(tid + "-jump-bottom")
-        )
-    } else empty();
+  let overlay = row([pill])
+    |> fill
+    |> alignEnd
+    |> justifyEnd
+    |> padTRBL(0.0, 14.0, 12.0, 14.0)
+    |> pointerPassThrough;
 
-    let overlay = row([pill])
-        |> fill
-        |> alignEnd
-        |> justifyEnd
-        |> padTRBL(0.0, 14.0, 12.0, 14.0)
-        |> pointerPassThrough;
-
-    let root = stack([scroller, overlay]) |> fill;
-    if (strLen(tid) > 0) root |> testId(tid) else root
+  let root = stack([scroller, overlay]) |> fill;
+  if (strLen(tid) > 0) root |> testId(tid) else root
 }
 
-def (Live s (List a)) => liveReadPeek(src: s): List a = carafe.signal.untracked(() -> carafe.signal.liveRead(src))
+def (Live s(List a)) => liveReadPeek(src: s): List a = carafe.signal.untracked(() -> carafe.signal.liveRead(src))
 
 /// Convenience wrapper creating an internal `MessageListController` with the jump-to-bottom pill enabled.
-pub def (Live s (List a), Eq a, Eq k, Hash k) => messageList(
-    items: s,
-    keyFn: a -> k,
-    spec: VirtualListSpec a,
-    renderItem: Signal a -> View / {Build, Env}
-): View / {Build, Env} =
-    messageListWithController(messageListController(), items, keyFn, spec, renderItem, true, "ui-message-list")
+pub def (Live s(List a), Eq a, Eq k, Hash k) => messageList(
+  items: s,
+  keyFn: a -> k,
+  spec: VirtualListSpec a,
+  renderItem: Signal a -> View / { Build, Env }
+): View / { Build, Env } =
+  messageListWithController(messageListController(), items, keyFn, spec, renderItem, true, "ui-message-list")

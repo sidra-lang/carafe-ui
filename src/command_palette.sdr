@@ -21,29 +21,29 @@ use carafe.reactive.Env
 use carafe.signal.{Signal, signal, get, peek, setEq}
 use carafe.overlay.{ModalSpec, modalSpec, modal}
 use carafe.tree.{
-    UiTree, TreeNode, treeGet, nodeChildCount, nodeChildAt, nodeIsTextInput,
-    setNodeFocusable, setNodeOnKeyDown, setTreeFocusedId
+  UiTree, TreeNode, treeGet, nodeChildCount, nodeChildAt, nodeIsTextInput,
+  setNodeFocusable, setNodeOnKeyDown, setTreeFocusedId
 }
 use carafe.view.{
-    View, focusController, focusInput, withNode,
-    fillW, growW, minWidth, minHeight, maxHeight,
-    pad, padXY, padTRBL, gap, alignMid, alignStretch, justifyMid,
-    bg, hoverBg, borderTRBL, radius, opacity,
-    size, weight, maxLines, ink, cursor, ariaLabel,
-    onClick, onHover, onKey, testId
+  View, focusController, focusInput, withNode,
+  fillW, growW, minWidth, minHeight, maxHeight,
+  pad, padXY, padTRBL, gap, alignMid, alignStretch, justifyMid,
+  bg, hoverBg, borderTRBL, radius, opacity,
+  size, weight, maxLines, ink, cursor, ariaLabel,
+  onClick, onHover, onKey, testId
 }
 use carafe.dsl.{Build, empty, col, row, scrollBox, text, switchView, buildList, emit}
 use carafe_ui.theme.{T, FieldPlain, tok, concentricRadius}
 use carafe_ui.icon.{IconSpec, icon, iconSize, iconSearch}
 use carafe_ui.a11y.{
-    RovingForward, RovingVertical, RovingWrap, RovingClamp,
-    rovingClampIndex, rovingFindEnabled, rovingHandleKey, rovingController, rovingSetEnabledFn, rovingSetCount,
-    rovingSetActive, rovingActiveIndex, ariaRole, ariaSelected
+  RovingForward, RovingVertical, RovingWrap, RovingClamp,
+  rovingClampIndex, rovingFindEnabled, rovingHandleKey, rovingController, rovingSetEnabledFn, rovingSetCount,
+  rovingSetActive, rovingActiveIndex, ariaRole, ariaSelected
 }
 use carafe_ui.overlay.installCarafeThemeBridge
 use carafe_ui.select.selectContainsFold
 use carafe_ui.ui.{
-    IntoView, intoView, textField, fieldStyle, fieldInputTestId, fieldFocus, fieldSubmitOnEnter, kbd
+  IntoView, intoView, textField, fieldStyle, fieldInputTestId, fieldFocus, fieldSubmitOnEnter, kbd
 }
 
 // ============================================================================
@@ -52,36 +52,36 @@ use carafe_ui.ui.{
 
 /// Single executable entry in a `CommandPalette`.
 pub data CommandItem {
-    cmdId: String,
-    cmdLabel: String,
-    cmdGroup: String,
-    cmdSubtitle: String,
-    cmdKeywords: String,
-    cmdShortcut: String,
-    cmdIconSpec: Option IconSpec,
-    cmdDisabled: Bool,
-    cmdTid: String,
-    cmdOnRun: () -> Void,
+  cmdId: String,
+  cmdLabel: String,
+  cmdGroup: String,
+  cmdSubtitle: String,
+  cmdKeywords: String,
+  cmdShortcut: String,
+  cmdIconSpec: Option IconSpec,
+  cmdDisabled: Bool,
+  cmdTid: String,
+  cmdOnRun: () -> Void,
 }
 
 /// Flattened display entry inside the palette list (header or indexed interactive command).
 pub data PaletteEntry {
-    PaletteHeader(String),
-    PaletteCommand(CommandItem, Int),
+  PaletteHeader(String),
+  PaletteCommand(CommandItem, Int),
 }
 
 /// Construct an enabled `CommandItem`.
 pub def commandItem(id: String, label: String, onRun: () -> Void): CommandItem = CommandItem {
-    cmdId: id,
-    cmdLabel: label,
-    cmdGroup: "",
-    cmdSubtitle: "",
-    cmdKeywords: "",
-    cmdShortcut: "",
-    cmdIconSpec: None,
-    cmdDisabled: false,
-    cmdTid: "",
-    cmdOnRun: onRun,
+  cmdId: id,
+  cmdLabel: label,
+  cmdGroup: "",
+  cmdSubtitle: "",
+  cmdKeywords: "",
+  cmdShortcut: "",
+  cmdIconSpec: None,
+  cmdDisabled: false,
+  cmdTid: "",
+  cmdOnRun: onRun,
 }
 
 pub def cmdGroup(g: String): CommandItem -> CommandItem = c -> CommandItem { ..c, cmdGroup: g }
@@ -94,71 +94,71 @@ pub def cmdTestId(tid: String): CommandItem -> CommandItem = c -> CommandItem { 
 
 /// Clamp active command index into `[0, count - 1]`, or `-1` when `count == 0`.
 pub def paletteClampActiveIdx(idx: Int, count: Int): Int =
-    rovingClampIndex(idx, count)
+  rovingClampIndex(idx, count)
 
 /// Filter command items against `query` (case-insensitive substring match over label, subtitle, group, keywords).
 pub def filterCommandItems(items: List CommandItem, query: String): List CommandItem = {
-    if (strLen(query) == 0) items
-    else {
-        let out: Vec CommandItem = vecNew();
-        for c in items {
-            if (selectContainsFold(c.cmdLabel, query)
-                || selectContainsFold(c.cmdSubtitle, query)
-                || selectContainsFold(c.cmdGroup, query)
-                || selectContainsFold(c.cmdKeywords, query)) {
-                vecPush(out, c)
-            }
-        };
-        vecToList(out)
-    }
+  if (strLen(query) == 0) items
+  else {
+    let out: Vec CommandItem = vecNew();
+    for c in items {
+      if (selectContainsFold(c.cmdLabel, query)
+        || selectContainsFold(c.cmdSubtitle, query)
+        || selectContainsFold(c.cmdGroup, query)
+        || selectContainsFold(c.cmdKeywords, query)) {
+        vecPush(out, c)
+      }
+    };
+    vecToList(out)
+  }
 }
 
 /// Group filtered commands by contiguous `cmdGroup`, inserting `PaletteHeader` entries for non-empty groups.
 pub def buildPaletteEntries(filtered: List CommandItem): List PaletteEntry = {
-    let out: Vec PaletteEntry = vecNew();
-    let lastGroup = cell "";
-    let hasLast = cell false;
-    let idx = cell 0;
-    for c in filtered {
-        let g = c.cmdGroup;
-        if (strLen(g) > 0 && (!(@hasLast) || g != @lastGroup)) {
-            vecPush(out, PaletteHeader(g));
-            lastGroup <- g;
-            hasLast <- true
-        };
-        vecPush(out, PaletteCommand(c, @idx));
-        idx <- @idx + 1
+  let out: Vec PaletteEntry = vecNew();
+  let lastGroup = cell "";
+  let hasLast = cell false;
+  let idx = cell 0;
+  for c in filtered {
+    let g = c.cmdGroup;
+    if (strLen(g) > 0 && (!(@hasLast) || g != @lastGroup)) {
+      vecPush(out, PaletteHeader(g));
+      lastGroup <- g;
+      hasLast <- true
     };
-    vecToList(out)
+    vecPush(out, PaletteCommand(c, @idx));
+    idx <- @idx + 1
+  };
+  vecToList(out)
 }
 
 def cmdEnabledAt(items: List CommandItem, idx: Int): Bool = match lookup(items, idx) {
-    Some(c) -> !(c.cmdDisabled),
-    None -> false,
+  Some(c) -> !(c.cmdDisabled),
+  None -> false,
 }
 
 def cmdFirstEnabled(items: List CommandItem): Int =
-    match rovingFindEnabled(-1, len(items), RovingForward, RovingClamp, idx -> cmdEnabledAt(items, idx)) {
-        Some(i) -> i,
-        None -> -1,
-    }
+  match rovingFindEnabled(-1, len(items), RovingForward, RovingClamp, idx -> cmdEnabledAt(items, idx)) {
+    Some(i) -> i,
+    None -> -1,
+  }
 
 def wireInputKeyRecursive(t: UiTree, n: TreeNode, handler: (String, Bool, Bool) -> Bool): Void = {
-    if (nodeIsTextInput(n)) {
-        setNodeOnKeyDown(n, Some(handler))
+  if (nodeIsTextInput(n)) {
+    setNodeOnKeyDown(n, Some(handler))
+  };
+  let cnt = nodeChildCount(n);
+  let i = cell 0;
+  while (@i < cnt) {
+    match nodeChildAt(n, @i) {
+      Some(cid) -> match treeGet(t, cid) {
+        Some(ch) -> wireInputKeyRecursive(t, ch, handler),
+        None -> (),
+      },
+      None -> (),
     };
-    let cnt = nodeChildCount(n);
-    let i = cell 0;
-    while (@i < cnt) {
-        match nodeChildAt(n, @i) {
-            Some(cid) -> match treeGet(t, cid) {
-                Some(ch) -> wireInputKeyRecursive(t, ch, handler),
-                None -> (),
-            },
-            None -> (),
-        };
-        i <- @i + 1
-    }
+    i <- @i + 1
+  }
 }
 
 // ============================================================================
@@ -166,322 +166,322 @@ def wireInputKeyRecursive(t: UiTree, n: TreeNode, handler: (String, Bool, Bool) 
 // ============================================================================
 
 data PaletteListKey {
-    q: String,
-    loading: Bool,
-    err: String,
+  q: String,
+  loading: Bool,
+  err: String,
 } : Eq
 
 /// Pipeable builder spec for `commandPalette`.
 pub data CommandPaletteSpec {
-    openFn: () -> Bool,
-    onCloseFn: () -> Void,
-    items: List CommandItem,
-    placeholder: String,
-    emptyText: String,
-    maxW: Float,
-    maxListH: Float,
-    closeOnSelect: Bool,
-    panelTid: String,
-    backdropTid: String,
-    searchTid: String,
-    scopeBarOpt: Option (() -> View / {Build, Env}),
-    loadingFn: () -> Bool,
-    errorFn: () -> String,
-    emptyViewOpt: Option (() -> View / {Build, Env}),
-    autoFocus: Bool,
+  openFn: () -> Bool,
+  onCloseFn: () -> Void,
+  items: List CommandItem,
+  placeholder: String,
+  emptyText: String,
+  maxW: Float,
+  maxListH: Float,
+  closeOnSelect: Bool,
+  panelTid: String,
+  backdropTid: String,
+  searchTid: String,
+  scopeBarOpt: Option (() -> View / { Build, Env }),
+  loadingFn: () -> Bool,
+  errorFn: () -> String,
+  emptyViewOpt: Option (() -> View / { Build, Env }),
+  autoFocus: Bool,
 }
 
 /// Construct a `CommandPalette` bound to `open: Signal Bool`.
 pub def commandPalette(open: Signal Bool, items: List CommandItem): CommandPaletteSpec =
-    commandPaletteOn(() -> get(open), () -> { let _ = setEq(open, false); () }, items)
+  commandPaletteOn(() -> get(open), () -> { let _ = setEq(open, false); () }, items)
 
 /// Construct a controlled `CommandPalette`.
 pub def commandPaletteOn(
-    openFn: () -> Bool,
-    onClose: () -> Void,
-    items: List CommandItem
+  openFn: () -> Bool,
+  onClose: () -> Void,
+  items: List CommandItem
 ): CommandPaletteSpec = CommandPaletteSpec {
-    openFn: openFn,
-    onCloseFn: onClose,
-    items: items,
-    placeholder: "Type a command or search…",
-    emptyText: "No commands found",
-    maxW: 540.0,
-    maxListH: 340.0,
-    closeOnSelect: true,
-    panelTid: "ui-cmd-panel",
-    backdropTid: "ui-cmd-backdrop",
-    searchTid: "ui-cmd-search",
-    scopeBarOpt: None,
-    loadingFn: () -> false,
-    errorFn: () -> "",
-    emptyViewOpt: None,
-    autoFocus: true,
+  openFn: openFn,
+  onCloseFn: onClose,
+  items: items,
+  placeholder: "Type a command or search…",
+  emptyText: "No commands found",
+  maxW: 540.0,
+  maxListH: 340.0,
+  closeOnSelect: true,
+  panelTid: "ui-cmd-panel",
+  backdropTid: "ui-cmd-backdrop",
+  searchTid: "ui-cmd-search",
+  scopeBarOpt: None,
+  loadingFn: () -> false,
+  errorFn: () -> "",
+  emptyViewOpt: None,
+  autoFocus: true,
 }
 
 pub def palettePlaceholder(p: String): CommandPaletteSpec -> CommandPaletteSpec =
-    sp -> CommandPaletteSpec { ..sp, placeholder: p }
+  sp -> CommandPaletteSpec { ..sp, placeholder: p }
 
 pub def paletteEmptyText(t: String): CommandPaletteSpec -> CommandPaletteSpec =
-    sp -> CommandPaletteSpec { ..sp, emptyText: t }
+  sp -> CommandPaletteSpec { ..sp, emptyText: t }
 
 pub def paletteWidth(w: Float): CommandPaletteSpec -> CommandPaletteSpec =
-    sp -> CommandPaletteSpec { ..sp, maxW: maxFloat(320.0, w) }
+  sp -> CommandPaletteSpec { ..sp, maxW: maxFloat(320.0, w) }
 
 pub def paletteMaxHeight(h: Float): CommandPaletteSpec -> CommandPaletteSpec =
-    sp -> CommandPaletteSpec { ..sp, maxListH: maxFloat(120.0, h) }
+  sp -> CommandPaletteSpec { ..sp, maxListH: maxFloat(120.0, h) }
 
 pub def paletteCloseOnSelect(flag: Bool): CommandPaletteSpec -> CommandPaletteSpec =
-    sp -> CommandPaletteSpec { ..sp, closeOnSelect: flag }
+  sp -> CommandPaletteSpec { ..sp, closeOnSelect: flag }
 
 pub def palettePanelTestId(tid: String): CommandPaletteSpec -> CommandPaletteSpec =
-    sp -> CommandPaletteSpec { ..sp, panelTid: tid }
+  sp -> CommandPaletteSpec { ..sp, panelTid: tid }
 
 pub def paletteBackdropTestId(tid: String): CommandPaletteSpec -> CommandPaletteSpec =
-    sp -> CommandPaletteSpec { ..sp, backdropTid: tid }
+  sp -> CommandPaletteSpec { ..sp, backdropTid: tid }
 
 pub def paletteSearchTestId(tid: String): CommandPaletteSpec -> CommandPaletteSpec =
-    sp -> CommandPaletteSpec { ..sp, searchTid: tid }
+  sp -> CommandPaletteSpec { ..sp, searchTid: tid }
 
 /// Attach an optional top scope filter bar slot (e.g. `All / Tasks / Topics / Commands`).
-pub def paletteScopeBar(render: () -> View / {Build, Env}): CommandPaletteSpec -> CommandPaletteSpec =
-    sp -> CommandPaletteSpec { ..sp, scopeBarOpt: Some(render) }
+pub def paletteScopeBar(render: () -> View / { Build, Env }): CommandPaletteSpec -> CommandPaletteSpec =
+  sp -> CommandPaletteSpec { ..sp, scopeBarOpt: Some(render) }
 
 /// Drive an async loading state row inside the palette body.
 pub def paletteLoading(f: () -> Bool): CommandPaletteSpec -> CommandPaletteSpec =
-    sp -> CommandPaletteSpec { ..sp, loadingFn: f }
+  sp -> CommandPaletteSpec { ..sp, loadingFn: f }
 
 /// Drive an optional error state message inside the palette body.
 pub def paletteError(f: () -> String): CommandPaletteSpec -> CommandPaletteSpec =
-    sp -> CommandPaletteSpec { ..sp, errorFn: f }
+  sp -> CommandPaletteSpec { ..sp, errorFn: f }
 
 /// Replace the default empty-state message with a custom view slot.
-pub def paletteEmptyView(render: () -> View / {Build, Env}): CommandPaletteSpec -> CommandPaletteSpec =
-    sp -> CommandPaletteSpec { ..sp, emptyViewOpt: Some(render) }
+pub def paletteEmptyView(render: () -> View / { Build, Env }): CommandPaletteSpec -> CommandPaletteSpec =
+  sp -> CommandPaletteSpec { ..sp, emptyViewOpt: Some(render) }
 
 /// Control whether opening the palette auto-focuses the search input (set `false` on mobile if desired).
 pub def paletteAutoFocus(flag: Bool): CommandPaletteSpec -> CommandPaletteSpec =
-    sp -> CommandPaletteSpec { ..sp, autoFocus: flag }
+  sp -> CommandPaletteSpec { ..sp, autoFocus: flag }
 
 instance IntoView CommandPaletteSpec {
-    def intoView(sp: CommandPaletteSpec): View / {Build, Env} = {
-        installCarafeThemeBridge();
-        let querySig = signal("");
-        let rc = rovingController(len(sp.items), RovingVertical, RovingWrap);
-        let fc = focusController();
-        let baseSpec = modalSpec("");
-        let mSpec = ModalSpec {
-            ..baseSpec,
-            maxWidth: sp.maxW,
-            showClose: false,
-            dismissOnBackdrop: true,
-            panelTestId: sp.panelTid,
-            backdropTestId: sp.backdropTid,
-            alignTop: true,
-            contentPadding: 0.0,
-        };
-        modal(sp.openFn, mSpec, () -> {
+  def intoView(sp: CommandPaletteSpec): View / { Build, Env } = {
+    installCarafeThemeBridge();
+    let querySig = signal("");
+    let rc = rovingController(len(sp.items), RovingVertical, RovingWrap);
+    let fc = focusController();
+    let baseSpec = modalSpec("");
+    let mSpec = ModalSpec {
+      ..baseSpec,
+      maxWidth: sp.maxW,
+      showClose: false,
+      dismissOnBackdrop: true,
+      panelTestId: sp.panelTid,
+      backdropTestId: sp.backdropTid,
+      alignTop: true,
+      contentPadding: 0.0,
+    };
+    modal(sp.openFn, mSpec, () -> {
+      let _ = setEq(querySig, "");
+      (sp.onCloseFn)()
+    }, (close, _cw, _ch) -> {
+      let _ = setEq(querySig, "");
+      let initFirst = cmdFirstEnabled(sp.items);
+      rovingSetCount(rc, len(sp.items));
+      rovingSetEnabledFn(rc, idx -> cmdEnabledAt(sp.items, idx));
+      rovingSetActive(rc, initFirst);
+
+      let runCommand = (c: CommandItem) -> {
+        if (!(c.cmdDisabled)) {
+          if (sp.closeOnSelect) {
             let _ = setEq(querySig, "");
-            (sp.onCloseFn)()
-        }, (close, _cw, _ch) -> {
-            let _ = setEq(querySig, "");
-            let initFirst = cmdFirstEnabled(sp.items);
-            rovingSetCount(rc, len(sp.items));
-            rovingSetEnabledFn(rc, idx -> cmdEnabledAt(sp.items, idx));
-            rovingSetActive(rc, initFirst);
+            close()
+          };
+          (c.cmdOnRun)()
+        }
+      };
+      let handleKey = (key: String, _shift: Bool, _cmd: Bool) -> {
+        let filtered = filterCommandItems(sp.items, peek(querySig));
+        let count = len(filtered);
+        if (key == "Escape") {
+          let _ = setEq(querySig, "");
+          close();
+          true
+        } else if (key == "Enter") {
+          if (count <= 0) false
+          else {
+            let idx = paletteClampActiveIdx(rovingActiveIndex(rc), count);
+            match lookup(filtered, idx) {
+              Some(c) if (!(c.cmdDisabled)) -> {
+                runCommand(c);
+                true
+              },
+              _ -> false,
+            }
+          }
+        } else if (key == "ArrowDown" || key == "ArrowUp" || key == "Home" || key == "End") {
+          if (count <= 0) false
+          else {
+            rovingSetCount(rc, count);
+            rovingSetEnabledFn(rc, idx -> cmdEnabledAt(filtered, idx));
+            let cur = paletteClampActiveIdx(rovingActiveIndex(rc), count);
+            match rovingHandleKey(RovingVertical, RovingWrap, cur, count, idx -> cmdEnabledAt(filtered, idx), key) {
+              Some(nextIdx) -> {
+                rovingSetActive(rc, nextIdx);
+                true
+              },
+              None -> false,
+            }
+          }
+        } else false
+      };
 
-            let runCommand = (c: CommandItem) -> {
-                if (!(c.cmdDisabled)) {
-                    if (sp.closeOnSelect) {
-                        let _ = setEq(querySig, "");
-                        close()
-                    };
-                    (c.cmdOnRun)()
-                }
-            };
-            let handleKey = (key: String, _shift: Bool, _cmd: Bool) -> {
-                let filtered = filterCommandItems(sp.items, peek(querySig));
-                let count = len(filtered);
-                if (key == "Escape") {
-                    let _ = setEq(querySig, "");
-                    close();
-                    true
-                } else if (key == "Enter") {
-                    if (count <= 0) false
-                    else {
-                        let idx = paletteClampActiveIdx(rovingActiveIndex(rc), count);
-                        match lookup(filtered, idx) {
-                            Some(c) if (!(c.cmdDisabled)) -> {
-                                runCommand(c);
-                                true
-                            },
-                            _ -> false,
-                        }
-                    }
-                } else if (key == "ArrowDown" || key == "ArrowUp" || key == "Home" || key == "End") {
-                    if (count <= 0) false
-                    else {
-                        rovingSetCount(rc, count);
-                        rovingSetEnabledFn(rc, idx -> cmdEnabledAt(filtered, idx));
-                        let cur = paletteClampActiveIdx(rovingActiveIndex(rc), count);
-                        match rovingHandleKey(RovingVertical, RovingWrap, cur, count, idx -> cmdEnabledAt(filtered, idx), key) {
-                            Some(nextIdx) -> {
-                                rovingSetActive(rc, nextIdx);
-                                true
-                            },
-                            None -> false,
-                        }
-                    }
-                } else false
-            };
+      let searchInput0 = intoView(
+        textField(querySig, sp.placeholder)
+        |> fieldStyle(FieldPlain)
+        |> fieldFocus(fc)
+        |> fieldSubmitOnEnter
+        |> fieldInputTestId(sp.searchTid)
+      );
+      let searchInput = withNode(searchInput0, (n: TreeNode) -> {
+        wireInputKeyRecursive(searchInput0.tree, n, handleKey)
+      });
+      let searchRow = row([
+        icon(iconSearch()) |> iconSize(15.0) |> ink(T.inkSubtle),
+        searchInput |> growW(1.0) |> minWidth(0.0),
+        kbd("Esc"),
+      ])
+        |> fillW
+        |> padXY(12.0, 8.0)
+        |> gap(8.0)
+        |> alignMid
+        |> borderTRBL(0.0, 0.0, 1.0, 0.0, T.lineSubtle);
 
-            let searchInput0 = intoView(
-                textField(querySig, sp.placeholder)
-                    |> fieldStyle(FieldPlain)
-                    |> fieldFocus(fc)
-                    |> fieldSubmitOnEnter
-                    |> fieldInputTestId(sp.searchTid)
-            );
-            let searchInput = withNode(searchInput0, (n: TreeNode) -> {
-                wireInputKeyRecursive(searchInput0.tree, n, handleKey)
-            });
-            let searchRow = row([
-                icon(iconSearch()) |> iconSize(15.0) |> ink(T.inkSubtle),
-                searchInput |> growW(1.0) |> minWidth(0.0),
-                kbd("Esc"),
-            ])
-                |> fillW
-                |> padXY(12.0, 8.0)
-                |> gap(8.0)
-                |> alignMid
-                |> borderTRBL(0.0, 0.0, 1.0, 0.0, T.lineSubtle);
+      let scopeRow = match sp.scopeBarOpt {
+        Some(render) ->
+          row([render()])
+          |> fillW
+          |> padXY(12.0, 8.0)
+          |> gap(6.0)
+          |> alignMid
+          |> borderTRBL(0.0, 0.0, 1.0, 0.0, T.lineSubtle)
+          |> testId(sp.panelTid + "-scopes"),
+        None -> empty(),
+      };
 
-            let scopeRow = match sp.scopeBarOpt {
-                Some(render) ->
-                    row([render()])
-                        |> fillW
-                        |> padXY(12.0, 8.0)
-                        |> gap(6.0)
-                        |> alignMid
-                        |> borderTRBL(0.0, 0.0, 1.0, 0.0, T.lineSubtle)
-                        |> testId(sp.panelTid + "-scopes"),
-                None -> empty(),
-            };
-
-            let listArea = switchView(
-                () -> PaletteListKey { q: get(querySig), loading: (sp.loadingFn)(), err: (sp.errorFn)() },
-                stKey -> {
-                    let q = stKey.q;
-                    let isLoading = stKey.loading;
-                    let errMsg = stKey.err;
-                    if (isLoading) {
+      let listArea = switchView(
+        () -> PaletteListKey { q: get(querySig), loading: (sp.loadingFn)(), err: (sp.errorFn)() },
+        stKey -> {
+          let q = stKey.q;
+          let isLoading = stKey.loading;
+          let errMsg = stKey.err;
+          if (isLoading) {
+            row([
+              text("Searching…") |> size(T.fontSm) |> ink(T.inkSubtle),
+            ]) |> fillW |> padXY(16.0, 28.0) |> alignMid |> justifyMid |> testId(sp.panelTid + "-loading")
+          } else if (strLen(errMsg) > 0) {
+            row([
+              text(errMsg) |> size(T.fontSm) |> ink(T.danger),
+            ]) |> fillW |> padXY(16.0, 24.0) |> alignMid |> justifyMid |> testId(sp.panelTid + "-error")
+          } else {
+            let filtered = filterCommandItems(sp.items, q);
+            let total = len(filtered);
+            rovingSetCount(rc, total);
+            rovingSetEnabledFn(rc, idx -> cmdEnabledAt(filtered, idx));
+            rovingSetActive(rc, cmdFirstEnabled(filtered));
+            match filtered {
+              Nil -> match sp.emptyViewOpt {
+                Some(renderEmpty) ->
+                  row([renderEmpty()]) |> fillW |> padXY(16.0, 24.0) |> alignMid |> justifyMid |> testId(sp.panelTid + "-empty"),
+                None ->
+                  row([
+                    text(sp.emptyText) |> size(T.fontSm) |> ink(T.inkSubtle),
+                  ]) |> fillW |> padXY(16.0, 28.0) |> alignMid |> justifyMid |> testId(sp.panelTid + "-empty"),
+              },
+              _ -> {
+                let entries = buildPaletteEntries(filtered);
+                let rows = buildList(() -> {
+                  for entry in entries {
+                    match entry {
+                      PaletteHeader(g) -> emit(
                         row([
-                            text("Searching…") |> size(T.fontSm) |> ink(T.inkSubtle),
-                        ]) |> fillW |> padXY(16.0, 28.0) |> alignMid |> justifyMid |> testId(sp.panelTid + "-loading")
-                    } else if (strLen(errMsg) > 0) {
-                        row([
-                            text(errMsg) |> size(T.fontSm) |> ink(T.danger),
-                        ]) |> fillW |> padXY(16.0, 24.0) |> alignMid |> justifyMid |> testId(sp.panelTid + "-error")
-                    } else {
-                        let filtered = filterCommandItems(sp.items, q);
-                        let total = len(filtered);
-                        rovingSetCount(rc, total);
-                        rovingSetEnabledFn(rc, idx -> cmdEnabledAt(filtered, idx));
-                        rovingSetActive(rc, cmdFirstEnabled(filtered));
-                        match filtered {
-                            Nil -> match sp.emptyViewOpt {
-                                Some(renderEmpty) ->
-                                    row([renderEmpty()]) |> fillW |> padXY(16.0, 24.0) |> alignMid |> justifyMid |> testId(sp.panelTid + "-empty"),
-                                None ->
-                                    row([
-                                        text(sp.emptyText) |> size(T.fontSm) |> ink(T.inkSubtle),
-                                    ]) |> fillW |> padXY(16.0, 28.0) |> alignMid |> justifyMid |> testId(sp.panelTid + "-empty"),
-                            },
-                            _ -> {
-                                let entries = buildPaletteEntries(filtered);
-                                let rows = buildList(() -> {
-                                    for entry in entries {
-                                        match entry {
-                                            PaletteHeader(g) -> emit(
-                                                row([
-                                                    text(g) |> maxLines(1) |> size(T.fontXs) |> weight(600) |> ink(T.inkSubtle),
-                                                ]) |> fillW |> padTRBL(10.0, 10.0, 4.0, 10.0) |> alignMid
-                                            ),
-                                            PaletteCommand(cmd, idx) -> {
-                                                let dis = cmd.cmdDisabled;
-                                                let isActFn = () -> rovingActiveIndex(rc) == idx;
-                                                let icView = match cmd.cmdIconSpec {
-                                                    Some(ic) -> icon(ic) |> iconSize(14.5) |> ink(if (dis) T.inkSubtle else T.inkMuted),
-                                                    None -> empty(),
-                                                };
-                                                let scView = if (strLen(cmd.cmdShortcut) > 0) {
-                                                    kbd(cmd.cmdShortcut)
-                                                } else empty();
-                                                let r0 = row([
-                                                    icView,
-                                                    col([
-                                                        text(cmd.cmdLabel)
-                                                            |> fillW
-                                                            |> maxLines(1)
-                                                            |> size(T.fontSm)
-                                                            |> weight(500)
-                                                            |> ink(if (dis) T.inkSubtle else T.ink),
-                                                        if (strLen(cmd.cmdSubtitle) > 0)
-                                                            text(cmd.cmdSubtitle)
-                                                                |> fillW
-                                                                |> maxLines(1)
-                                                                |> size(T.fontXs)
-                                                                |> ink(T.inkSubtle)
-                                                        else empty(),
-                                                    ]) |> growW(1.0) |> minWidth(0.0) |> gap(1.0) |> alignStretch,
-                                                    scView,
-                                                ])
-                                                    |> fillW
-                                                    |> minHeight(T.rowH)
-                                                    |> padXY(10.0, 6.0)
-                                                    |> gap(10.0)
-                                                    |> alignMid
-                                                    |> bg(tok(th ->
-                                                        if (!dis && isActFn()) th.colors.surfaceHover
-                                                        else transparent()
-                                                    ))
-                                                    |> hoverBg(tok(th -> if (dis) transparent() else th.colors.surfaceHover))
-                                                    |> radius(tok(th -> concentricRadius(th.floating.panelRadius, 6.0)))
-                                                    |> opacity(if (dis) 0.5 else 1.0)
-                                                    |> cursor(if (dis) CursorNotAllowed else CursorPointer)
-                                                    |> onHover(h -> if (h && !dis) rovingSetActive(rc, idx))
-                                                    |> onClick(() -> runCommand(cmd))
-                                                    |> ariaLabel(cmd.cmdLabel)
-                                                    |> ariaRole("option")
-                                                    |> ariaSelected(isActFn);
-                                                let r1 = if (strLen(cmd.cmdTid) > 0) r0 |> testId(cmd.cmdTid)
-                                                    else r0 |> testId(sp.panelTid + "-cmd-" + cmd.cmdId);
-                                                emit(r1)
-                                            },
-                                        }
-                                    }
-                                });
-                                scrollBox([
-                                    col(rows) |> fillW |> pad(6.0) |> gap(2.0) |> alignStretch,
-                                ]) |> fillW |> maxHeight(sp.maxListH)
-                            },
-                        }
+                          text(g) |> maxLines(1) |> size(T.fontXs) |> weight(600) |> ink(T.inkSubtle),
+                        ]) |> fillW |> padTRBL(10.0, 10.0, 4.0, 10.0) |> alignMid
+                      ),
+                      PaletteCommand(cmd, idx) -> {
+                        let dis = cmd.cmdDisabled;
+                        let isActFn = () -> rovingActiveIndex(rc) == idx;
+                        let icView = match cmd.cmdIconSpec {
+                          Some(ic) -> icon(ic) |> iconSize(14.5) |> ink(if (dis) T.inkSubtle else T.inkMuted),
+                          None -> empty(),
+                        };
+                        let scView = if (strLen(cmd.cmdShortcut) > 0) {
+                          kbd(cmd.cmdShortcut)
+                        } else empty();
+                        let r0 = row([
+                          icView,
+                          col([
+                            text(cmd.cmdLabel)
+                            |> fillW
+                            |> maxLines(1)
+                            |> size(T.fontSm)
+                            |> weight(500)
+                            |> ink(if (dis) T.inkSubtle else T.ink),
+                            if (strLen(cmd.cmdSubtitle) > 0)
+                              text(cmd.cmdSubtitle)
+                              |> fillW
+                              |> maxLines(1)
+                              |> size(T.fontXs)
+                              |> ink(T.inkSubtle)
+                            else empty(),
+                          ]) |> growW(1.0) |> minWidth(0.0) |> gap(1.0) |> alignStretch,
+                          scView,
+                        ])
+                          |> fillW
+                          |> minHeight(T.rowH)
+                          |> padXY(10.0, 6.0)
+                          |> gap(10.0)
+                          |> alignMid
+                          |> bg(tok(th ->
+                            if (!dis && isActFn()) th.colors.surfaceHover
+                            else transparent()
+                          ))
+                          |> hoverBg(tok(th -> if (dis) transparent() else th.colors.surfaceHover))
+                          |> radius(tok(th -> concentricRadius(th.floating.panelRadius, 6.0)))
+                          |> opacity(if (dis) 0.5 else 1.0)
+                          |> cursor(if (dis) CursorNotAllowed else CursorPointer)
+                          |> onHover(h -> if (h && !dis) rovingSetActive(rc, idx))
+                          |> onClick(() -> runCommand(cmd))
+                          |> ariaLabel(cmd.cmdLabel)
+                          |> ariaRole("option")
+                          |> ariaSelected(isActFn);
+                        let r1 = if (strLen(cmd.cmdTid) > 0) r0 |> testId(cmd.cmdTid)
+                          else r0 |> testId(sp.panelTid + "-cmd-" + cmd.cmdId);
+                        emit(r1)
+                      },
                     }
-                }
-            ) |> fillW;
+                  }
+                });
+                scrollBox([
+                  col(rows) |> fillW |> pad(6.0) |> gap(2.0) |> alignStretch,
+                ]) |> fillW |> maxHeight(sp.maxListH)
+              },
+            }
+          }
+        }
+      ) |> fillW;
 
-            let root = col([searchRow, scopeRow, listArea])
-                |> fillW
-                |> alignStretch
-                |> onKey(handleKey)
-                |> ariaRole("dialog")
-                |> ariaLabel("Command palette");
-            let focusedRoot = withNode(root, (n: TreeNode) -> {
-                setNodeFocusable(n, true);
-                setTreeFocusedId(root.tree, root.id)
-            });
-            if (sp.autoFocus) { focusInput(fc) };
-            focusedRoot
-        })
-    }
+      let root = col([searchRow, scopeRow, listArea])
+        |> fillW
+        |> alignStretch
+        |> onKey(handleKey)
+        |> ariaRole("dialog")
+        |> ariaLabel("Command palette");
+      let focusedRoot = withNode(root, (n: TreeNode) -> {
+        setNodeFocusable(n, true);
+        setTreeFocusedId(root.tree, root.id)
+      });
+      if (sp.autoFocus) { focusInput(fc) };
+      focusedRoot
+    })
+  }
 }

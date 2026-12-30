@@ -11,9 +11,9 @@ use std.list.listRev
 use std.map.{Map, mapNew, mapGet, mapInsert, mapRemove}
 use std.bytes.{Bytes, bytesNew, bytesLen, bytesClear, bytesPushByte, bytesPushStr, bytesToString}
 use std.str.{
-    strTrim, strStartsWith, strContains, intToStr,
-    isDigitByte, isUpperByte, isAlphaByte, isAlphaNumByte,
-    isIdentStartByte, isIdentContByte, isSpaceByte
+  strTrim, strStartsWith, strContains, intToStr,
+  isDigitByte, isUpperByte, isAlphaByte, isAlphaNumByte,
+  isIdentStartByte, isIdentContByte, isSpaceByte
 }
 use std.vec.{Vec, vecNew, vecPush, vecToList}
 use carafe.geom.{CursorPointer, maxFloat}
@@ -23,17 +23,17 @@ use carafe.signal.{Signal, signal, get, peek, setEq, withOwner, onCleanup, bindL
 use carafe.async.{copyText, setTimeout, clearTimer}
 use carafe.text.{TextSpan, spanPlain, spanColor}
 use carafe.tree.{
-    TreeNode, RoleCodeBlock, nodeEnsureOwner, nodeOpacity,
-    nodeSelectionColor, setNodeSelectionColor, setNodeOpacity, setNodePointerEvents, markNodePaintDirty
+  TreeNode, RoleCodeBlock, nodeEnsureOwner, nodeOpacity,
+  nodeSelectionColor, setNodeSelectionColor, setNodeOpacity, setNodePointerEvents, markNodePaintDirty
 }
 use carafe.dsl.{Build, empty, spacer, col, row, scrollBoxX, text, richText, switchView, buildList, emit}
 use carafe.view.{
-    View, withNode,
-    fillW, height, minWidth, maxHeight, padXY, padTRBL, gap,
-    alignStart, alignMid, alignStretch, justifyStart, justifyMid, clip, minHitTarget,
-    bg, hoverBg, activeBg, borderTRBL, radius,
-    size, lineHeight, weight, mono, tabularNums, noWrap, wrap, maxLines, selectable, textBlockRole, ink,
-    cursor, onClick, ariaLabel, testId
+  View, withNode,
+  fillW, height, minWidth, maxHeight, padXY, padTRBL, gap,
+  alignStart, alignMid, alignStretch, justifyStart, justifyMid, clip, minHitTarget,
+  bg, hoverBg, activeBg, borderTRBL, radius,
+  size, lineHeight, weight, mono, tabularNums, noWrap, wrap, maxLines, selectable, textBlockRole, ink,
+  cursor, onClick, ariaLabel, testId
 }
 use carafe.locale.uiLabels
 use carafe_ui.theme.{Theme, useTheme}
@@ -46,138 +46,138 @@ use carafe_ui.ui.IntoView
 
 /// Clamp a slice `[lo, hi]` strictly into `[0, n]` with `lo <= hi`.
 pub verified def syntaxClampSlice(lo: Int, hi: Int, n: Int): (Int, Int)
-    requires n >= 0
-    ensures res -> {
-        let (a, b) = res;
-        a >= 0 && a <= b && b <= n
-    }
+  requires n >= 0
+  ensures res -> {
+    let (a, b) = res;
+    a >= 0 && a <= b && b <= n
+  }
 = {
-    let a = if (lo < 0) 0 else if (lo > n) n else lo;
-    let b0 = if (hi < 0) 0 else if (hi > n) n else hi;
-    let b = if (b0 < a) a else b0;
-    (a, b)
+  let a = if (lo < 0) 0 else if (lo > n) n else lo;
+  let b0 = if (hi < 0) 0 else if (hi > n) n else hi;
+  let b = if (b0 < a) a else b0;
+  (a, b)
 }
 
 /// Count logical lines in a code string (minimum 1 for empty string).
 pub def syntaxLineCount(code: String): Int = {
-    let n = strLen(code);
-    if (n == 0) 1
-    else {
-        let lines = cell 1;
-        let i = cell 0;
-        while (@i < n) {
-            if ((strByteAt(code, @i) & 255) == 10) {
-                lines <- @lines + 1
-            };
-            i <- @i + 1
-        };
-        @lines
-    }
+  let n = strLen(code);
+  if (n == 0) 1
+  else {
+    let lines = cell 1;
+    let i = cell 0;
+    while (@i < n) {
+      if ((strByteAt(code, @i) & 255) == 10) {
+        lines <- @lines + 1
+      };
+      i <- @i + 1
+    };
+    @lines
+  }
 }
 
 def toLowerAscii(s: String): String = {
-    let n = strLen(s);
-    let b = bytesNew();
-    let i = cell 0;
-    while (@i < n) {
-        let ch = strByteAt(s, @i) & 255;
-        bytesPushByte(b, if (ch >= 65 && ch <= 90) ch + 32 else ch);
-        i <- @i + 1
-    };
-    bytesToString(b)
+  let n = strLen(s);
+  let b = bytesNew();
+  let i = cell 0;
+  while (@i < n) {
+    let ch = strByteAt(s, @i) & 255;
+    bytesPushByte(b, if (ch >= 65 && ch <= 90) ch + 32 else ch);
+    i <- @i + 1
+  };
+  bytesToString(b)
 }
 
 def wordInSet(setStr: String, w: String): Bool =
-    strLen(w) > 0 && !(strContains(w, " ")) && strContains(setStr, " " + w + " ")
+  strLen(w) > 0 && !(strContains(w, " ")) && strContains(setStr, " " + w + " ")
 
 /// Supported syntax-highlighting language families (16 languages + plain fallback).
 pub data HlLang {
-    LangSidra,
-    LangRust,
-    LangJsTs,
-    LangPython,
-    LangGo,
-    LangC,
-    LangSwift,
-    LangShell,
-    LangJson,
-    LangToml,
-    LangYaml,
-    LangSql,
-    LangHtml,
-    LangCss,
-    LangDiff,
-    LangPlain,
+  LangSidra,
+  LangRust,
+  LangJsTs,
+  LangPython,
+  LangGo,
+  LangC,
+  LangSwift,
+  LangShell,
+  LangJson,
+  LangToml,
+  LangYaml,
+  LangSql,
+  LangHtml,
+  LangCss,
+  LangDiff,
+  LangPlain,
 } : Eq
 
 /// Semantic lexical token categories produced by `highlightTokens`.
 pub data HlTok {
-    HtPlain,
-    HtComment,
-    HtKeyword,
-    HtType,
-    HtFn,
-    HtString,
-    HtNumber,
-    HtOp,
-    HtProp,
-    HtDiffAdd,
-    HtDiffDel,
+  HtPlain,
+  HtComment,
+  HtKeyword,
+  HtType,
+  HtFn,
+  HtString,
+  HtNumber,
+  HtOp,
+  HtProp,
+  HtDiffAdd,
+  HtDiffDel,
 } : Eq
 
 /// Normalize a fenced-code info language tag into a typed `HlLang`.
 pub def normalizeHighlightLang(raw: String): HlLang = {
-    let trimmed = toLowerAscii(strTrim(raw));
-    let n = strLen(trimmed);
-    let end = cell 0;
-    while (@end < n) {
-        let b = strByteAt(trimmed, @end) & 255;
-        if (b == 32 || b == 9 || b == 44 || b == 59 || b == 123) {
-            break
-        };
-        end <- @end + 1
+  let trimmed = toLowerAscii(strTrim(raw));
+  let n = strLen(trimmed);
+  let end = cell 0;
+  while (@end < n) {
+    let b = strByteAt(trimmed, @end) & 255;
+    if (b == 32 || b == 9 || b == 44 || b == 59 || b == 123) {
+      break
     };
-    let tag = if (@end < n) strSlice(trimmed, 0, @end) else trimmed;
-    if (tag == "sidra" || tag == "sdr") LangSidra
-    else if (tag == "rust" || tag == "rs") LangRust
-    else if (tag == "ts" || tag == "tsx" || tag == "typescript" || tag == "js" || tag == "jsx" || tag == "javascript" || tag == "mjs" || tag == "cjs" || tag == "mts") LangJsTs
-    else if (tag == "py" || tag == "python" || tag == "py3" || tag == "pyi") LangPython
-    else if (tag == "go" || tag == "golang") LangGo
-    else if (tag == "c" || tag == "h" || tag == "cpp" || tag == "cc" || tag == "cxx" || tag == "hpp" || tag == "hh" || tag == "c++" || tag == "objc" || tag == "obj-c" || tag == "objective-c" || tag == "m" || tag == "mm") LangC
-    else if (tag == "swift") LangSwift
-    else if (tag == "sh" || tag == "bash" || tag == "zsh" || tag == "shell" || tag == "fish" || tag == "console" || tag == "terminal") LangShell
-    else if (tag == "json" || tag == "jsonc" || tag == "jsonl" || tag == "ndjson") LangJson
-    else if (tag == "toml") LangToml
-    else if (tag == "yaml" || tag == "yml") LangYaml
-    else if (tag == "sql" || tag == "sqlite" || tag == "postgres" || tag == "postgresql" || tag == "mysql" || tag == "plsql") LangSql
-    else if (tag == "html" || tag == "htm" || tag == "xml" || tag == "svg" || tag == "xhtml") LangHtml
-    else if (tag == "css" || tag == "scss" || tag == "sass" || tag == "less") LangCss
-    else if (tag == "diff" || tag == "patch" || tag == "udiff") LangDiff
-    else LangPlain
+    end <- @end + 1
+  };
+  let tag = if (@end < n) strSlice(trimmed, 0, @end) else trimmed;
+  if (tag == "sidra" || tag == "sdr") LangSidra
+  else if (tag == "rust" || tag == "rs") LangRust
+  else if (tag == "ts" || tag == "tsx" || tag == "typescript" || tag == "js" || tag == "jsx" || tag == "javascript" || tag == "mjs" || tag == "cjs" || tag == "mts") LangJsTs
+  else if (tag == "py" || tag == "python" || tag == "py3" || tag == "pyi") LangPython
+  else if (tag == "go" || tag == "golang") LangGo
+  else if (tag == "c" || tag == "h" || tag == "cpp" || tag == "cc" || tag == "cxx" || tag == "hpp" || tag == "hh" || tag == "c++" || tag == "objc" || tag == "obj-c" || tag == "objective-c" || tag == "m" || tag == "mm") LangC
+  else if (tag == "swift") LangSwift
+  else if (tag == "sh" || tag == "bash" || tag == "zsh" || tag == "shell" || tag == "fish" || tag == "console" || tag == "terminal") LangShell
+  else if (tag == "json" || tag == "jsonc" || tag == "jsonl" || tag == "ndjson") LangJson
+  else if (tag == "toml") LangToml
+  else if (tag == "yaml" || tag == "yml") LangYaml
+  else if (tag == "sql" || tag == "sqlite" || tag == "postgres" || tag == "postgresql" || tag == "mysql" || tag == "plsql") LangSql
+  else if (tag == "html" || tag == "htm" || tag == "xml" || tag == "svg" || tag == "xhtml") LangHtml
+  else if (tag == "css" || tag == "scss" || tag == "sass" || tag == "less") LangCss
+  else if (tag == "diff" || tag == "patch" || tag == "udiff") LangDiff
+  else LangPlain
 }
 
 /// Normalize a fenced language tag (e.g. `"rs"`, `"TS"`, `"zsh"`) to a canonical string tokenizer id.
 pub def normalizeSyntaxLang(raw: String): String = {
-    let s = toLowerAscii(strTrim(raw));
-    if (wordInSet(" md markdown ", s)) "markdown"
-    else match normalizeHighlightLang(raw) {
-        LangSidra -> "sidra",
-        LangRust -> "rust",
-        LangJsTs -> "js",
-        LangPython -> "python",
-        LangGo -> "go",
-        LangC -> "c",
-        LangSwift -> "swift",
-        LangShell -> "shell",
-        LangJson -> "json",
-        LangToml -> "toml",
-        LangYaml -> "yaml",
-        LangSql -> "sql",
-        LangHtml -> "html",
-        LangCss -> "css",
-        LangDiff -> "diff",
-        LangPlain -> s,
-    }
+  let s = toLowerAscii(strTrim(raw));
+  if (wordInSet(" md markdown ", s)) "markdown"
+  else match normalizeHighlightLang(raw) {
+    LangSidra -> "sidra",
+    LangRust -> "rust",
+    LangJsTs -> "js",
+    LangPython -> "python",
+    LangGo -> "go",
+    LangC -> "c",
+    LangSwift -> "swift",
+    LangShell -> "shell",
+    LangJson -> "json",
+    LangToml -> "toml",
+    LangYaml -> "yaml",
+    LangSql -> "sql",
+    LangHtml -> "html",
+    LangCss -> "css",
+    LangDiff -> "diff",
+    LangPlain -> s,
+  }
 }
 
 // ============================================================================
@@ -186,95 +186,95 @@ pub def normalizeSyntaxLang(raw: String): String = {
 
 /// Semantic flat syntax highlighting palette derived from the active `Theme`.
 pub data SyntaxPalette {
-    plain: Color,
-    keyword: Color,
-    typ: Color,
-    str: Color,
-    num: Color,
-    comment: Color,
-    op: Color,
-    punct: Color,
-    attr: Color,
-    diffAdd: Color,
-    diffDel: Color,
-    diffHunk: Color,
-    heading: Color,
+  plain: Color,
+  keyword: Color,
+  typ: Color,
+  str: Color,
+  num: Color,
+  comment: Color,
+  op: Color,
+  punct: Color,
+  attr: Color,
+  diffAdd: Color,
+  diffDel: Color,
+  diffHunk: Color,
+  heading: Color,
 }
 
 /// Derive a crisp minimalist syntax palette from a `Theme`.
 pub def syntaxPaletteForTheme(th: Theme): SyntaxPalette =
-    if (th.isDark) SyntaxPalette {
-        plain: hex(0xD8DCE3),
-        keyword: hex(0x9BA3F8),
-        typ: hex(0xFBBF24),
-        str: hex(0x6EE7B7),
-        num: hex(0x7CC4FA),
-        comment: hex(0x6B7280),
-        op: hex(0xA6B0BD),
-        punct: hex(0x88919E),
-        attr: hex(0xC4B5FD),
-        diffAdd: hex(0x4ADE80),
-        diffDel: hex(0xF87171),
-        diffHunk: hex(0x93C5FD),
-        heading: hex(0xE2E8F0),
-    } else SyntaxPalette {
-        plain: hex(0x1F2328),
-        keyword: hex(0x434FB5),
-        typ: hex(0x953800),
-        str: hex(0x116329),
-        num: hex(0x0550AE),
-        comment: hex(0x59636E),
-        op: hex(0x4B5563),
-        punct: hex(0x59636E),
-        attr: hex(0x6639BA),
-        diffAdd: hex(0x116329),
-        diffDel: hex(0xCF222E),
-        diffHunk: hex(0x0969DA),
-        heading: hex(0x0F1011),
-    }
+  if (th.isDark) SyntaxPalette {
+    plain: hex(0xD8DCE3),
+    keyword: hex(0x9BA3F8),
+    typ: hex(0xFBBF24),
+    str: hex(0x6EE7B7),
+    num: hex(0x7CC4FA),
+    comment: hex(0x6B7280),
+    op: hex(0xA6B0BD),
+    punct: hex(0x88919E),
+    attr: hex(0xC4B5FD),
+    diffAdd: hex(0x4ADE80),
+    diffDel: hex(0xF87171),
+    diffHunk: hex(0x93C5FD),
+    heading: hex(0xE2E8F0),
+  } else SyntaxPalette {
+    plain: hex(0x1F2328),
+    keyword: hex(0x434FB5),
+    typ: hex(0x953800),
+    str: hex(0x116329),
+    num: hex(0x0550AE),
+    comment: hex(0x59636E),
+    op: hex(0x4B5563),
+    punct: hex(0x59636E),
+    attr: hex(0x6639BA),
+    diffAdd: hex(0x116329),
+    diffDel: hex(0xCF222E),
+    diffHunk: hex(0x0969DA),
+    heading: hex(0x0F1011),
+  }
 
 // ============================================================================
 // Coalescing Token Emitter (O(N) adjacent same-token merging)
 // ============================================================================
 
 data HlEmitter {
-    out: Vec (HlTok, String),
-    curTok: Cell HlTok,
-    hasCur: Cell Bool,
-    buf: Bytes,
+  out: Vec (HlTok, String),
+  curTok: Cell HlTok,
+  hasCur: Cell Bool,
+  buf: Bytes,
 }
 
 def emitterNew(): HlEmitter = HlEmitter {
-    out: vecNew(),
-    curTok: cell HtPlain,
-    hasCur: cell false,
-    buf: bytesNew(),
+  out: vecNew(),
+  curTok: cell HtPlain,
+  hasCur: cell false,
+  buf: bytesNew(),
 }
 
 def emitterFlush(em: HlEmitter): Void = {
-    if (@em.hasCur && bytesLen(em.buf) > 0) {
-        vecPush(em.out, (@em.curTok, bytesToString(em.buf)));
-        bytesClear(em.buf)
-    };
-    em.hasCur <- false
+  if (@em.hasCur && bytesLen(em.buf) > 0) {
+    vecPush(em.out, (@em.curTok, bytesToString(em.buf)));
+    bytesClear(em.buf)
+  };
+  em.hasCur <- false
 }
 
 def emitterEmit(em: HlEmitter, tk: HlTok, src: String, start: Int, end: Int): Void = {
-    if (end > start) {
-        if (@em.hasCur && @em.curTok == tk) {
-            bytesPushStr(em.buf, strSlice(src, start, end))
-        } else {
-            emitterFlush(em);
-            em.curTok <- tk;
-            em.hasCur <- true;
-            bytesPushStr(em.buf, strSlice(src, start, end))
-        }
+  if (end > start) {
+    if (@em.hasCur && @em.curTok == tk) {
+      bytesPushStr(em.buf, strSlice(src, start, end))
+    } else {
+      emitterFlush(em);
+      em.curTok <- tk;
+      em.hasCur <- true;
+      bytesPushStr(em.buf, strSlice(src, start, end))
     }
+  }
 }
 
 def emitterFinishTokens(em: HlEmitter): List (HlTok, String) = {
-    emitterFlush(em);
-    vecToList(em.out)
+  emitterFlush(em);
+  vecToList(em.out)
 }
 
 // ============================================================================
@@ -282,145 +282,145 @@ def emitterFinishTokens(em: HlEmitter): List (HlTok, String) = {
 // ============================================================================
 
 def isHexByte(b: Int): Bool =
-    (b >= 48 && b <= 57) || (b >= 65 && b <= 70) || (b >= 97 && b <= 102)
+  (b >= 48 && b <= 57) || (b >= 65 && b <= 70) || (b >= 97 && b <= 102)
 
 def isWordStart(b: Int): Bool = isIdentStartByte(b)
 def isWordCont(b: Int): Bool = isIdentContByte(b)
 
 def scanToLineEnd(src: String, n: Int, start: Int): Int = {
-    let i = cell start;
-    while (@i < n && strByteAt(src, @i) != 10) {
-        i <- @i + 1
-    };
-    @i
+  let i = cell start;
+  while (@i < n && strByteAt(src, @i) != 10) {
+    i <- @i + 1
+  };
+  @i
 }
 
 def scanBlockCommentEnd(src: String, n: Int, start: Int): Int = {
-    let i = cell (start + 2);
-    let found = cell false;
-    while (@i + 1 < n && !@found) {
-        if (strByteAt(src, @i) == 42 && strByteAt(src, @i + 1) == 47) {
-            i <- @i + 2;
-            found <- true
-        } else {
-            i <- @i + 1
-        }
-    };
-    if (@found) @i else n
+  let i = cell (start + 2);
+  let found = cell false;
+  while (@i + 1 < n && !@found) {
+    if (strByteAt(src, @i) == 42 && strByteAt(src, @i + 1) == 47) {
+      i <- @i + 2;
+      found <- true
+    } else {
+      i <- @i + 1
+    }
+  };
+  if (@found) @i else n
 }
 
 def scanQuoted(src: String, n: Int, start: Int, quote: Int, allowMultiLine: Bool): Int = {
-    let i = cell (start + 1);
-    let done = cell false;
-    while (@i < n && !@done) {
-        let ch = strByteAt(src, @i);
-        if (ch == 92 && @i + 1 < n) {
-            i <- @i + 2
-        } else if (ch == quote) {
-            i <- @i + 1;
-            done <- true
-        } else if (!allowMultiLine && ch == 10) {
-            done <- true
-        } else {
-            i <- @i + 1
-        }
-    };
-    @i
+  let i = cell (start + 1);
+  let done = cell false;
+  while (@i < n && !@done) {
+    let ch = strByteAt(src, @i);
+    if (ch == 92 && @i + 1 < n) {
+      i <- @i + 2
+    } else if (ch == quote) {
+      i <- @i + 1;
+      done <- true
+    } else if (!allowMultiLine && ch == 10) {
+      done <- true
+    } else {
+      i <- @i + 1
+    }
+  };
+  @i
 }
 
 def scanTripleQuoted(src: String, n: Int, start: Int, quote: Int): Int = {
-    let i = cell (start + 3);
-    let done = cell false;
-    while (@i < n && !@done) {
-        let ch = strByteAt(src, @i);
-        if (ch == 92 && @i + 1 < n) {
-            i <- @i + 2
-        } else if (ch == quote && @i + 2 < n && strByteAt(src, @i + 1) == quote && strByteAt(src, @i + 2) == quote) {
-            i <- @i + 3;
-            done <- true
-        } else {
-            i <- @i + 1
-        }
-    };
-    @i
+  let i = cell (start + 3);
+  let done = cell false;
+  while (@i < n && !@done) {
+    let ch = strByteAt(src, @i);
+    if (ch == 92 && @i + 1 < n) {
+      i <- @i + 2
+    } else if (ch == quote && @i + 2 < n && strByteAt(src, @i + 1) == quote && strByteAt(src, @i + 2) == quote) {
+      i <- @i + 3;
+      done <- true
+    } else {
+      i <- @i + 1
+    }
+  };
+  @i
 }
 
 def scanDecimalEnd(src: String, n: Int, start: Int): Int = {
-    let i = cell start;
+  let i = cell start;
+  while (@i < n && (isDigitByte(strByteAt(src, @i)) || strByteAt(src, @i) == 95)) {
+    i <- @i + 1
+  };
+  if (@i + 1 < n && strByteAt(src, @i) == 46 && isDigitByte(strByteAt(src, @i + 1))) {
+    i <- @i + 2;
     while (@i < n && (isDigitByte(strByteAt(src, @i)) || strByteAt(src, @i) == 95)) {
-        i <- @i + 1
+      i <- @i + 1
+    }
+  };
+  if (@i < n && (strByteAt(src, @i) == 101 || strByteAt(src, @i) == 69)) {
+    let save = @i;
+    let j = cell (@i + 1);
+    if (@j < n && (strByteAt(src, @j) == 43 || strByteAt(src, @j) == 45)) {
+      j <- @j + 1
     };
-    if (@i + 1 < n && strByteAt(src, @i) == 46 && isDigitByte(strByteAt(src, @i + 1))) {
-        i <- @i + 2;
-        while (@i < n && (isDigitByte(strByteAt(src, @i)) || strByteAt(src, @i) == 95)) {
-            i <- @i + 1
-        }
-    };
-    if (@i < n && (strByteAt(src, @i) == 101 || strByteAt(src, @i) == 69)) {
-        let save = @i;
-        let j = cell (@i + 1);
-        if (@j < n && (strByteAt(src, @j) == 43 || strByteAt(src, @j) == 45)) {
-            j <- @j + 1
-        };
-        if (@j < n && isDigitByte(strByteAt(src, @j))) {
-            while (@j < n && (isDigitByte(strByteAt(src, @j)) || strByteAt(src, @j) == 95)) {
-                j <- @j + 1
-            };
-            i <- @j
-        } else {
-            i <- save
-        }
-    };
-    if (@i < n && isAlphaByte(strByteAt(src, @i))) {
-        while (@i < n && isAlphaNumByte(strByteAt(src, @i))) {
-            i <- @i + 1
-        }
-    };
-    @i
+    if (@j < n && isDigitByte(strByteAt(src, @j))) {
+      while (@j < n && (isDigitByte(strByteAt(src, @j)) || strByteAt(src, @j) == 95)) {
+        j <- @j + 1
+      };
+      i <- @j
+    } else {
+      i <- save
+    }
+  };
+  if (@i < n && isAlphaByte(strByteAt(src, @i))) {
+    while (@i < n && isAlphaNumByte(strByteAt(src, @i))) {
+      i <- @i + 1
+    }
+  };
+  @i
 }
 
 def scanNumberEnd(src: String, n: Int, start: Int): Int = {
-    let i = cell start;
-    if (@i + 1 < n && strByteAt(src, @i) == 48) {
-        let b1 = strByteAt(src, @i + 1);
-        if (b1 == 120 || b1 == 88) {
-            i <- @i + 2;
-            while (@i < n && (isHexByte(strByteAt(src, @i)) || strByteAt(src, @i) == 95)) {
-                i <- @i + 1
-            };
-            while (@i < n && isAlphaNumByte(strByteAt(src, @i))) {
-                i <- @i + 1
-            };
-            @i
-        } else if (b1 == 98 || b1 == 66 || b1 == 111 || b1 == 79) {
-            i <- @i + 2;
-            while (@i < n && (isDigitByte(strByteAt(src, @i)) || strByteAt(src, @i) == 95)) {
-                i <- @i + 1
-            };
-            while (@i < n && isAlphaNumByte(strByteAt(src, @i))) {
-                i <- @i + 1
-            };
-            @i
-        } else {
-            scanDecimalEnd(src, n, start)
-        }
+  let i = cell start;
+  if (@i + 1 < n && strByteAt(src, @i) == 48) {
+    let b1 = strByteAt(src, @i + 1);
+    if (b1 == 120 || b1 == 88) {
+      i <- @i + 2;
+      while (@i < n && (isHexByte(strByteAt(src, @i)) || strByteAt(src, @i) == 95)) {
+        i <- @i + 1
+      };
+      while (@i < n && isAlphaNumByte(strByteAt(src, @i))) {
+        i <- @i + 1
+      };
+      @i
+    } else if (b1 == 98 || b1 == 66 || b1 == 111 || b1 == 79) {
+      i <- @i + 2;
+      while (@i < n && (isDigitByte(strByteAt(src, @i)) || strByteAt(src, @i) == 95)) {
+        i <- @i + 1
+      };
+      while (@i < n && isAlphaNumByte(strByteAt(src, @i))) {
+        i <- @i + 1
+      };
+      @i
     } else {
-        scanDecimalEnd(src, n, start)
+      scanDecimalEnd(src, n, start)
     }
+  } else {
+    scanDecimalEnd(src, n, start)
+  }
 }
 
 def nextNonSpaceByte(src: String, n: Int, start: Int): Int = {
-    let i = cell start;
-    while (@i < n && (strByteAt(src, @i) == 32 || strByteAt(src, @i) == 9)) {
-        i <- @i + 1
-    };
-    if (@i < n) strByteAt(src, @i) else 0
+  let i = cell start;
+  while (@i < n && (strByteAt(src, @i) == 32 || strByteAt(src, @i) == 9)) {
+    i <- @i + 1
+  };
+  if (@i < n) strByteAt(src, @i) else 0
 }
 
 def isOpChar(b: Int): Bool =
-    b == 33 || b == 37 || b == 38 || b == 42 || b == 43 || b == 45 || b == 47
-    || b == 58 || b == 60 || b == 61 || b == 62 || b == 63 || b == 64
-    || b == 94 || b == 124 || b == 126
+  b == 33 || b == 37 || b == 38 || b == 42 || b == 43 || b == 45 || b == 47
+  || b == 58 || b == 60 || b == 61 || b == 62 || b == 63 || b == 64
+  || b == 94 || b == 124 || b == 126
 
 // ============================================================================
 // Keyword / Constant / Type Tables (Lazy O(1) Maps, 16 Languages)
@@ -429,83 +429,83 @@ def isOpChar(b: Int): Bool =
 def hlKwTables: Map Int (Map String HlTok) = mapNew()
 
 def langTableTag(lang: HlLang): Int = match lang {
-    LangSidra -> 1,
-    LangRust -> 2,
-    LangJsTs -> 3,
-    LangPython -> 4,
-    LangGo -> 5,
-    LangC -> 6,
-    LangSwift -> 7,
-    LangSql -> 8,
-    LangShell -> 9,
-    _ -> 0,
+  LangSidra -> 1,
+  LangRust -> 2,
+  LangJsTs -> 3,
+  LangPython -> 4,
+  LangGo -> 5,
+  LangC -> 6,
+  LangSwift -> 7,
+  LangSql -> 8,
+  LangShell -> 9,
+  _ -> 0,
 }
 
 def insertWords(m: Map String HlTok, words: String, tk: HlTok): Void = {
-    let n = strLen(words);
-    let i = cell 0;
-    while (@i < n) {
-        while (@i < n && strByteAt(words, @i) == 32) { i <- @i + 1 };
-        let start = @i;
-        while (@i < n && strByteAt(words, @i) != 32) { i <- @i + 1 };
-        if (@i > start) { mapInsert(m, strSlice(words, start, @i), tk) }
-    }
+  let n = strLen(words);
+  let i = cell 0;
+  while (@i < n) {
+    while (@i < n && strByteAt(words, @i) == 32) { i <- @i + 1 };
+    let start = @i;
+    while (@i < n && strByteAt(words, @i) != 32) { i <- @i + 1 };
+    if (@i > start) { mapInsert(m, strSlice(words, start, @i), tk) }
+  }
 }
 
 def langKwTable(lang: HlLang): Map String HlTok = {
-    let tag = langTableTag(lang);
-    match mapGet(hlKwTables, tag) {
-        Some(m) -> m,
-        None -> {
-            let m: Map String HlTok = mapNew();
-            match lang {
-                LangSidra -> {
-                    insertWords(m, "true false", HtNumber);
-                    insertWords(m, "def extern if else while for break continue let cell type data match concept instance pub use as verified opaque requires ensures invariant decreases forall exists", HtKeyword)
-                },
-                LangRust -> {
-                    insertWords(m, "bool char str usize isize u8 u16 u32 u64 u128 i8 i16 i32 i64 i128 f32 f64 Self", HtType);
-                    insertWords(m, "true false", HtNumber);
-                    insertWords(m, "as async await break const continue crate dyn else enum extern fn for if impl in let loop match mod move mut pub ref return static struct super trait type unsafe use where while self", HtKeyword)
-                },
-                LangJsTs -> {
-                    insertWords(m, "string number boolean bigint symbol any unknown never object", HtType);
-                    insertWords(m, "true false null undefined NaN Infinity", HtNumber);
-                    insertWords(m, "as async await break case catch class const continue debugger declare default delete do else enum export extends finally for from function if implements import in infer instanceof interface is keyof let namespace new of override private protected public readonly return satisfies static super switch this throw try type typeof var void while with yield", HtKeyword)
-                },
-                LangPython -> {
-                    insertWords(m, "int float str bool bytes list dict set tuple object type", HtType);
-                    insertWords(m, "True False None", HtNumber);
-                    insertWords(m, "and as assert async await break case class continue def del elif else except finally for from global if import in is lambda match nonlocal not or pass raise return try while with yield self cls", HtKeyword)
-                },
-                LangGo -> {
-                    insertWords(m, "any bool byte comparable complex64 complex128 error float32 float64 int int8 int16 int32 int64 rune string uint uint8 uint16 uint32 uint64 uintptr", HtType);
-                    insertWords(m, "true false nil iota", HtNumber);
-                    insertWords(m, "break case chan const continue default defer else fallthrough for func go goto if import interface map package range return select struct switch type var", HtKeyword)
-                },
-                LangC -> {
-                    insertWords(m, "void bool char short int long float double signed unsigned size_t ssize_t ptrdiff_t intptr_t uintptr_t int8_t int16_t int32_t int64_t uint8_t uint16_t uint32_t uint64_t id BOOL NSInteger NSUInteger CGFloat", HtType);
-                    insertWords(m, "true false NULL nullptr YES NO nil", HtNumber);
-                    insertWords(m, "alignas alignof auto break case catch class concept const constexpr continue default delete do else enum explicit extern final for friend goto if inline mutable namespace new noexcept operator override private protected public register requires return sizeof static static_assert struct switch template this throw try typedef typename union using virtual volatile while", HtKeyword)
-                },
-                LangSwift -> {
-                    insertWords(m, "true false nil", HtNumber);
-                    insertWords(m, "actor as async await break case catch class continue default defer deinit do else enum extension fallthrough fileprivate final for func guard if import in init inout internal is let mutating open operator override private protocol public repeat rethrows return self some static struct subscript super switch throw throws try typealias var where while", HtKeyword)
-                },
-                LangSql -> {
-                    insertWords(m, "int integer bigint smallint serial text varchar char boolean bool float double numeric decimal real date time timestamp timestamptz json jsonb uuid bytea blob", HtType);
-                    insertWords(m, "true false null", HtNumber);
-                    insertWords(m, "select from where join inner left right outer full cross on as and or not in is like ilike between case when then else end group by order asc desc having limit offset distinct union all insert into values update set delete create alter drop table index view with recursive primary key foreign references unique default check exists if returning begin commit rollback transaction explain", HtKeyword)
-                },
-                LangShell -> {
-                    insertWords(m, "if then else elif fi for in do done while until case esac function select export local readonly declare typeset return exit break continue set unset shift source eval exec trap wait alias", HtKeyword)
-                },
-                _ -> (),
-            };
-            mapInsert(hlKwTables, tag, m);
-            m
+  let tag = langTableTag(lang);
+  match mapGet(hlKwTables, tag) {
+    Some(m) -> m,
+    None -> {
+      let m: Map String HlTok = mapNew();
+      match lang {
+        LangSidra -> {
+          insertWords(m, "true false", HtNumber);
+          insertWords(m, "def extern if else while for break continue let cell type data match concept instance pub use as verified opaque requires ensures invariant decreases forall exists", HtKeyword)
         },
-    }
+        LangRust -> {
+          insertWords(m, "bool char str usize isize u8 u16 u32 u64 u128 i8 i16 i32 i64 i128 f32 f64 Self", HtType);
+          insertWords(m, "true false", HtNumber);
+          insertWords(m, "as async await break const continue crate dyn else enum extern fn for if impl in let loop match mod move mut pub ref return static struct super trait type unsafe use where while self", HtKeyword)
+        },
+        LangJsTs -> {
+          insertWords(m, "string number boolean bigint symbol any unknown never object", HtType);
+          insertWords(m, "true false null undefined NaN Infinity", HtNumber);
+          insertWords(m, "as async await break case catch class const continue debugger declare default delete do else enum export extends finally for from function if implements import in infer instanceof interface is keyof let namespace new of override private protected public readonly return satisfies static super switch this throw try type typeof var void while with yield", HtKeyword)
+        },
+        LangPython -> {
+          insertWords(m, "int float str bool bytes list dict set tuple object type", HtType);
+          insertWords(m, "True False None", HtNumber);
+          insertWords(m, "and as assert async await break case class continue def del elif else except finally for from global if import in is lambda match nonlocal not or pass raise return try while with yield self cls", HtKeyword)
+        },
+        LangGo -> {
+          insertWords(m, "any bool byte comparable complex64 complex128 error float32 float64 int int8 int16 int32 int64 rune string uint uint8 uint16 uint32 uint64 uintptr", HtType);
+          insertWords(m, "true false nil iota", HtNumber);
+          insertWords(m, "break case chan const continue default defer else fallthrough for func go goto if import interface map package range return select struct switch type var", HtKeyword)
+        },
+        LangC -> {
+          insertWords(m, "void bool char short int long float double signed unsigned size_t ssize_t ptrdiff_t intptr_t uintptr_t int8_t int16_t int32_t int64_t uint8_t uint16_t uint32_t uint64_t id BOOL NSInteger NSUInteger CGFloat", HtType);
+          insertWords(m, "true false NULL nullptr YES NO nil", HtNumber);
+          insertWords(m, "alignas alignof auto break case catch class concept const constexpr continue default delete do else enum explicit extern final for friend goto if inline mutable namespace new noexcept operator override private protected public register requires return sizeof static static_assert struct switch template this throw try typedef typename union using virtual volatile while", HtKeyword)
+        },
+        LangSwift -> {
+          insertWords(m, "true false nil", HtNumber);
+          insertWords(m, "actor as async await break case catch class continue default defer deinit do else enum extension fallthrough fileprivate final for func guard if import in init inout internal is let mutating open operator override private protocol public repeat rethrows return self some static struct subscript super switch throw throws try typealias var where while", HtKeyword)
+        },
+        LangSql -> {
+          insertWords(m, "int integer bigint smallint serial text varchar char boolean bool float double numeric decimal real date time timestamp timestamptz json jsonb uuid bytea blob", HtType);
+          insertWords(m, "true false null", HtNumber);
+          insertWords(m, "select from where join inner left right outer full cross on as and or not in is like ilike between case when then else end group by order asc desc having limit offset distinct union all insert into values update set delete create alter drop table index view with recursive primary key foreign references unique default check exists if returning begin commit rollback transaction explain", HtKeyword)
+        },
+        LangShell -> {
+          insertWords(m, "if then else elif fi for in do done while until case esac function select export local readonly declare typeset return exit break continue set unset shift source eval exec trap wait alias", HtKeyword)
+        },
+        _ -> (),
+      };
+      mapInsert(hlKwTables, tag, m);
+      m
+    },
+  }
 }
 
 // ============================================================================
@@ -513,230 +513,230 @@ def langKwTable(lang: HlLang): Map String HlTok = {
 // ============================================================================
 
 def lexCodeLang(em: HlEmitter, lang: HlLang, src: String): Void = {
-    let n = strLen(src);
-    let isSidra = lang == LangSidra;
-    let isRust = lang == LangRust;
-    let isJsTs = lang == LangJsTs;
-    let isPython = lang == LangPython;
-    let isGo = lang == LangGo;
-    let isC = lang == LangC;
-    let isSwift = lang == LangSwift;
-    let isSql = lang == LangSql;
-    let kwMap = langKwTable(lang);
+  let n = strLen(src);
+  let isSidra = lang == LangSidra;
+  let isRust = lang == LangRust;
+  let isJsTs = lang == LangJsTs;
+  let isPython = lang == LangPython;
+  let isGo = lang == LangGo;
+  let isC = lang == LangC;
+  let isSwift = lang == LangSwift;
+  let isSql = lang == LangSql;
+  let kwMap = langKwTable(lang);
 
-    let slashLine = isSidra || isRust || isJsTs || isGo || isC || isSwift;
-    let slashBlock = isSidra || isRust || isJsTs || isGo || isC || isSwift || isSql;
-    let hashLine = isPython;
-    let dashLine = isSql;
-    let tripleQuote = isPython || isSwift;
-    let backtickStr = isJsTs || isGo;
-    let pascalType = !(isC || isSql);
+  let slashLine = isSidra || isRust || isJsTs || isGo || isC || isSwift;
+  let slashBlock = isSidra || isRust || isJsTs || isGo || isC || isSwift || isSql;
+  let hashLine = isPython;
+  let dashLine = isSql;
+  let tripleQuote = isPython || isSwift;
+  let backtickStr = isJsTs || isGo;
+  let pascalType = !(isC || isSql);
 
-    let i = cell 0;
-    let prevDef = cell false;
-    let inForHeader = cell false;
-    let afterExtern = cell false;
+  let i = cell 0;
+  let prevDef = cell false;
+  let inForHeader = cell false;
+  let afterExtern = cell false;
 
-    if (n >= 2 && strByteAt(src, 0) == 35 && strByteAt(src, 1) == 33) {
-        let end = scanToLineEnd(src, n, 2);
-        emitterEmit(em, HtComment, src, 0, end);
-        i <- end
-    };
+  if (n >= 2 && strByteAt(src, 0) == 35 && strByteAt(src, 1) == 33) {
+    let end = scanToLineEnd(src, n, 2);
+    emitterEmit(em, HtComment, src, 0, end);
+    i <- end
+  };
 
-    while (@i < n) {
-        let start = @i;
-        let b = strByteAt(src, start);
+  while (@i < n) {
+    let start = @i;
+    let b = strByteAt(src, start);
 
-        if (b == 10 || b == 13 || b == 32 || b == 9) {
-            let j = cell (start + 1);
-            while (@j < n) {
-                let c = strByteAt(src, @j);
-                if (c == 10 || c == 13 || c == 32 || c == 9) {
-                    if (c == 10) { inForHeader <- false };
-                    j <- @j + 1
-                } else {
-                    break
-                }
-            };
-            if (b == 10) { inForHeader <- false };
-            emitterEmit(em, HtPlain, src, start, @j);
-            i <- @j
-        } else if (slashLine && b == 47 && start + 1 < n && strByteAt(src, start + 1) == 47) {
-            let end = scanToLineEnd(src, n, start + 2);
-            emitterEmit(em, HtComment, src, start, end);
-            i <- end
-        } else if (slashBlock && b == 47 && start + 1 < n && strByteAt(src, start + 1) == 42) {
-            let end = scanBlockCommentEnd(src, n, start);
-            emitterEmit(em, HtComment, src, start, end);
-            i <- end
-        } else if (hashLine && b == 35) {
-            let end = scanToLineEnd(src, n, start + 1);
-            emitterEmit(em, HtComment, src, start, end);
-            i <- end
-        } else if (dashLine && b == 45 && start + 1 < n && strByteAt(src, start + 1) == 45) {
-            let end = scanToLineEnd(src, n, start + 2);
-            emitterEmit(em, HtComment, src, start, end);
-            i <- end
-        } else if (isC && b == 35) {
-            let j = cell (start + 1);
-            while (@j < n && (strByteAt(src, @j) == 32 || strByteAt(src, @j) == 9)) {
-                j <- @j + 1
-            };
-            while (@j < n && isWordCont(strByteAt(src, @j))) {
-                j <- @j + 1
-            };
-            emitterEmit(em, HtKeyword, src, start, @j);
-            i <- @j;
-            prevDef <- false;
-            afterExtern <- false
-        } else if (isRust && b == 35 && start + 1 < n && (strByteAt(src, start + 1) == 91 || (strByteAt(src, start + 1) == 33 && start + 2 < n && strByteAt(src, start + 2) == 91))) {
-            let j = cell (start + 2);
-            let depth = cell 1;
-            if (strByteAt(src, start + 1) == 33) { j <- start + 3 };
-            while (@j < n && @depth > 0) {
-                let c = strByteAt(src, @j);
-                if (c == 91) { depth <- @depth + 1 }
-                else if (c == 93) { depth <- @depth - 1 };
-                j <- @j + 1
-            };
-            emitterEmit(em, HtProp, src, start, @j);
-            i <- @j;
-            prevDef <- false
-        } else if ((isPython || isJsTs || isSwift || isC) && b == 64 && start + 1 < n && isWordStart(strByteAt(src, start + 1))) {
-            let j = cell (start + 2);
-            while (@j < n && isWordCont(strByteAt(src, @j))) {
-                j <- @j + 1
-            };
-            emitterEmit(em, if (isC) HtKeyword else HtProp, src, start, @j);
-            i <- @j;
-            prevDef <- false
-        } else if (isSidra && b == 36 && start + 1 < n && isWordStart(strByteAt(src, start + 1))) {
-            let j = cell (start + 2);
-            while (@j < n && isWordCont(strByteAt(src, @j))) {
-                j <- @j + 1
-            };
-            emitterEmit(em, HtType, src, start, @j);
-            i <- @j;
-            prevDef <- false;
-            afterExtern <- false
-        } else if (tripleQuote && (b == 34 || b == 39) && start + 2 < n && strByteAt(src, start + 1) == b && strByteAt(src, start + 2) == b) {
-            let end = scanTripleQuoted(src, n, start, b);
-            emitterEmit(em, HtString, src, start, end);
-            i <- end;
-            prevDef <- false;
-            afterExtern <- false
-        } else if (b == 34) {
-            let end = scanQuoted(src, n, start, 34, isSidra || isRust);
-            emitterEmit(em, HtString, src, start, end);
-            i <- end;
-            prevDef <- false;
-            afterExtern <- false
-        } else if (backtickStr && b == 96) {
-            let end = scanQuoted(src, n, start, 96, true);
-            emitterEmit(em, HtString, src, start, end);
-            i <- end;
-            prevDef <- false
-        } else if (b == 39) {
-            if (isRust && start + 1 < n && isWordStart(strByteAt(src, start + 1)) && !(start + 2 < n && strByteAt(src, start + 2) == 39)) {
-                let j = cell (start + 2);
-                while (@j < n && isWordCont(strByteAt(src, @j))) {
-                    j <- @j + 1
-                };
-                emitterEmit(em, HtType, src, start, @j);
-                i <- @j
-            } else {
-                let end = scanQuoted(src, n, start, 39, isSql);
-                emitterEmit(em, HtString, src, start, end);
-                i <- end
-            };
-            prevDef <- false;
-            afterExtern <- false
-        } else if (isDigitByte(b)) {
-            let end = scanNumberEnd(src, n, start);
-            emitterEmit(em, HtNumber, src, start, end);
-            i <- end;
-            prevDef <- false;
-            afterExtern <- false
-        } else if (isWordStart(b)) {
-            let pyStrPrefix = isPython && (b == 102 || b == 114 || b == 98 || b == 117 || b == 70 || b == 82 || b == 66 || b == 85);
-            if (pyStrPrefix && start + 1 < n && (strByteAt(src, start + 1) == 34 || strByteAt(src, start + 1) == 39)) {
-                let q = strByteAt(src, start + 1);
-                let end = if (start + 3 < n && strByteAt(src, start + 2) == q && strByteAt(src, start + 3) == q) {
-                    scanTripleQuoted(src, n, start + 1, q)
-                } else {
-                    scanQuoted(src, n, start + 1, q, false)
-                };
-                emitterEmit(em, HtString, src, start, end);
-                i <- end;
-                prevDef <- false
-            } else {
-                let j = cell (start + 1);
-                while (@j < n && isWordCont(strByteAt(src, @j))) {
-                    j <- @j + 1
-                };
-                let end = @j;
-                let word = strSlice(src, start, end);
-                let nextB = nextNonSpaceByte(src, n, end);
-                let isCall = nextB == 40;
-
-                let tk = match mapGet(kwMap, if (isSql) toLowerAscii(word) else word) {
-                    Some(t) -> t,
-                    None ->
-                        if (isSidra && @inForHeader && word == "in") HtKeyword
-                        else if (isSidra && @afterExtern && (word == "noalloc" || word == "ptr" || word == "init")) HtKeyword
-                        else if (isSidra && @prevDef) HtFn
-                        else if (pascalType && isUpperByte(b)) HtType
-                        else if ((pascalType && @prevDef) || isCall || (isRust && end < n && strByteAt(src, end) == 33)) HtFn
-                        else HtPlain,
-                };
-
-                emitterEmit(em, tk, src, start, end);
-                i <- end;
-
-                if (isSidra) {
-                    if (word == "for") { inForHeader <- true }
-                    else if (word == "in" && @inForHeader) { inForHeader <- false };
-                    if (word == "extern") { afterExtern <- true }
-                    else if (@afterExtern && (word == "noalloc" || word == "ptr" || word == "init")) { () }
-                    else { afterExtern <- false };
-                    prevDef <- word == "def"
-                } else {
-                    prevDef <- word == "fn" || word == "def" || word == "func" || word == "function"
-                }
-            }
-        } else if (b == 46 && start + 1 < n && strByteAt(src, start + 1) == 46) {
-            let end = if (start + 2 < n && strByteAt(src, start + 2) == 46) start + 3 else start + 2;
-            emitterEmit(em, HtOp, src, start, end);
-            i <- end;
-            prevDef <- false
-        } else if (isOpChar(b)) {
-            let j = cell (start + 1);
-            while (@j < n) {
-                let nb = strByteAt(src, @j);
-                if (nb == 47 && @j + 1 < n && (strByteAt(src, @j + 1) == 47 || strByteAt(src, @j + 1) == 42)) {
-                    break
-                } else if (isOpChar(nb)) {
-                    j <- @j + 1
-                } else {
-                    break
-                }
-            };
-            let end = @j;
-            emitterEmit(em, HtOp, src, start, end);
-            if (isSidra && end - start == 2 && strByteAt(src, start) == 61 && strByteAt(src, start + 1) == 62) {
-                ()
-            } else {
-                prevDef <- false
-            };
-            i <- end
+    if (b == 10 || b == 13 || b == 32 || b == 9) {
+      let j = cell (start + 1);
+      while (@j < n) {
+        let c = strByteAt(src, @j);
+        if (c == 10 || c == 13 || c == 32 || c == 9) {
+          if (c == 10) { inForHeader <- false };
+          j <- @j + 1
         } else {
-            if (b == 123) { inForHeader <- false };
-            if (b != 40 && b != 41 && b != 44) { prevDef <- false };
-            afterExtern <- false;
-            emitterEmit(em, HtPlain, src, start, start + 1);
-            i <- start + 1
+          break
         }
+      };
+      if (b == 10) { inForHeader <- false };
+      emitterEmit(em, HtPlain, src, start, @j);
+      i <- @j
+    } else if (slashLine && b == 47 && start + 1 < n && strByteAt(src, start + 1) == 47) {
+      let end = scanToLineEnd(src, n, start + 2);
+      emitterEmit(em, HtComment, src, start, end);
+      i <- end
+    } else if (slashBlock && b == 47 && start + 1 < n && strByteAt(src, start + 1) == 42) {
+      let end = scanBlockCommentEnd(src, n, start);
+      emitterEmit(em, HtComment, src, start, end);
+      i <- end
+    } else if (hashLine && b == 35) {
+      let end = scanToLineEnd(src, n, start + 1);
+      emitterEmit(em, HtComment, src, start, end);
+      i <- end
+    } else if (dashLine && b == 45 && start + 1 < n && strByteAt(src, start + 1) == 45) {
+      let end = scanToLineEnd(src, n, start + 2);
+      emitterEmit(em, HtComment, src, start, end);
+      i <- end
+    } else if (isC && b == 35) {
+      let j = cell (start + 1);
+      while (@j < n && (strByteAt(src, @j) == 32 || strByteAt(src, @j) == 9)) {
+        j <- @j + 1
+      };
+      while (@j < n && isWordCont(strByteAt(src, @j))) {
+        j <- @j + 1
+      };
+      emitterEmit(em, HtKeyword, src, start, @j);
+      i <- @j;
+      prevDef <- false;
+      afterExtern <- false
+    } else if (isRust && b == 35 && start + 1 < n && (strByteAt(src, start + 1) == 91 || (strByteAt(src, start + 1) == 33 && start + 2 < n && strByteAt(src, start + 2) == 91))) {
+      let j = cell (start + 2);
+      let depth = cell 1;
+      if (strByteAt(src, start + 1) == 33) { j <- start + 3 };
+      while (@j < n && @depth > 0) {
+        let c = strByteAt(src, @j);
+        if (c == 91) { depth <- @depth + 1 }
+        else if (c == 93) { depth <- @depth - 1 };
+        j <- @j + 1
+      };
+      emitterEmit(em, HtProp, src, start, @j);
+      i <- @j;
+      prevDef <- false
+    } else if ((isPython || isJsTs || isSwift || isC) && b == 64 && start + 1 < n && isWordStart(strByteAt(src, start + 1))) {
+      let j = cell (start + 2);
+      while (@j < n && isWordCont(strByteAt(src, @j))) {
+        j <- @j + 1
+      };
+      emitterEmit(em, if (isC) HtKeyword else HtProp, src, start, @j);
+      i <- @j;
+      prevDef <- false
+    } else if (isSidra && b == 36 && start + 1 < n && isWordStart(strByteAt(src, start + 1))) {
+      let j = cell (start + 2);
+      while (@j < n && isWordCont(strByteAt(src, @j))) {
+        j <- @j + 1
+      };
+      emitterEmit(em, HtType, src, start, @j);
+      i <- @j;
+      prevDef <- false;
+      afterExtern <- false
+    } else if (tripleQuote && (b == 34 || b == 39) && start + 2 < n && strByteAt(src, start + 1) == b && strByteAt(src, start + 2) == b) {
+      let end = scanTripleQuoted(src, n, start, b);
+      emitterEmit(em, HtString, src, start, end);
+      i <- end;
+      prevDef <- false;
+      afterExtern <- false
+    } else if (b == 34) {
+      let end = scanQuoted(src, n, start, 34, isSidra || isRust);
+      emitterEmit(em, HtString, src, start, end);
+      i <- end;
+      prevDef <- false;
+      afterExtern <- false
+    } else if (backtickStr && b == 96) {
+      let end = scanQuoted(src, n, start, 96, true);
+      emitterEmit(em, HtString, src, start, end);
+      i <- end;
+      prevDef <- false
+    } else if (b == 39) {
+      if (isRust && start + 1 < n && isWordStart(strByteAt(src, start + 1)) && !(start + 2 < n && strByteAt(src, start + 2) == 39)) {
+        let j = cell (start + 2);
+        while (@j < n && isWordCont(strByteAt(src, @j))) {
+          j <- @j + 1
+        };
+        emitterEmit(em, HtType, src, start, @j);
+        i <- @j
+      } else {
+        let end = scanQuoted(src, n, start, 39, isSql);
+        emitterEmit(em, HtString, src, start, end);
+        i <- end
+      };
+      prevDef <- false;
+      afterExtern <- false
+    } else if (isDigitByte(b)) {
+      let end = scanNumberEnd(src, n, start);
+      emitterEmit(em, HtNumber, src, start, end);
+      i <- end;
+      prevDef <- false;
+      afterExtern <- false
+    } else if (isWordStart(b)) {
+      let pyStrPrefix = isPython && (b == 102 || b == 114 || b == 98 || b == 117 || b == 70 || b == 82 || b == 66 || b == 85);
+      if (pyStrPrefix && start + 1 < n && (strByteAt(src, start + 1) == 34 || strByteAt(src, start + 1) == 39)) {
+        let q = strByteAt(src, start + 1);
+        let end = if (start + 3 < n && strByteAt(src, start + 2) == q && strByteAt(src, start + 3) == q) {
+          scanTripleQuoted(src, n, start + 1, q)
+        } else {
+          scanQuoted(src, n, start + 1, q, false)
+        };
+        emitterEmit(em, HtString, src, start, end);
+        i <- end;
+        prevDef <- false
+      } else {
+        let j = cell (start + 1);
+        while (@j < n && isWordCont(strByteAt(src, @j))) {
+          j <- @j + 1
+        };
+        let end = @j;
+        let word = strSlice(src, start, end);
+        let nextB = nextNonSpaceByte(src, n, end);
+        let isCall = nextB == 40;
+
+        let tk = match mapGet(kwMap, if (isSql) toLowerAscii(word) else word) {
+          Some(t) -> t,
+          None ->
+            if (isSidra && @inForHeader && word == "in") HtKeyword
+            else if (isSidra && @afterExtern && (word == "noalloc" || word == "ptr" || word == "init")) HtKeyword
+            else if (isSidra && @prevDef) HtFn
+            else if (pascalType && isUpperByte(b)) HtType
+            else if ((pascalType && @prevDef) || isCall || (isRust && end < n && strByteAt(src, end) == 33)) HtFn
+            else HtPlain,
+        };
+
+        emitterEmit(em, tk, src, start, end);
+        i <- end;
+
+        if (isSidra) {
+          if (word == "for") { inForHeader <- true }
+          else if (word == "in" && @inForHeader) { inForHeader <- false };
+          if (word == "extern") { afterExtern <- true }
+          else if (@afterExtern && (word == "noalloc" || word == "ptr" || word == "init")) { () }
+          else { afterExtern <- false };
+          prevDef <- word == "def"
+        } else {
+          prevDef <- word == "fn" || word == "def" || word == "func" || word == "function"
+        }
+      }
+    } else if (b == 46 && start + 1 < n && strByteAt(src, start + 1) == 46) {
+      let end = if (start + 2 < n && strByteAt(src, start + 2) == 46) start + 3 else start + 2;
+      emitterEmit(em, HtOp, src, start, end);
+      i <- end;
+      prevDef <- false
+    } else if (isOpChar(b)) {
+      let j = cell (start + 1);
+      while (@j < n) {
+        let nb = strByteAt(src, @j);
+        if (nb == 47 && @j + 1 < n && (strByteAt(src, @j + 1) == 47 || strByteAt(src, @j + 1) == 42)) {
+          break
+        } else if (isOpChar(nb)) {
+          j <- @j + 1
+        } else {
+          break
+        }
+      };
+      let end = @j;
+      emitterEmit(em, HtOp, src, start, end);
+      if (isSidra && end - start == 2 && strByteAt(src, start) == 61 && strByteAt(src, start + 1) == 62) {
+        ()
+      } else {
+        prevDef <- false
+      };
+      i <- end
+    } else {
+      if (b == 123) { inForHeader <- false };
+      if (b != 40 && b != 41 && b != 44) { prevDef <- false };
+      afterExtern <- false;
+      emitterEmit(em, HtPlain, src, start, start + 1);
+      i <- start + 1
     }
+  }
 }
 
 // ============================================================================
@@ -744,448 +744,448 @@ def lexCodeLang(em: HlEmitter, lang: HlLang, src: String): Void = {
 // ============================================================================
 
 def lexJson(em: HlEmitter, src: String): Void = {
-    let n = strLen(src);
-    let i = cell 0;
-    while (@i < n) {
-        let start = @i;
-        let b = strByteAt(src, start);
-        if (b == 47 && start + 1 < n && strByteAt(src, start + 1) == 47) {
-            let end = scanToLineEnd(src, n, start + 2);
-            emitterEmit(em, HtComment, src, start, end);
-            i <- end
-        } else if (b == 47 && start + 1 < n && strByteAt(src, start + 1) == 42) {
-            let end = scanBlockCommentEnd(src, n, start);
-            emitterEmit(em, HtComment, src, start, end);
-            i <- end
-        } else if (b == 34) {
-            let end = scanQuoted(src, n, start, 34, false);
-            let isKey = nextNonSpaceByte(src, n, end) == 58;
-            emitterEmit(em, if (isKey) HtProp else HtString, src, start, end);
-            i <- end
-        } else if (isDigitByte(b) || (b == 45 && start + 1 < n && isDigitByte(strByteAt(src, start + 1)))) {
-            let numStart = if (b == 45) start + 1 else start;
-            let end = scanDecimalEnd(src, n, numStart);
-            emitterEmit(em, HtNumber, src, start, end);
-            i <- end
-        } else if (isWordStart(b)) {
-            let j = cell (start + 1);
-            while (@j < n && isWordCont(strByteAt(src, @j))) { j <- @j + 1 };
-            let w = strSlice(src, start, @j);
-            let tk = if (w == "true" || w == "false" || w == "null") HtNumber else HtPlain;
-            emitterEmit(em, tk, src, start, @j);
-            i <- @j
-        } else if (b == 58) {
-            emitterEmit(em, HtOp, src, start, start + 1);
-            i <- start + 1
-        } else {
-            emitterEmit(em, HtPlain, src, start, start + 1);
-            i <- start + 1
-        }
+  let n = strLen(src);
+  let i = cell 0;
+  while (@i < n) {
+    let start = @i;
+    let b = strByteAt(src, start);
+    if (b == 47 && start + 1 < n && strByteAt(src, start + 1) == 47) {
+      let end = scanToLineEnd(src, n, start + 2);
+      emitterEmit(em, HtComment, src, start, end);
+      i <- end
+    } else if (b == 47 && start + 1 < n && strByteAt(src, start + 1) == 42) {
+      let end = scanBlockCommentEnd(src, n, start);
+      emitterEmit(em, HtComment, src, start, end);
+      i <- end
+    } else if (b == 34) {
+      let end = scanQuoted(src, n, start, 34, false);
+      let isKey = nextNonSpaceByte(src, n, end) == 58;
+      emitterEmit(em, if (isKey) HtProp else HtString, src, start, end);
+      i <- end
+    } else if (isDigitByte(b) || (b == 45 && start + 1 < n && isDigitByte(strByteAt(src, start + 1)))) {
+      let numStart = if (b == 45) start + 1 else start;
+      let end = scanDecimalEnd(src, n, numStart);
+      emitterEmit(em, HtNumber, src, start, end);
+      i <- end
+    } else if (isWordStart(b)) {
+      let j = cell (start + 1);
+      while (@j < n && isWordCont(strByteAt(src, @j))) { j <- @j + 1 };
+      let w = strSlice(src, start, @j);
+      let tk = if (w == "true" || w == "false" || w == "null") HtNumber else HtPlain;
+      emitterEmit(em, tk, src, start, @j);
+      i <- @j
+    } else if (b == 58) {
+      emitterEmit(em, HtOp, src, start, start + 1);
+      i <- start + 1
+    } else {
+      emitterEmit(em, HtPlain, src, start, start + 1);
+      i <- start + 1
     }
+  }
 }
 
 def lexToml(em: HlEmitter, src: String): Void = {
-    let n = strLen(src);
-    let i = cell 0;
-    let atLineStart = cell true;
-    while (@i < n) {
-        let start = @i;
-        let b = strByteAt(src, start);
-        if (b == 10) {
-            emitterEmit(em, HtPlain, src, start, start + 1);
-            atLineStart <- true;
-            i <- start + 1
-        } else if (b == 32 || b == 9 || b == 13) {
-            emitterEmit(em, HtPlain, src, start, start + 1);
-            i <- start + 1
-        } else if (b == 35) {
-            let end = scanToLineEnd(src, n, start + 1);
-            emitterEmit(em, HtComment, src, start, end);
-            i <- end
-        } else if (@atLineStart && b == 91) {
-            let j = cell (start + 1);
-            while (@j < n && strByteAt(src, @j) != 10 && strByteAt(src, @j) != 35) {
-                if (strByteAt(src, @j) == 93) {
-                    j <- @j + 1;
-                    if (@j < n && strByteAt(src, @j) == 93) { j <- @j + 1 };
-                    break
-                };
-                j <- @j + 1
-            };
-            emitterEmit(em, HtType, src, start, @j);
-            atLineStart <- false;
-            i <- @j
-        } else if ((b == 34 || b == 39) && start + 2 < n && strByteAt(src, start + 1) == b && strByteAt(src, start + 2) == b) {
-            let end = scanTripleQuoted(src, n, start, b);
-            emitterEmit(em, HtString, src, start, end);
-            atLineStart <- false;
-            i <- end
-        } else if (b == 34 || b == 39) {
-            let end = scanQuoted(src, n, start, b, false);
-            let isKey = @atLineStart && nextNonSpaceByte(src, n, end) == 61;
-            emitterEmit(em, if (isKey) HtProp else HtString, src, start, end);
-            atLineStart <- false;
-            i <- end
-        } else if (isDigitByte(b) || (b == 45 && start + 1 < n && isDigitByte(strByteAt(src, start + 1)))) {
-            let j = cell (start + 1);
-            while (@j < n) {
-                let c = strByteAt(src, @j);
-                if (isAlphaNumByte(c) || c == 95 || c == 46 || c == 45 || c == 58 || c == 43) {
-                    j <- @j + 1
-                } else {
-                    break
-                }
-            };
-            emitterEmit(em, HtNumber, src, start, @j);
-            atLineStart <- false;
-            i <- @j
-        } else if (isWordStart(b)) {
-            let j = cell (start + 1);
-            while (@j < n && (isWordCont(strByteAt(src, @j)) || strByteAt(src, @j) == 45)) {
-                j <- @j + 1
-            };
-            let w = strSlice(src, start, @j);
-            let nb = nextNonSpaceByte(src, n, @j);
-            let tk = if (@atLineStart && (nb == 61 || nb == 46)) HtProp
-                else if (nb == 61) HtProp
-                else if (w == "true" || w == "false") HtNumber
-                else HtPlain;
-            emitterEmit(em, tk, src, start, @j);
-            atLineStart <- false;
-            i <- @j
-        } else if (b == 61) {
-            emitterEmit(em, HtOp, src, start, start + 1);
-            atLineStart <- false;
-            i <- start + 1
+  let n = strLen(src);
+  let i = cell 0;
+  let atLineStart = cell true;
+  while (@i < n) {
+    let start = @i;
+    let b = strByteAt(src, start);
+    if (b == 10) {
+      emitterEmit(em, HtPlain, src, start, start + 1);
+      atLineStart <- true;
+      i <- start + 1
+    } else if (b == 32 || b == 9 || b == 13) {
+      emitterEmit(em, HtPlain, src, start, start + 1);
+      i <- start + 1
+    } else if (b == 35) {
+      let end = scanToLineEnd(src, n, start + 1);
+      emitterEmit(em, HtComment, src, start, end);
+      i <- end
+    } else if (@atLineStart && b == 91) {
+      let j = cell (start + 1);
+      while (@j < n && strByteAt(src, @j) != 10 && strByteAt(src, @j) != 35) {
+        if (strByteAt(src, @j) == 93) {
+          j <- @j + 1;
+          if (@j < n && strByteAt(src, @j) == 93) { j <- @j + 1 };
+          break
+        };
+        j <- @j + 1
+      };
+      emitterEmit(em, HtType, src, start, @j);
+      atLineStart <- false;
+      i <- @j
+    } else if ((b == 34 || b == 39) && start + 2 < n && strByteAt(src, start + 1) == b && strByteAt(src, start + 2) == b) {
+      let end = scanTripleQuoted(src, n, start, b);
+      emitterEmit(em, HtString, src, start, end);
+      atLineStart <- false;
+      i <- end
+    } else if (b == 34 || b == 39) {
+      let end = scanQuoted(src, n, start, b, false);
+      let isKey = @atLineStart && nextNonSpaceByte(src, n, end) == 61;
+      emitterEmit(em, if (isKey) HtProp else HtString, src, start, end);
+      atLineStart <- false;
+      i <- end
+    } else if (isDigitByte(b) || (b == 45 && start + 1 < n && isDigitByte(strByteAt(src, start + 1)))) {
+      let j = cell (start + 1);
+      while (@j < n) {
+        let c = strByteAt(src, @j);
+        if (isAlphaNumByte(c) || c == 95 || c == 46 || c == 45 || c == 58 || c == 43) {
+          j <- @j + 1
         } else {
-            emitterEmit(em, HtPlain, src, start, start + 1);
-            atLineStart <- false;
-            i <- start + 1
+          break
         }
+      };
+      emitterEmit(em, HtNumber, src, start, @j);
+      atLineStart <- false;
+      i <- @j
+    } else if (isWordStart(b)) {
+      let j = cell (start + 1);
+      while (@j < n && (isWordCont(strByteAt(src, @j)) || strByteAt(src, @j) == 45)) {
+        j <- @j + 1
+      };
+      let w = strSlice(src, start, @j);
+      let nb = nextNonSpaceByte(src, n, @j);
+      let tk = if (@atLineStart && (nb == 61 || nb == 46)) HtProp
+        else if (nb == 61) HtProp
+        else if (w == "true" || w == "false") HtNumber
+        else HtPlain;
+      emitterEmit(em, tk, src, start, @j);
+      atLineStart <- false;
+      i <- @j
+    } else if (b == 61) {
+      emitterEmit(em, HtOp, src, start, start + 1);
+      atLineStart <- false;
+      i <- start + 1
+    } else {
+      emitterEmit(em, HtPlain, src, start, start + 1);
+      atLineStart <- false;
+      i <- start + 1
     }
+  }
 }
 
 def lexYaml(em: HlEmitter, src: String): Void = {
-    let n = strLen(src);
-    let i = cell 0;
-    let atLineStart = cell true;
-    while (@i < n) {
-        let start = @i;
-        let b = strByteAt(src, start);
-        if (b == 10) {
-            emitterEmit(em, HtPlain, src, start, start + 1);
-            atLineStart <- true;
-            i <- start + 1
-        } else if (b == 32 || b == 9 || b == 13) {
-            emitterEmit(em, HtPlain, src, start, start + 1);
-            i <- start + 1
-        } else if (b == 35 && (start == 0 || isSpaceByte(strByteAt(src, start - 1)))) {
-            let end = scanToLineEnd(src, n, start + 1);
-            emitterEmit(em, HtComment, src, start, end);
-            i <- end
-        } else if (@atLineStart && b == 45 && start + 1 < n && (strByteAt(src, start + 1) == 32 || strByteAt(src, start + 1) == 10)) {
-            emitterEmit(em, HtOp, src, start, start + 1);
-            i <- start + 1
-        } else if (@atLineStart && start + 2 < n && ((b == 45 && strByteAt(src, start + 1) == 45 && strByteAt(src, start + 2) == 45) || (b == 46 && strByteAt(src, start + 1) == 46 && strByteAt(src, start + 2) == 46))) {
-            emitterEmit(em, HtOp, src, start, start + 3);
-            atLineStart <- false;
-            i <- start + 3
-        } else if (b == 34 || b == 39) {
-            let end = scanQuoted(src, n, start, b, false);
-            let isKey = nextNonSpaceByte(src, n, end) == 58;
-            emitterEmit(em, if (isKey) HtProp else HtString, src, start, end);
-            atLineStart <- false;
-            i <- end
-        } else if (@atLineStart && (isWordStart(b) || b == 46)) {
-            let j = cell (start + 1);
-            while (@j < n) {
-                let c = strByteAt(src, @j);
-                if (isWordCont(c) || c == 45 || c == 46 || c == 47) { j <- @j + 1 }
-                else { break }
-            };
-            let isKey = @j < n && strByteAt(src, @j) == 58 && (@j + 1 >= n || isSpaceByte(strByteAt(src, @j + 1)));
-            if (isKey) {
-                emitterEmit(em, HtProp, src, start, @j);
-                emitterEmit(em, HtOp, src, @j, @j + 1);
-                atLineStart <- false;
-                i <- @j + 1
-            } else {
-                let w = strSlice(src, start, @j);
-                let tk = if (w == "true" || w == "false" || w == "null" || w == "yes" || w == "no") HtNumber else HtPlain;
-                emitterEmit(em, tk, src, start, @j);
-                atLineStart <- false;
-                i <- @j
-            }
-        } else if (isDigitByte(b) || (b == 45 && start + 1 < n && isDigitByte(strByteAt(src, start + 1)))) {
-            let end = scanNumberEnd(src, n, if (b == 45) start + 1 else start);
-            emitterEmit(em, HtNumber, src, start, end);
-            atLineStart <- false;
-            i <- end
-        } else if (isWordStart(b)) {
-            let j = cell (start + 1);
-            while (@j < n && (isWordCont(strByteAt(src, @j)) || strByteAt(src, @j) == 45)) { j <- @j + 1 };
-            let w = strSlice(src, start, @j);
-            let tk = if (w == "true" || w == "false" || w == "null") HtNumber else HtPlain;
-            emitterEmit(em, tk, src, start, @j);
-            atLineStart <- false;
-            i <- @j
-        } else {
-            emitterEmit(em, HtPlain, src, start, start + 1);
-            atLineStart <- false;
-            i <- start + 1
-        }
+  let n = strLen(src);
+  let i = cell 0;
+  let atLineStart = cell true;
+  while (@i < n) {
+    let start = @i;
+    let b = strByteAt(src, start);
+    if (b == 10) {
+      emitterEmit(em, HtPlain, src, start, start + 1);
+      atLineStart <- true;
+      i <- start + 1
+    } else if (b == 32 || b == 9 || b == 13) {
+      emitterEmit(em, HtPlain, src, start, start + 1);
+      i <- start + 1
+    } else if (b == 35 && (start == 0 || isSpaceByte(strByteAt(src, start - 1)))) {
+      let end = scanToLineEnd(src, n, start + 1);
+      emitterEmit(em, HtComment, src, start, end);
+      i <- end
+    } else if (@atLineStart && b == 45 && start + 1 < n && (strByteAt(src, start + 1) == 32 || strByteAt(src, start + 1) == 10)) {
+      emitterEmit(em, HtOp, src, start, start + 1);
+      i <- start + 1
+    } else if (@atLineStart && start + 2 < n && ((b == 45 && strByteAt(src, start + 1) == 45 && strByteAt(src, start + 2) == 45) || (b == 46 && strByteAt(src, start + 1) == 46 && strByteAt(src, start + 2) == 46))) {
+      emitterEmit(em, HtOp, src, start, start + 3);
+      atLineStart <- false;
+      i <- start + 3
+    } else if (b == 34 || b == 39) {
+      let end = scanQuoted(src, n, start, b, false);
+      let isKey = nextNonSpaceByte(src, n, end) == 58;
+      emitterEmit(em, if (isKey) HtProp else HtString, src, start, end);
+      atLineStart <- false;
+      i <- end
+    } else if (@atLineStart && (isWordStart(b) || b == 46)) {
+      let j = cell (start + 1);
+      while (@j < n) {
+        let c = strByteAt(src, @j);
+        if (isWordCont(c) || c == 45 || c == 46 || c == 47) { j <- @j + 1 }
+        else { break }
+      };
+      let isKey = @j < n && strByteAt(src, @j) == 58 && (@j + 1 >= n || isSpaceByte(strByteAt(src, @j + 1)));
+      if (isKey) {
+        emitterEmit(em, HtProp, src, start, @j);
+        emitterEmit(em, HtOp, src, @j, @j + 1);
+        atLineStart <- false;
+        i <- @j + 1
+      } else {
+        let w = strSlice(src, start, @j);
+        let tk = if (w == "true" || w == "false" || w == "null" || w == "yes" || w == "no") HtNumber else HtPlain;
+        emitterEmit(em, tk, src, start, @j);
+        atLineStart <- false;
+        i <- @j
+      }
+    } else if (isDigitByte(b) || (b == 45 && start + 1 < n && isDigitByte(strByteAt(src, start + 1)))) {
+      let end = scanNumberEnd(src, n, if (b == 45) start + 1 else start);
+      emitterEmit(em, HtNumber, src, start, end);
+      atLineStart <- false;
+      i <- end
+    } else if (isWordStart(b)) {
+      let j = cell (start + 1);
+      while (@j < n && (isWordCont(strByteAt(src, @j)) || strByteAt(src, @j) == 45)) { j <- @j + 1 };
+      let w = strSlice(src, start, @j);
+      let tk = if (w == "true" || w == "false" || w == "null") HtNumber else HtPlain;
+      emitterEmit(em, tk, src, start, @j);
+      atLineStart <- false;
+      i <- @j
+    } else {
+      emitterEmit(em, HtPlain, src, start, start + 1);
+      atLineStart <- false;
+      i <- start + 1
     }
+  }
 }
 
 def lexShell(em: HlEmitter, src: String): Void = {
-    let n = strLen(src);
-    let kwMap = langKwTable(LangShell);
-    let i = cell 0;
-    let atCmdPos = cell true;
-    while (@i < n) {
-        let start = @i;
-        let b = strByteAt(src, start);
-        if (b == 10 || b == 13) {
-            emitterEmit(em, HtPlain, src, start, start + 1);
-            atCmdPos <- true;
-            i <- start + 1
-        } else if (b == 32 || b == 9) {
-            emitterEmit(em, HtPlain, src, start, start + 1);
-            i <- start + 1
-        } else if (b == 35 && (start == 0 || isSpaceByte(strByteAt(src, start - 1)))) {
-            let end = scanToLineEnd(src, n, start + 1);
-            emitterEmit(em, HtComment, src, start, end);
-            i <- end
-        } else if (b == 34 || b == 39 || b == 96) {
-            let end = scanQuoted(src, n, start, b, true);
-            emitterEmit(em, HtString, src, start, end);
-            atCmdPos <- false;
-            i <- end
-        } else if (b == 36) {
-            let j = cell (start + 1);
-            if (@j < n && strByteAt(src, @j) == 123) {
-                while (@j < n && strByteAt(src, @j) != 125 && strByteAt(src, @j) != 10) { j <- @j + 1 };
-                if (@j < n && strByteAt(src, @j) == 125) { j <- @j + 1 }
-            } else if (@j < n && isWordCont(strByteAt(src, @j))) {
-                while (@j < n && isWordCont(strByteAt(src, @j))) { j <- @j + 1 }
-            } else if (@j < n && (strByteAt(src, @j) == 63 || strByteAt(src, @j) == 36 || strByteAt(src, @j) == 64 || strByteAt(src, @j) == 42 || strByteAt(src, @j) == 35)) {
-                j <- @j + 1
-            };
-            emitterEmit(em, HtType, src, start, @j);
-            atCmdPos <- false;
-            i <- @j
-        } else if (b == 45 && !@atCmdPos && start + 1 < n && (isAlphaNumByte(strByteAt(src, start + 1)) || strByteAt(src, start + 1) == 45)) {
-            let j = cell (start + 1);
-            while (@j < n) {
-                let c = strByteAt(src, @j);
-                if (isAlphaNumByte(c) || c == 45 || c == 95) { j <- @j + 1 }
-                else { break }
-            };
-            emitterEmit(em, HtProp, src, start, @j);
-            i <- @j
-        } else if (b == 124 || b == 38 || b == 59 || b == 62 || b == 60) {
-            let j = cell (start + 1);
-            if (@j < n && (strByteAt(src, @j) == b || strByteAt(src, @j) == 38)) { j <- @j + 1 };
-            emitterEmit(em, HtOp, src, start, @j);
-            if (b == 124 || b == 38 || b == 59) { atCmdPos <- true };
-            i <- @j
-        } else if (isWordStart(b)) {
-            let j = cell (start + 1);
-            while (@j < n && (isWordCont(strByteAt(src, @j)) || strByteAt(src, @j) == 45)) { j <- @j + 1 };
-            let w = strSlice(src, start, @j);
-            let isEnvAssign = @j < n && strByteAt(src, @j) == 61;
-            if (isEnvAssign) {
-                emitterEmit(em, HtProp, src, start, @j);
-                emitterEmit(em, HtOp, src, @j, @j + 1);
-                i <- @j + 1
-            } else {
-                let tk = match mapGet(kwMap, w) {
-                    Some(t) -> t,
-                    None -> if (@atCmdPos) HtFn else HtPlain,
-                };
-                emitterEmit(em, tk, src, start, @j);
-                atCmdPos <- w == "sudo" || w == "env" || w == "then" || w == "do" || w == "else";
-                i <- @j
-            }
-        } else if (isDigitByte(b)) {
-            let end = scanDecimalEnd(src, n, start);
-            emitterEmit(em, HtNumber, src, start, end);
-            atCmdPos <- false;
-            i <- end
-        } else {
-            emitterEmit(em, HtPlain, src, start, start + 1);
-            if (b == 40) { atCmdPos <- true } else { atCmdPos <- false };
-            i <- start + 1
-        }
+  let n = strLen(src);
+  let kwMap = langKwTable(LangShell);
+  let i = cell 0;
+  let atCmdPos = cell true;
+  while (@i < n) {
+    let start = @i;
+    let b = strByteAt(src, start);
+    if (b == 10 || b == 13) {
+      emitterEmit(em, HtPlain, src, start, start + 1);
+      atCmdPos <- true;
+      i <- start + 1
+    } else if (b == 32 || b == 9) {
+      emitterEmit(em, HtPlain, src, start, start + 1);
+      i <- start + 1
+    } else if (b == 35 && (start == 0 || isSpaceByte(strByteAt(src, start - 1)))) {
+      let end = scanToLineEnd(src, n, start + 1);
+      emitterEmit(em, HtComment, src, start, end);
+      i <- end
+    } else if (b == 34 || b == 39 || b == 96) {
+      let end = scanQuoted(src, n, start, b, true);
+      emitterEmit(em, HtString, src, start, end);
+      atCmdPos <- false;
+      i <- end
+    } else if (b == 36) {
+      let j = cell (start + 1);
+      if (@j < n && strByteAt(src, @j) == 123) {
+        while (@j < n && strByteAt(src, @j) != 125 && strByteAt(src, @j) != 10) { j <- @j + 1 };
+        if (@j < n && strByteAt(src, @j) == 125) { j <- @j + 1 }
+      } else if (@j < n && isWordCont(strByteAt(src, @j))) {
+        while (@j < n && isWordCont(strByteAt(src, @j))) { j <- @j + 1 }
+      } else if (@j < n && (strByteAt(src, @j) == 63 || strByteAt(src, @j) == 36 || strByteAt(src, @j) == 64 || strByteAt(src, @j) == 42 || strByteAt(src, @j) == 35)) {
+        j <- @j + 1
+      };
+      emitterEmit(em, HtType, src, start, @j);
+      atCmdPos <- false;
+      i <- @j
+    } else if (b == 45 && !@atCmdPos && start + 1 < n && (isAlphaNumByte(strByteAt(src, start + 1)) || strByteAt(src, start + 1) == 45)) {
+      let j = cell (start + 1);
+      while (@j < n) {
+        let c = strByteAt(src, @j);
+        if (isAlphaNumByte(c) || c == 45 || c == 95) { j <- @j + 1 }
+        else { break }
+      };
+      emitterEmit(em, HtProp, src, start, @j);
+      i <- @j
+    } else if (b == 124 || b == 38 || b == 59 || b == 62 || b == 60) {
+      let j = cell (start + 1);
+      if (@j < n && (strByteAt(src, @j) == b || strByteAt(src, @j) == 38)) { j <- @j + 1 };
+      emitterEmit(em, HtOp, src, start, @j);
+      if (b == 124 || b == 38 || b == 59) { atCmdPos <- true };
+      i <- @j
+    } else if (isWordStart(b)) {
+      let j = cell (start + 1);
+      while (@j < n && (isWordCont(strByteAt(src, @j)) || strByteAt(src, @j) == 45)) { j <- @j + 1 };
+      let w = strSlice(src, start, @j);
+      let isEnvAssign = @j < n && strByteAt(src, @j) == 61;
+      if (isEnvAssign) {
+        emitterEmit(em, HtProp, src, start, @j);
+        emitterEmit(em, HtOp, src, @j, @j + 1);
+        i <- @j + 1
+      } else {
+        let tk = match mapGet(kwMap, w) {
+          Some(t) -> t,
+          None -> if (@atCmdPos) HtFn else HtPlain,
+        };
+        emitterEmit(em, tk, src, start, @j);
+        atCmdPos <- w == "sudo" || w == "env" || w == "then" || w == "do" || w == "else";
+        i <- @j
+      }
+    } else if (isDigitByte(b)) {
+      let end = scanDecimalEnd(src, n, start);
+      emitterEmit(em, HtNumber, src, start, end);
+      atCmdPos <- false;
+      i <- end
+    } else {
+      emitterEmit(em, HtPlain, src, start, start + 1);
+      if (b == 40) { atCmdPos <- true } else { atCmdPos <- false };
+      i <- start + 1
     }
+  }
 }
 
 def lexHtml(em: HlEmitter, src: String): Void = {
-    let n = strLen(src);
-    let i = cell 0;
-    while (@i < n) {
-        let start = @i;
-        let b = strByteAt(src, start);
-        if (b == 60 && start + 3 < n && strByteAt(src, start + 1) == 33 && strByteAt(src, start + 2) == 45 && strByteAt(src, start + 3) == 45) {
-            let j = cell (start + 4);
-            let found = cell false;
-            while (@j + 2 < n && !@found) {
-                if (strByteAt(src, @j) == 45 && strByteAt(src, @j + 1) == 45 && strByteAt(src, @j + 2) == 62) {
-                    j <- @j + 3;
-                    found <- true
-                } else {
-                    j <- @j + 1
-                }
-            };
-            let end = if (@found) @j else n;
-            emitterEmit(em, HtComment, src, start, end);
-            i <- end
-        } else if (b == 60) {
-            let j = cell (start + 1);
-            if (@j < n && (strByteAt(src, @j) == 47 || strByteAt(src, @j) == 33 || strByteAt(src, @j) == 63)) {
-                j <- @j + 1
-            };
-            emitterEmit(em, HtOp, src, start, @j);
-            let nameStart = @j;
-            while (@j < n) {
-                let c = strByteAt(src, @j);
-                if (isAlphaNumByte(c) || c == 45 || c == 95 || c == 58) { j <- @j + 1 }
-                else { break }
-            };
-            if (@j > nameStart) {
-                emitterEmit(em, HtKeyword, src, nameStart, @j)
-            };
-            while (@j < n) {
-                let c = strByteAt(src, @j);
-                if (c == 62) {
-                    emitterEmit(em, HtOp, src, @j, @j + 1);
-                    j <- @j + 1;
-                    break
-                } else if ((c == 47 || c == 63) && @j + 1 < n && strByteAt(src, @j + 1) == 62) {
-                    emitterEmit(em, HtOp, src, @j, @j + 2);
-                    j <- @j + 2;
-                    break
-                } else if (c == 34 || c == 39) {
-                    let end = scanQuoted(src, n, @j, c, true);
-                    emitterEmit(em, HtString, src, @j, end);
-                    j <- end
-                } else if (c == 61) {
-                    emitterEmit(em, HtOp, src, @j, @j + 1);
-                    j <- @j + 1
-                } else if (isWordStart(c)) {
-                    let a0 = @j;
-                    while (@j < n) {
-                        let ac = strByteAt(src, @j);
-                        if (isAlphaNumByte(ac) || ac == 45 || ac == 95 || ac == 58) { j <- @j + 1 }
-                        else { break }
-                    };
-                    emitterEmit(em, HtProp, src, a0, @j)
-                } else {
-                    emitterEmit(em, HtPlain, src, @j, @j + 1);
-                    j <- @j + 1
-                }
-            };
-            i <- @j
+  let n = strLen(src);
+  let i = cell 0;
+  while (@i < n) {
+    let start = @i;
+    let b = strByteAt(src, start);
+    if (b == 60 && start + 3 < n && strByteAt(src, start + 1) == 33 && strByteAt(src, start + 2) == 45 && strByteAt(src, start + 3) == 45) {
+      let j = cell (start + 4);
+      let found = cell false;
+      while (@j + 2 < n && !@found) {
+        if (strByteAt(src, @j) == 45 && strByteAt(src, @j + 1) == 45 && strByteAt(src, @j + 2) == 62) {
+          j <- @j + 3;
+          found <- true
         } else {
-            let j = cell (start + 1);
-            while (@j < n && strByteAt(src, @j) != 60) { j <- @j + 1 };
-            emitterEmit(em, HtPlain, src, start, @j);
-            i <- @j
+          j <- @j + 1
         }
+      };
+      let end = if (@found) @j else n;
+      emitterEmit(em, HtComment, src, start, end);
+      i <- end
+    } else if (b == 60) {
+      let j = cell (start + 1);
+      if (@j < n && (strByteAt(src, @j) == 47 || strByteAt(src, @j) == 33 || strByteAt(src, @j) == 63)) {
+        j <- @j + 1
+      };
+      emitterEmit(em, HtOp, src, start, @j);
+      let nameStart = @j;
+      while (@j < n) {
+        let c = strByteAt(src, @j);
+        if (isAlphaNumByte(c) || c == 45 || c == 95 || c == 58) { j <- @j + 1 }
+        else { break }
+      };
+      if (@j > nameStart) {
+        emitterEmit(em, HtKeyword, src, nameStart, @j)
+      };
+      while (@j < n) {
+        let c = strByteAt(src, @j);
+        if (c == 62) {
+          emitterEmit(em, HtOp, src, @j, @j + 1);
+          j <- @j + 1;
+          break
+        } else if ((c == 47 || c == 63) && @j + 1 < n && strByteAt(src, @j + 1) == 62) {
+          emitterEmit(em, HtOp, src, @j, @j + 2);
+          j <- @j + 2;
+          break
+        } else if (c == 34 || c == 39) {
+          let end = scanQuoted(src, n, @j, c, true);
+          emitterEmit(em, HtString, src, @j, end);
+          j <- end
+        } else if (c == 61) {
+          emitterEmit(em, HtOp, src, @j, @j + 1);
+          j <- @j + 1
+        } else if (isWordStart(c)) {
+          let a0 = @j;
+          while (@j < n) {
+            let ac = strByteAt(src, @j);
+            if (isAlphaNumByte(ac) || ac == 45 || ac == 95 || ac == 58) { j <- @j + 1 }
+            else { break }
+          };
+          emitterEmit(em, HtProp, src, a0, @j)
+        } else {
+          emitterEmit(em, HtPlain, src, @j, @j + 1);
+          j <- @j + 1
+        }
+      };
+      i <- @j
+    } else {
+      let j = cell (start + 1);
+      while (@j < n && strByteAt(src, @j) != 60) { j <- @j + 1 };
+      emitterEmit(em, HtPlain, src, start, @j);
+      i <- @j
     }
+  }
 }
 
 def lexCss(em: HlEmitter, src: String): Void = {
-    let n = strLen(src);
-    let i = cell 0;
-    let inBlock = cell 0;
-    while (@i < n) {
-        let start = @i;
-        let b = strByteAt(src, start);
-        if (b == 47 && start + 1 < n && strByteAt(src, start + 1) == 42) {
-            let end = scanBlockCommentEnd(src, n, start);
-            emitterEmit(em, HtComment, src, start, end);
-            i <- end
-        } else if (b == 47 && start + 1 < n && strByteAt(src, start + 1) == 47) {
-            let end = scanToLineEnd(src, n, start + 2);
-            emitterEmit(em, HtComment, src, start, end);
-            i <- end
-        } else if (b == 34 || b == 39) {
-            let end = scanQuoted(src, n, start, b, false);
-            emitterEmit(em, HtString, src, start, end);
-            i <- end
-        } else if (b == 64 && start + 1 < n && isWordStart(strByteAt(src, start + 1))) {
-            let j = cell (start + 2);
-            while (@j < n && (isAlphaNumByte(strByteAt(src, @j)) || strByteAt(src, @j) == 45)) { j <- @j + 1 };
-            emitterEmit(em, HtKeyword, src, start, @j);
-            i <- @j
-        } else if (b == 35 && start + 1 < n && isHexByte(strByteAt(src, start + 1))) {
-            let j = cell (start + 2);
-            while (@j < n && isHexByte(strByteAt(src, @j))) { j <- @j + 1 };
-            emitterEmit(em, if (@inBlock > 0) HtNumber else HtType, src, start, @j);
-            i <- @j
-        } else if (b == 123) {
-            inBlock <- @inBlock + 1;
-            emitterEmit(em, HtPlain, src, start, start + 1);
-            i <- start + 1
-        } else if (b == 125) {
-            if (@inBlock > 0) { inBlock <- @inBlock - 1 };
-            emitterEmit(em, HtPlain, src, start, start + 1);
-            i <- start + 1
-        } else if (isDigitByte(b)) {
-            let j = cell scanDecimalEnd(src, n, start);
-            if (@j < n && strByteAt(src, @j) == 37) { j <- @j + 1 };
-            emitterEmit(em, HtNumber, src, start, @j);
-            i <- @j
-        } else if (isWordStart(b) || (b == 45 && start + 1 < n && (isWordStart(strByteAt(src, start + 1)) || strByteAt(src, start + 1) == 45))) {
-            let j = cell (start + 1);
-            while (@j < n && (isWordCont(strByteAt(src, @j)) || strByteAt(src, @j) == 45)) { j <- @j + 1 };
-            let nb = nextNonSpaceByte(src, n, @j);
-            let tk = if (@inBlock > 0 && nb == 58) HtProp
-                else if (nb == 40) HtFn
-                else if (@inBlock == 0) HtType
-                else HtPlain;
-            emitterEmit(em, tk, src, start, @j);
-            i <- @j
-        } else if (b == 58) {
-            emitterEmit(em, HtOp, src, start, start + 1);
-            i <- start + 1
-        } else {
-            emitterEmit(em, HtPlain, src, start, start + 1);
-            i <- start + 1
-        }
+  let n = strLen(src);
+  let i = cell 0;
+  let inBlock = cell 0;
+  while (@i < n) {
+    let start = @i;
+    let b = strByteAt(src, start);
+    if (b == 47 && start + 1 < n && strByteAt(src, start + 1) == 42) {
+      let end = scanBlockCommentEnd(src, n, start);
+      emitterEmit(em, HtComment, src, start, end);
+      i <- end
+    } else if (b == 47 && start + 1 < n && strByteAt(src, start + 1) == 47) {
+      let end = scanToLineEnd(src, n, start + 2);
+      emitterEmit(em, HtComment, src, start, end);
+      i <- end
+    } else if (b == 34 || b == 39) {
+      let end = scanQuoted(src, n, start, b, false);
+      emitterEmit(em, HtString, src, start, end);
+      i <- end
+    } else if (b == 64 && start + 1 < n && isWordStart(strByteAt(src, start + 1))) {
+      let j = cell (start + 2);
+      while (@j < n && (isAlphaNumByte(strByteAt(src, @j)) || strByteAt(src, @j) == 45)) { j <- @j + 1 };
+      emitterEmit(em, HtKeyword, src, start, @j);
+      i <- @j
+    } else if (b == 35 && start + 1 < n && isHexByte(strByteAt(src, start + 1))) {
+      let j = cell (start + 2);
+      while (@j < n && isHexByte(strByteAt(src, @j))) { j <- @j + 1 };
+      emitterEmit(em, if (@inBlock > 0) HtNumber else HtType, src, start, @j);
+      i <- @j
+    } else if (b == 123) {
+      inBlock <- @inBlock + 1;
+      emitterEmit(em, HtPlain, src, start, start + 1);
+      i <- start + 1
+    } else if (b == 125) {
+      if (@inBlock > 0) { inBlock <- @inBlock - 1 };
+      emitterEmit(em, HtPlain, src, start, start + 1);
+      i <- start + 1
+    } else if (isDigitByte(b)) {
+      let j = cell scanDecimalEnd(src, n, start);
+      if (@j < n && strByteAt(src, @j) == 37) { j <- @j + 1 };
+      emitterEmit(em, HtNumber, src, start, @j);
+      i <- @j
+    } else if (isWordStart(b) || (b == 45 && start + 1 < n && (isWordStart(strByteAt(src, start + 1)) || strByteAt(src, start + 1) == 45))) {
+      let j = cell (start + 1);
+      while (@j < n && (isWordCont(strByteAt(src, @j)) || strByteAt(src, @j) == 45)) { j <- @j + 1 };
+      let nb = nextNonSpaceByte(src, n, @j);
+      let tk = if (@inBlock > 0 && nb == 58) HtProp
+        else if (nb == 40) HtFn
+        else if (@inBlock == 0) HtType
+        else HtPlain;
+      emitterEmit(em, tk, src, start, @j);
+      i <- @j
+    } else if (b == 58) {
+      emitterEmit(em, HtOp, src, start, start + 1);
+      i <- start + 1
+    } else {
+      emitterEmit(em, HtPlain, src, start, start + 1);
+      i <- start + 1
     }
+  }
 }
 
 def lexDiff(em: HlEmitter, src: String): Void = {
-    let n = strLen(src);
-    let i = cell 0;
-    while (@i < n) {
-        let start = @i;
-        let lineEnd = scanToLineEnd(src, n, start);
-        let nextPos = if (lineEnd < n && strByteAt(src, lineEnd) == 10) lineEnd + 1 else lineEnd;
-        let len = lineEnd - start;
-        let tk = if (len >= 2 && strByteAt(src, start) == 64 && strByteAt(src, start + 1) == 64) {
-            HtType
-        } else if (len >= 3 && ((strByteAt(src, start) == 43 && strByteAt(src, start + 1) == 43 && strByteAt(src, start + 2) == 43) || (strByteAt(src, start) == 45 && strByteAt(src, start + 1) == 45 && strByteAt(src, start + 2) == 45))) {
-            HtOp
-        } else if (len >= 5 && strSlice(src, start, start + 5) == "diff ") {
-            HtKeyword
-        } else if (len >= 6 && strSlice(src, start, start + 6) == "index ") {
-            HtComment
-        } else if (len >= 1 && strByteAt(src, start) == 43) {
-            HtDiffAdd
-        } else if (len >= 1 && strByteAt(src, start) == 45) {
-            HtDiffDel
-        } else {
-            HtPlain
-        };
-        emitterEmit(em, tk, src, start, lineEnd);
-        if (nextPos > lineEnd) {
-            emitterEmit(em, HtPlain, src, lineEnd, nextPos)
-        };
-        i <- nextPos
-    }
+  let n = strLen(src);
+  let i = cell 0;
+  while (@i < n) {
+    let start = @i;
+    let lineEnd = scanToLineEnd(src, n, start);
+    let nextPos = if (lineEnd < n && strByteAt(src, lineEnd) == 10) lineEnd + 1 else lineEnd;
+    let len = lineEnd - start;
+    let tk = if (len >= 2 && strByteAt(src, start) == 64 && strByteAt(src, start + 1) == 64) {
+      HtType
+    } else if (len >= 3 && ((strByteAt(src, start) == 43 && strByteAt(src, start + 1) == 43 && strByteAt(src, start + 2) == 43) || (strByteAt(src, start) == 45 && strByteAt(src, start + 1) == 45 && strByteAt(src, start + 2) == 45))) {
+      HtOp
+    } else if (len >= 5 && strSlice(src, start, start + 5) == "diff ") {
+      HtKeyword
+    } else if (len >= 6 && strSlice(src, start, start + 6) == "index ") {
+      HtComment
+    } else if (len >= 1 && strByteAt(src, start) == 43) {
+      HtDiffAdd
+    } else if (len >= 1 && strByteAt(src, start) == 45) {
+      HtDiffDel
+    } else {
+      HtPlain
+    };
+    emitterEmit(em, tk, src, start, lineEnd);
+    if (nextPos > lineEnd) {
+      emitterEmit(em, HtPlain, src, lineEnd, nextPos)
+    };
+    i <- nextPos
+  }
 }
 
 // ============================================================================
@@ -1197,161 +1197,161 @@ def hlTokensCacheOrder: Cell (List String) = cell Nil
 def hlTokensCacheCap: Int = 256
 
 def hlCacheIsNearHead(order: List String, key: String, limit: Int): Bool =
-    if (limit <= 0) false
-    else match order {
-        Nil -> false,
-        Cons(k, rest) -> if (k == key) true else hlCacheIsNearHead(rest, key, limit - 1),
-    }
+  if (limit <= 0) false
+  else match order {
+    Nil -> false,
+    Cons(k, rest) -> if (k == key) true else hlCacheIsNearHead(rest, key, limit - 1),
+  }
 
 def hlCachePromote(order: List String, key: String, cap: Int): (List String, List String) = {
-    let keptRev: Cell (List String) = cell [key];
-    let evictedRev: Cell (List String) = cell Nil;
-    let count = cell 1;
-    forEach(order, (k: String) -> {
-        if (k != key) {
-            if (@count < cap) {
-                keptRev <- Cons(k, @keptRev);
-                count <- @count + 1
-            } else {
-                evictedRev <- Cons(k, @evictedRev)
-            }
-        }
-    });
-    (listRev(@keptRev), listRev(@evictedRev))
+  let keptRev: Cell (List String) = cell [key];
+  let evictedRev: Cell (List String) = cell Nil;
+  let count = cell 1;
+  forEach(order, (k: String) -> {
+    if (k != key) {
+      if (@count < cap) {
+        keptRev <- Cons(k, @keptRev);
+        count <- @count + 1
+      } else {
+        evictedRev <- Cons(k, @evictedRev)
+      }
+    }
+  });
+  (listRev(@keptRev), listRev(@evictedRev))
 }
 
 def computeHighlightTokens(lang: String, code: String): List (HlTok, String) = {
-    let n = strLen(code);
-    if (n == 0) {
-        Nil
-    } else if (n > 200000) {
-        [(HtPlain, code)]
-    } else {
-        let hl = normalizeHighlightLang(lang);
+  let n = strLen(code);
+  if (n == 0) {
+    Nil
+  } else if (n > 200000) {
+    [(HtPlain, code)]
+  } else {
+    let hl = normalizeHighlightLang(lang);
+    match hl {
+      LangPlain -> [(HtPlain, code)],
+      _ -> {
+        let em = emitterNew();
         match hl {
-            LangPlain -> [(HtPlain, code)],
-            _ -> {
-                let em = emitterNew();
-                match hl {
-                    LangJson -> lexJson(em, code),
-                    LangToml -> lexToml(em, code),
-                    LangYaml -> lexYaml(em, code),
-                    LangShell -> lexShell(em, code),
-                    LangHtml -> lexHtml(em, code),
-                    LangCss -> lexCss(em, code),
-                    LangDiff -> lexDiff(em, code),
-                    _ -> lexCodeLang(em, hl, code),
-                };
-                emitterFinishTokens(em)
-            },
-        }
+          LangJson -> lexJson(em, code),
+          LangToml -> lexToml(em, code),
+          LangYaml -> lexYaml(em, code),
+          LangShell -> lexShell(em, code),
+          LangHtml -> lexHtml(em, code),
+          LangCss -> lexCss(em, code),
+          LangDiff -> lexDiff(em, code),
+          _ -> lexCodeLang(em, hl, code),
+        };
+        emitterFinishTokens(em)
+      },
     }
+  }
 }
 
 /// Tokenize `code` into coalesced `(HlTok, slice)` pairs preserving exact original text (bounded LRU-cached).
 pub def highlightTokens(lang: String, code: String): List (HlTok, String) = {
-    let n = strLen(code);
-    if (n == 0) {
-        Nil
-    } else if (n > 32768) {
-        computeHighlightTokens(lang, code)
-    } else {
-        let lt = strTrim(lang);
-        let key = intToStr(strLen(lt)) + ":" + lt + ":" + code;
-        match mapGet(hlTokensCacheMap, key) {
-            Some(toks) -> {
-                if (!hlCacheIsNearHead(@hlTokensCacheOrder, key, 16)) {
-                    let (nextOrd, _) = hlCachePromote(@hlTokensCacheOrder, key, hlTokensCacheCap);
-                    hlTokensCacheOrder <- nextOrd
-                };
-                toks
-            },
-            None -> {
-                let toks = computeHighlightTokens(lang, code);
-                mapInsert(hlTokensCacheMap, key, toks);
-                let (nextOrd, evicted) = hlCachePromote(@hlTokensCacheOrder, key, hlTokensCacheCap);
-                hlTokensCacheOrder <- nextOrd;
-                forEach(evicted, (ek: String) -> {
-                    let _ = mapRemove(hlTokensCacheMap, ek);
-                    ()
-                });
-                toks
-            },
-        }
+  let n = strLen(code);
+  if (n == 0) {
+    Nil
+  } else if (n > 32768) {
+    computeHighlightTokens(lang, code)
+  } else {
+    let lt = strTrim(lang);
+    let key = intToStr(strLen(lt)) + ":" + lt + ":" + code;
+    match mapGet(hlTokensCacheMap, key) {
+      Some(toks) -> {
+        if (!hlCacheIsNearHead(@hlTokensCacheOrder, key, 16)) {
+          let (nextOrd, _) = hlCachePromote(@hlTokensCacheOrder, key, hlTokensCacheCap);
+          hlTokensCacheOrder <- nextOrd
+        };
+        toks
+      },
+      None -> {
+        let toks = computeHighlightTokens(lang, code);
+        mapInsert(hlTokensCacheMap, key, toks);
+        let (nextOrd, evicted) = hlCachePromote(@hlTokensCacheOrder, key, hlTokensCacheCap);
+        hlTokensCacheOrder <- nextOrd;
+        forEach(evicted, (ek: String) -> {
+          let _ = mapRemove(hlTokensCacheMap, ek);
+          ()
+        });
+        toks
+      },
     }
+  }
 }
 
 /// Map pre-tokenized `(HlTok, String)` entries onto `TextSpan`s using a custom color mapping callback.
 /// Return `None` for `HtPlain` to emit `spanPlain(txt)`, or `Some(color)` for `spanColor(txt, color)`.
 pub def tokensToSpansWith(toks: List (HlTok, String), colorFor: HlTok -> Option Color): List TextSpan = {
-    let out: Vec TextSpan = vecNew();
-    let cur = cell toks;
-    while (match @cur { Nil -> false, _ -> true }) {
-        match @cur {
-            Cons((tk, txt), rest) -> {
-                let sp = match colorFor(tk) {
-                    Some(c) -> spanColor(txt, c),
-                    None -> spanPlain(txt),
-                };
-                vecPush(out, sp);
-                cur <- rest
-            },
-            Nil -> (),
-        }
-    };
-    vecToList(out)
+  let out: Vec TextSpan = vecNew();
+  let cur = cell toks;
+  while (match @cur { Nil -> false, _ -> true }) {
+    match @cur {
+      Cons((tk, txt), rest) -> {
+        let sp = match colorFor(tk) {
+          Some(c) -> spanColor(txt, c),
+          None -> spanPlain(txt),
+        };
+        vecPush(out, sp);
+        cur <- rest
+      },
+      Nil -> (),
+    }
+  };
+  vecToList(out)
 }
 
 /// Map pre-tokenized `(HlTok, String)` entries onto `TextSpan`s using `SyntaxPalette`.
 pub def tokensToSyntaxSpans(toks: List (HlTok, String), pal: SyntaxPalette): List TextSpan =
-    tokensToSpansWith(toks, (tk: HlTok) -> Some(match tk {
-        HtPlain -> pal.plain,
-        HtComment -> pal.comment,
-        HtKeyword -> pal.keyword,
-        HtType -> pal.typ,
-        HtFn -> pal.attr,
-        HtString -> pal.str,
-        HtNumber -> pal.num,
-        HtOp -> pal.op,
-        HtProp -> pal.attr,
-        HtDiffAdd -> pal.diffAdd,
-        HtDiffDel -> pal.diffDel,
-    }))
+  tokensToSpansWith(toks, (tk: HlTok) -> Some(match tk {
+    HtPlain -> pal.plain,
+    HtComment -> pal.comment,
+    HtKeyword -> pal.keyword,
+    HtType -> pal.typ,
+    HtFn -> pal.attr,
+    HtString -> pal.str,
+    HtNumber -> pal.num,
+    HtOp -> pal.op,
+    HtProp -> pal.attr,
+    HtDiffAdd -> pal.diffAdd,
+    HtDiffDel -> pal.diffDel,
+  }))
 
 def highlightMarkdownSrc(code: String, pal: SyntaxPalette): List TextSpan = {
-    let out: Vec TextSpan = vecNew();
-    let n = strLen(code);
-    let i = cell 0;
-    while (@i < n) {
-        let s = @i;
-        let lineEnd = scanToLineEnd(code, n, s);
-        let line = strSlice(code, s, lineEnd);
-        let c = if (strStartsWith(line, "#")) pal.keyword
-            else if (strStartsWith(line, ">")) pal.comment
-            else if (strStartsWith(line, "```")) pal.attr
-            else pal.plain;
-        vecPush(out, spanColor(line, c));
-        if (lineEnd < n) {
-            vecPush(out, spanColor("\n", pal.plain));
-            i <- lineEnd + 1
-        } else {
-            i <- lineEnd
-        }
-    };
-    let res = vecToList(out);
-    match res { Nil -> [spanPlain("")], _ -> res }
+  let out: Vec TextSpan = vecNew();
+  let n = strLen(code);
+  let i = cell 0;
+  while (@i < n) {
+    let s = @i;
+    let lineEnd = scanToLineEnd(code, n, s);
+    let line = strSlice(code, s, lineEnd);
+    let c = if (strStartsWith(line, "#")) pal.keyword
+      else if (strStartsWith(line, ">")) pal.comment
+      else if (strStartsWith(line, "```")) pal.attr
+      else pal.plain;
+    vecPush(out, spanColor(line, c));
+    if (lineEnd < n) {
+      vecPush(out, spanColor("\n", pal.plain));
+      i <- lineEnd + 1
+    } else {
+      i <- lineEnd
+    }
+  };
+  let res = vecToList(out);
+  match res { Nil -> [spanPlain("")], _ -> res }
 }
 
 /// Tokenize `code` in language `rawLang` into a coalesced `List TextSpan` using `pal`.
 pub def highlightCode(rawLang: String, code: String, pal: SyntaxPalette): List TextSpan = {
-    let lang = normalizeSyntaxLang(rawLang);
-    if (strLen(code) == 0) [spanPlain("")]
-    else if (lang == "markdown") highlightMarkdownSrc(code, pal)
-    else {
-        let toks = highlightTokens(rawLang, code);
-        let spans = tokensToSyntaxSpans(toks, pal);
-        match spans { Nil -> [spanPlain("")], _ -> spans }
-    }
+  let lang = normalizeSyntaxLang(rawLang);
+  if (strLen(code) == 0) [spanPlain("")]
+  else if (lang == "markdown") highlightMarkdownSrc(code, pal)
+  else {
+    let toks = highlightTokens(rawLang, code);
+    let spans = tokensToSyntaxSpans(toks, pal);
+    match spans { Nil -> [spanPlain("")], _ -> spans }
+  }
 }
 
 // ============================================================================
@@ -1361,162 +1361,162 @@ pub def highlightCode(rawLang: String, code: String, pal: SyntaxPalette): List T
 /// Compact flat copy button/chip that copies `contentFn()` and flips to `copiedLabel` for `1200ms`.
 /// Automatically clears any pending reset timer on node unmount.
 pub def copyButtonStyled(
-    contentFn: () -> String,
-    label: String,
-    copiedLabel: String,
-    fgFn: () -> Color,
-    copiedFgFn: () -> Color,
-    copiedBgFn: () -> Color,
-    hoverBgFn: () -> Color,
-    activeBgFn: () -> Color,
-    tid: String
+  contentFn: () -> String,
+  label: String,
+  copiedLabel: String,
+  fgFn: () -> Color,
+  copiedFgFn: () -> Color,
+  copiedBgFn: () -> Color,
+  hoverBgFn: () -> Color,
+  activeBgFn: () -> Color,
+  tid: String
 ): View / Build = {
-    let copied = signal(false);
-    let timerId: Cell Int = cell 0;
-    let cancelTimer = () -> {
-        let id = @timerId;
-        if (id != 0) {
-            clearTimer(id);
-            timerId <- 0
-        }
-    };
-    let chip0 = row([
-        icon(() -> if (get(copied)) iconCheck() else iconCopy())
-            |> iconSize(12.0)
-            |> ink(() -> if (get(copied)) copiedFgFn() else fgFn()),
-        text(() -> if (get(copied)) copiedLabel else label)
-            |> maxLines(1)
-            |> size(11.5)
-            |> weight(500)
-            |> ink(() -> if (get(copied)) copiedFgFn() else fgFn()),
-    ])
-        |> height(24.0)
-        |> padXY(8.0, 0.0)
-        |> gap(5.0)
-        |> alignMid
-        |> justifyMid
-        |> bg(() -> if (get(copied)) copiedBgFn() else transparent())
-        |> hoverBg(hoverBgFn)
-        |> activeBg(activeBgFn)
-        |> radius(6.0)
-        |> cursor(CursorPointer)
-        |> ariaLabel(label)
-        |> onClick(() -> {
-            copyText(contentFn());
-            cancelTimer();
-            let _ = setEq(copied, true);
-            timerId <- setTimeout(1200, () -> {
-                timerId <- 0;
-                let _ = setEq(copied, false);
-                ()
-            })
-        });
-    let chip1 = if (strLen(tid) > 0) chip0 |> testId(tid) else chip0;
-    withNode(chip1, (n: TreeNode) -> withOwner(nodeEnsureOwner(n), () -> onCleanup(cancelTimer)))
+  let copied = signal(false);
+  let timerId: Cell Int = cell 0;
+  let cancelTimer = () -> {
+    let id = @timerId;
+    if (id != 0) {
+      clearTimer(id);
+      timerId <- 0
+    }
+  };
+  let chip0 = row([
+    icon(() -> if (get(copied)) iconCheck() else iconCopy())
+    |> iconSize(12.0)
+    |> ink(() -> if (get(copied)) copiedFgFn() else fgFn()),
+    text(() -> if (get(copied)) copiedLabel else label)
+    |> maxLines(1)
+    |> size(11.5)
+    |> weight(500)
+    |> ink(() -> if (get(copied)) copiedFgFn() else fgFn()),
+  ])
+    |> height(24.0)
+    |> padXY(8.0, 0.0)
+    |> gap(5.0)
+    |> alignMid
+    |> justifyMid
+    |> bg(() -> if (get(copied)) copiedBgFn() else transparent())
+    |> hoverBg(hoverBgFn)
+    |> activeBg(activeBgFn)
+    |> radius(6.0)
+    |> cursor(CursorPointer)
+    |> ariaLabel(label)
+    |> onClick(() -> {
+      copyText(contentFn());
+      cancelTimer();
+      let _ = setEq(copied, true);
+      timerId <- setTimeout(1200, () -> {
+        timerId <- 0;
+        let _ = setEq(copied, false);
+        ()
+      })
+    });
+  let chip1 = if (strLen(tid) > 0) chip0 |> testId(tid) else chip0;
+  withNode(chip1, (n: TreeNode) -> withOwner(nodeEnsureOwner(n), () -> onCleanup(cancelTimer)))
 }
 
 /// Flexible flat text-only copy chip with external `copied` signal, optional hover visibility gating
 /// (zero permanent promoted GPU layer), custom touch min hit target, and managed 1200ms reset timer.
 pub def copyChipEx(
-    copied: Signal Bool,
-    idleLbl: () -> String,
-    doneLbl: () -> String,
-    h: Float,
-    padX: Float,
-    fs: Float,
-    idleInkFn: () -> Color,
-    copiedFgFn: () -> Color,
-    copiedBgFn: () -> Color,
-    hoverBgFn: () -> Color,
-    activeBgFn: () -> Color,
-    hoverShowOpt: Option (() -> Bool),
-    minHitPx: Float,
-    tid: String,
-    onCopy: () -> Void
-): View / {Build, Env} = {
-    let resetTimer: Cell Int = cell (-1);
-    let cancelTimer = () -> {
-        if (@resetTimer >= 0) {
-            clearTimer(@resetTimer);
-            resetTimer <- -1
-        }
-    };
-    let base0 = row([
-        text(() -> if (get(copied)) doneLbl() else idleLbl())
-            |> maxLines(1)
-            |> size(fs)
-            |> weight(500)
-            |> ink(() -> if (get(copied)) copiedFgFn() else idleInkFn()),
-    ])
-        |> height(h)
-        |> padXY(padX, 0.0)
-        |> alignMid
-        |> justifyMid
-        |> bg(() -> if (get(copied)) copiedBgFn() else transparent())
-        |> hoverBg(hoverBgFn)
-        |> activeBg(activeBgFn)
-        |> radius(7.0)
-        |> cursor(CursorPointer)
-        |> minHitTarget(minHitPx, minHitPx)
-        |> onClick(() -> {
-            onCopy();
-            cancelTimer();
-            let _ = setEq(copied, true);
-            resetTimer <- setTimeout(1200, () -> {
-                resetTimer <- -1;
-                let _ = setEq(copied, false);
-                ()
-            })
-        });
-    let base1 = if (strLen(tid) > 0) base0 |> testId(tid) else base0;
-    let cleaned = withNode(base1, (n: TreeNode) -> withOwner(nodeEnsureOwner(n), () -> onCleanup(cancelTimer)));
-    match hoverShowOpt {
-        Some(showFn) -> withNode(cleaned, (n: TreeNode) -> withOwner(nodeEnsureOwner(n), () -> bindLive(showFn, (vis: Bool) -> {
-            let nextOp = if (vis) 1.0 else 0.0;
-            setNodePointerEvents(n, vis);
-            if (nodeOpacity(n) != nextOp) {
-                setNodeOpacity(n, nextOp);
-                markNodePaintDirty(cleaned.tree, cleaned.id)
-            }
-        }))),
-        None -> cleaned,
+  copied: Signal Bool,
+  idleLbl: () -> String,
+  doneLbl: () -> String,
+  h: Float,
+  padX: Float,
+  fs: Float,
+  idleInkFn: () -> Color,
+  copiedFgFn: () -> Color,
+  copiedBgFn: () -> Color,
+  hoverBgFn: () -> Color,
+  activeBgFn: () -> Color,
+  hoverShowOpt: Option (() -> Bool),
+  minHitPx: Float,
+  tid: String,
+  onCopy: () -> Void
+): View / { Build, Env } = {
+  let resetTimer: Cell Int = cell (-1);
+  let cancelTimer = () -> {
+    if (@resetTimer >= 0) {
+      clearTimer(@resetTimer);
+      resetTimer <- -1
     }
+  };
+  let base0 = row([
+    text(() -> if (get(copied)) doneLbl() else idleLbl())
+    |> maxLines(1)
+    |> size(fs)
+    |> weight(500)
+    |> ink(() -> if (get(copied)) copiedFgFn() else idleInkFn()),
+  ])
+    |> height(h)
+    |> padXY(padX, 0.0)
+    |> alignMid
+    |> justifyMid
+    |> bg(() -> if (get(copied)) copiedBgFn() else transparent())
+    |> hoverBg(hoverBgFn)
+    |> activeBg(activeBgFn)
+    |> radius(7.0)
+    |> cursor(CursorPointer)
+    |> minHitTarget(minHitPx, minHitPx)
+    |> onClick(() -> {
+      onCopy();
+      cancelTimer();
+      let _ = setEq(copied, true);
+      resetTimer <- setTimeout(1200, () -> {
+        resetTimer <- -1;
+        let _ = setEq(copied, false);
+        ()
+      })
+    });
+  let base1 = if (strLen(tid) > 0) base0 |> testId(tid) else base0;
+  let cleaned = withNode(base1, (n: TreeNode) -> withOwner(nodeEnsureOwner(n), () -> onCleanup(cancelTimer)));
+  match hoverShowOpt {
+    Some(showFn) -> withNode(cleaned, (n: TreeNode) -> withOwner(nodeEnsureOwner(n), () -> bindLive(showFn, (vis: Bool) -> {
+      let nextOp = if (vis) 1.0 else 0.0;
+      setNodePointerEvents(n, vis);
+      if (nodeOpacity(n) != nextOp) {
+        setNodeOpacity(n, nextOp);
+        markNodePaintDirty(cleaned.tree, cleaned.id)
+      }
+    }))),
+    None -> cleaned,
+  }
 }
 
 def bindSelectionColor(v: View, selColorFn: () -> Color): View =
-    withNode(v, (n: TreeNode) -> withOwner(nodeEnsureOwner(n), () ->
-        bindLive(selColorFn, (nextSel: Color) -> {
-            if (nodeSelectionColor(n) != nextSel) {
-                setNodeSelectionColor(n, nextSel);
-                markNodePaintDirty(v.tree, v.id)
-            }
-        })
-    ))
+  withNode(v, (n: TreeNode) -> withOwner(nodeEnsureOwner(n), () ->
+    bindLive(selColorFn, (nextSel: Color) -> {
+      if (nodeSelectionColor(n) != nextSel) {
+        setNodeSelectionColor(n, nextSel);
+        markNodePaintDirty(v.tree, v.id)
+      }
+    })
+  ))
 
-def copyButtonThemed(contentFn: () -> String, label: String, copiedLabel: String, tid: String): View / {Build, Env} =
-    copyButtonStyled(
-        contentFn,
-        label,
-        copiedLabel,
-        () -> (useTheme()).colors.inkMuted,
-        () -> (useTheme()).colors.success,
-        () -> (useTheme()).surfaces.successSoft,
-        () -> (useTheme()).colors.surfaceHover,
-        () -> (useTheme()).colors.surfaceActive,
-        tid
-    )
+def copyButtonThemed(contentFn: () -> String, label: String, copiedLabel: String, tid: String): View / { Build, Env } =
+  copyButtonStyled(
+    contentFn,
+    label,
+    copiedLabel,
+    () -> (useTheme()).colors.inkMuted,
+    () -> (useTheme()).colors.success,
+    () -> (useTheme()).surfaces.successSoft,
+    () -> (useTheme()).colors.surfaceHover,
+    () -> (useTheme()).colors.surfaceActive,
+    tid
+  )
 
 /// Compact flat copy button using active `Theme` tokens.
-pub def copyButton(content: String): View / {Build, Env} =
-    copyButtonThemed(() -> content, uiLabels().copy, uiLabels().copied, "ui-copy-btn")
+pub def copyButton(content: String): View / { Build, Env } =
+  copyButtonThemed(() -> content, uiLabels().copy, uiLabels().copied, "ui-copy-btn")
 
 /// Compact flat copy chip with custom labels.
-pub def copyChip(content: String, label: String, copiedLabel: String): View / {Build, Env} =
-    copyButtonThemed(() -> content, label, copiedLabel, "ui-copy-chip")
+pub def copyChip(content: String, label: String, copiedLabel: String): View / { Build, Env } =
+  copyButtonThemed(() -> content, label, copiedLabel, "ui-copy-chip")
 
 /// Dynamic-content flat copy button using active `Theme` tokens.
-pub def copyButtonDyn(contentFn: () -> String, label: String, copiedLabel: String): View / {Build, Env} =
-    copyButtonThemed(contentFn, label, copiedLabel, "ui-copy-btn")
+pub def copyButtonDyn(contentFn: () -> String, label: String, copiedLabel: String): View / { Build, Env } =
+  copyButtonThemed(contentFn, label, copiedLabel, "ui-copy-btn")
 
 // ============================================================================
 // Frameless Editorial Code Block (Transparent Canvas + Whisper-Thin Hairlines)
@@ -1526,78 +1526,78 @@ pub def copyButtonDyn(contentFn: () -> String, label: String, copiedLabel: Strin
 /// transparent background (zero gray box / card wrapper), whisper-thin horizontal hairlines,
 /// quiet language label + one-click Copy chip, and horizontally scrollable selectable `richText`.
 pub def renderFramelessCodeBlock(
-    lang: String,
-    codeSrc: String,
-    spansForTokens: List (HlTok, String) -> List TextSpan,
-    plainInkFn: () -> Color,
-    mutedInkFn: () -> Color,
-    lineFn: () -> Color,
-    lineSubtleFn: () -> Color,
-    copiedFgFn: () -> Color,
-    copiedBgFn: () -> Color,
-    hoverBgFn: () -> Color,
-    activeBgFn: () -> Color,
-    selColorFn: () -> Color,
-    codeSizeFn: () -> Float,
-    codeLhFn: () -> Float,
-    copyLabelFn: () -> String,
-    copiedLabelFn: () -> String
-): View / {Build, Env} = {
-    let copied = signal(false);
-    let langTrim = strTrim(lang);
-    let cachedToks = highlightTokens(langTrim, codeSrc);
-    let copyBtn = copyChipEx(
-        copied,
-        copyLabelFn,
-        copiedLabelFn,
-        24.0,
-        8.0,
-        11.5,
-        mutedInkFn,
-        copiedFgFn,
-        copiedBgFn,
-        hoverBgFn,
-        activeBgFn,
-        None,
-        0.0,
-        "code-copy",
-        () -> copyText(codeSrc)
-    ) |> radius(5.0);
-    let header = row([
-        text(() -> if (strLen(langTrim) > 0) langTrim else uiLabels().code)
-            |> maxLines(1)
-            |> size(11.0)
-            |> weight(500)
-            |> mono
-            |> ink(mutedInkFn),
-        spacer(),
-        copyBtn,
-    ])
-        |> fillW
-        |> height(26.0)
-        |> padTRBL(0.0, 2.0, 2.0, 8.0)
-        |> alignMid
-        |> borderTRBL(0.0, 0.0, 1.0, 0.0, lineFn)
-        |> testId("md-code-header");
-    let codeView0 = richText(() -> spansForTokens(cachedToks))
-        |> noWrap
-        |> mono
-        |> size(codeSizeFn)
-        |> lineHeight(codeLhFn)
-        |> selectable
-        |> textBlockRole(RoleCodeBlock(langTrim))
-        |> ink(plainInkFn)
-        |> testId("md-code-body");
-    let codeView = bindSelectionColor(codeView0, selColorFn);
-    let sc = scrollBoxX([codeView])
-        |> fillW
-        |> padTRBL(10.0, 8.0, 14.0, 10.0)
-        |> borderTRBL(0.0, 0.0, 1.0, 0.0, lineSubtleFn)
-        |> testId("md-code-scroll");
-    col([header, sc])
-        |> fillW
-        |> padTRBL(8.0, 0.0, 8.0, 0.0)
-        |> testId("md-code")
+  lang: String,
+  codeSrc: String,
+  spansForTokens: List (HlTok, String) -> List TextSpan,
+  plainInkFn: () -> Color,
+  mutedInkFn: () -> Color,
+  lineFn: () -> Color,
+  lineSubtleFn: () -> Color,
+  copiedFgFn: () -> Color,
+  copiedBgFn: () -> Color,
+  hoverBgFn: () -> Color,
+  activeBgFn: () -> Color,
+  selColorFn: () -> Color,
+  codeSizeFn: () -> Float,
+  codeLhFn: () -> Float,
+  copyLabelFn: () -> String,
+  copiedLabelFn: () -> String
+): View / { Build, Env } = {
+  let copied = signal(false);
+  let langTrim = strTrim(lang);
+  let cachedToks = highlightTokens(langTrim, codeSrc);
+  let copyBtn = copyChipEx(
+    copied,
+    copyLabelFn,
+    copiedLabelFn,
+    24.0,
+    8.0,
+    11.5,
+    mutedInkFn,
+    copiedFgFn,
+    copiedBgFn,
+    hoverBgFn,
+    activeBgFn,
+    None,
+    0.0,
+    "code-copy",
+    () -> copyText(codeSrc)
+  ) |> radius(5.0);
+  let header = row([
+    text(() -> if (strLen(langTrim) > 0) langTrim else uiLabels().code)
+    |> maxLines(1)
+    |> size(11.0)
+    |> weight(500)
+    |> mono
+    |> ink(mutedInkFn),
+    spacer(),
+    copyBtn,
+  ])
+    |> fillW
+    |> height(26.0)
+    |> padTRBL(0.0, 2.0, 2.0, 8.0)
+    |> alignMid
+    |> borderTRBL(0.0, 0.0, 1.0, 0.0, lineFn)
+    |> testId("md-code-header");
+  let codeView0 = richText(() -> spansForTokens(cachedToks))
+    |> noWrap
+    |> mono
+    |> size(codeSizeFn)
+    |> lineHeight(codeLhFn)
+    |> selectable
+    |> textBlockRole(RoleCodeBlock(langTrim))
+    |> ink(plainInkFn)
+    |> testId("md-code-body");
+  let codeView = bindSelectionColor(codeView0, selColorFn);
+  let sc = scrollBoxX([codeView])
+    |> fillW
+    |> padTRBL(10.0, 8.0, 14.0, 10.0)
+    |> borderTRBL(0.0, 0.0, 1.0, 0.0, lineSubtleFn)
+    |> testId("md-code-scroll");
+  col([header, sc])
+    |> fillW
+    |> padTRBL(8.0, 0.0, 8.0, 0.0)
+    |> testId("md-code")
 }
 
 // ============================================================================
@@ -1607,118 +1607,118 @@ pub def renderFramelessCodeBlock(
 /// Shared pure-L1-DSL code block renderer with language header, copy button, syntax colors,
 /// optional line numbers, and horizontal scrolling.
 pub def renderCodeBlockStyled(
-    lang: String,
-    title: String,
-    codeSrc: String,
-    showCopy: Bool,
-    showLineNums: Bool,
-    doHighlight: Bool,
-    maxHPx: Float,
-    bgFn: () -> Color,
-    headerBgFn: () -> Color,
-    headerLineFn: () -> Color,
-    textColorFn: () -> Color,
-    mutedColorFn: () -> Color,
-    copiedFgFn: () -> Color,
-    copiedBgFn: () -> Color,
-    hoverBgFn: () -> Color,
-    activeBgFn: () -> Color,
-    selColorFn: () -> Color,
-    lhFn: () -> Float,
-    panelTid: String,
-    copyTid: String
+  lang: String,
+  title: String,
+  codeSrc: String,
+  showCopy: Bool,
+  showLineNums: Bool,
+  doHighlight: Bool,
+  maxHPx: Float,
+  bgFn: () -> Color,
+  headerBgFn: () -> Color,
+  headerLineFn: () -> Color,
+  textColorFn: () -> Color,
+  mutedColorFn: () -> Color,
+  copiedFgFn: () -> Color,
+  copiedBgFn: () -> Color,
+  hoverBgFn: () -> Color,
+  activeBgFn: () -> Color,
+  selColorFn: () -> Color,
+  lhFn: () -> Float,
+  panelTid: String,
+  copyTid: String
 ): View / Build = {
-    let langTrim = strTrim(lang);
-    let headerLabel = if (strLen(title) > 0) title
-        else if (strLen(langTrim) > 0) langTrim
-        else uiLabels().code;
-    let copyBtn = if (showCopy) {
-        copyButtonStyled(
-            () -> codeSrc,
-            uiLabels().copy,
-            uiLabels().copied,
-            mutedColorFn,
-            copiedFgFn,
-            copiedBgFn,
-            hoverBgFn,
-            activeBgFn,
-            copyTid
-        )
-    } else empty();
+  let langTrim = strTrim(lang);
+  let headerLabel = if (strLen(title) > 0) title
+    else if (strLen(langTrim) > 0) langTrim
+    else uiLabels().code;
+  let copyBtn = if (showCopy) {
+    copyButtonStyled(
+      () -> codeSrc,
+      uiLabels().copy,
+      uiLabels().copied,
+      mutedColorFn,
+      copiedFgFn,
+      copiedBgFn,
+      hoverBgFn,
+      activeBgFn,
+      copyTid
+    )
+  } else empty();
 
-    let header = row([
-        text(headerLabel)
-            |> maxLines(1)
-            |> size(11.5)
-            |> weight(500)
-            |> mono
-            |> ink(mutedColorFn),
-        spacer(),
-        copyBtn,
-    ])
-        |> fillW
-        |> height(32.0)
-        |> padTRBL(0.0, 8.0, 0.0, 14.0)
-        |> alignMid
-        |> bg(headerBgFn)
-        |> borderTRBL(0.0, 0.0, 1.0, 0.0, headerLineFn);
+  let header = row([
+    text(headerLabel)
+    |> maxLines(1)
+    |> size(11.5)
+    |> weight(500)
+    |> mono
+    |> ink(mutedColorFn),
+    spacer(),
+    copyBtn,
+  ])
+    |> fillW
+    |> height(32.0)
+    |> padTRBL(0.0, 8.0, 0.0, 14.0)
+    |> alignMid
+    |> bg(headerBgFn)
+    |> borderTRBL(0.0, 0.0, 1.0, 0.0, headerLineFn);
 
-    let codeView0 = if (doHighlight) {
-        richText(() -> {
-            let th = useTheme();
-            let pal = SyntaxPalette { ..syntaxPaletteForTheme(th), plain: textColorFn() };
-            highlightCode(langTrim, codeSrc, pal)
-        })
-            |> mono
-            |> size(12.5)
-            |> lineHeight(lhFn)
-            |> selectable
-            |> textBlockRole(RoleCodeBlock(langTrim))
-    } else {
-        text(codeSrc)
-            |> mono
-            |> size(12.5)
-            |> lineHeight(lhFn)
-            |> selectable
-            |> textBlockRole(RoleCodeBlock(langTrim))
-            |> ink(textColorFn)
-    };
-    let codeView = bindSelectionColor(codeView0, selColorFn);
+  let codeView0 = if (doHighlight) {
+    richText(() -> {
+      let th = useTheme();
+      let pal = SyntaxPalette { ..syntaxPaletteForTheme(th), plain: textColorFn() };
+      highlightCode(langTrim, codeSrc, pal)
+    })
+      |> mono
+      |> size(12.5)
+      |> lineHeight(lhFn)
+      |> selectable
+      |> textBlockRole(RoleCodeBlock(langTrim))
+  } else {
+    text(codeSrc)
+      |> mono
+      |> size(12.5)
+      |> lineHeight(lhFn)
+      |> selectable
+      |> textBlockRole(RoleCodeBlock(langTrim))
+      |> ink(textColorFn)
+  };
+  let codeView = bindSelectionColor(codeView0, selColorFn);
 
-    let bodyInner = if (showLineNums) {
-        let total = syntaxLineCount(codeSrc);
-        let nums = buildList(() -> {
-            let i = cell 1;
-            while (@i <= total) {
-                let nStr = intToStr(@i);
-                emit(
-                    text(nStr)
-                        |> maxLines(1)
-                        |> mono
-                        |> tabularNums
-                        |> size(12.5)
-                        |> lineHeight(lhFn)
-                        |> ink(() -> withAlpha(mutedColorFn(), 165))
-                );
-                i <- @i + 1
-            }
-        });
-        let gutterW = maxFloat(24.0, intToFloat(strLen(intToStr(total))) * 8.0 + 12.0);
-        row([
-            col(nums) |> minWidth(gutterW) |> padTRBL(0.0, 12.0, 0.0, 0.0) |> alignStart,
-            codeView,
-        ]) |> alignStart
-    } else codeView;
+  let bodyInner = if (showLineNums) {
+    let total = syntaxLineCount(codeSrc);
+    let nums = buildList(() -> {
+      let i = cell 1;
+      while (@i <= total) {
+        let nStr = intToStr(@i);
+        emit(
+          text(nStr)
+          |> maxLines(1)
+          |> mono
+          |> tabularNums
+          |> size(12.5)
+          |> lineHeight(lhFn)
+          |> ink(() -> withAlpha(mutedColorFn(), 165))
+        );
+        i <- @i + 1
+      }
+    });
+    let gutterW = maxFloat(24.0, intToFloat(strLen(intToStr(total))) * 8.0 + 12.0);
+    row([
+      col(nums) |> minWidth(gutterW) |> padTRBL(0.0, 12.0, 0.0, 0.0) |> alignStart,
+      codeView,
+    ]) |> alignStart
+  } else codeView;
 
-    let sc0 = scrollBoxX([bodyInner]) |> fillW |> padXY(15.0, 13.0);
-    let sc = if (maxHPx > 0.0) sc0 |> maxHeight(maxHPx) else sc0;
+  let sc0 = scrollBoxX([bodyInner]) |> fillW |> padXY(15.0, 13.0);
+  let sc = if (maxHPx > 0.0) sc0 |> maxHeight(maxHPx) else sc0;
 
-    let panel0 = col([header, sc])
-        |> fillW
-        |> bg(bgFn)
-        |> radius(9.0)
-        |> clip;
-    if (strLen(panelTid) > 0) panel0 |> testId(panelTid) else panel0
+  let panel0 = col([header, sc])
+    |> fillW
+    |> bg(bgFn)
+    |> radius(9.0)
+    |> clip;
+  if (strLen(panelTid) > 0) panel0 |> testId(panelTid) else panel0
 }
 
 // ============================================================================
@@ -1727,28 +1727,28 @@ pub def renderCodeBlockStyled(
 
 /// Pipeable builder spec for standalone `codeBlock`.
 pub data CodeBlockSpec {
-    lang: String,
-    title: String,
-    codeSrc: String,
-    showCopy: Bool,
-    showLineNums: Bool,
-    doHighlight: Bool,
-    maxHPx: Float,
-    panelTid: String,
-    copyTid: String,
+  lang: String,
+  title: String,
+  codeSrc: String,
+  showCopy: Bool,
+  showLineNums: Bool,
+  doHighlight: Bool,
+  maxHPx: Float,
+  panelTid: String,
+  copyTid: String,
 }
 
 /// Construct a standalone syntax-highlighted flat `codeBlock`.
 pub def codeBlock(lang: String, code: String): CodeBlockSpec = CodeBlockSpec {
-    lang: lang,
-    title: "",
-    codeSrc: code,
-    showCopy: true,
-    showLineNums: false,
-    doHighlight: true,
-    maxHPx: 0.0,
-    panelTid: "ui-code-block",
-    copyTid: "code-copy",
+  lang: lang,
+  title: "",
+  codeSrc: code,
+  showCopy: true,
+  showLineNums: false,
+  doHighlight: true,
+  maxHPx: 0.0,
+  panelTid: "ui-code-block",
+  copyTid: "code-copy",
 }
 
 pub def codeBlockTitle(t: String): CodeBlockSpec -> CodeBlockSpec = sp -> CodeBlockSpec { ..sp, title: t }
@@ -1760,29 +1760,29 @@ pub def codeBlockTestId(tid: String): CodeBlockSpec -> CodeBlockSpec = sp -> Cod
 pub def codeBlockCopyTestId(tid: String): CodeBlockSpec -> CodeBlockSpec = sp -> CodeBlockSpec { ..sp, copyTid: tid }
 
 instance IntoView CodeBlockSpec {
-    def intoView(sp: CodeBlockSpec): View / {Build, Env} =
-        renderCodeBlockStyled(
-            sp.lang,
-            sp.title,
-            sp.codeSrc,
-            sp.showCopy,
-            sp.showLineNums,
-            sp.doHighlight,
-            sp.maxHPx,
-            () -> (useTheme()).colors.surfaceAlt,
-            () -> (useTheme()).colors.surface,
-            () -> (useTheme()).surfaces.borderSubtle,
-            () -> (useTheme()).colors.ink,
-            () -> (useTheme()).colors.inkMuted,
-            () -> (useTheme()).colors.success,
-            () -> (useTheme()).surfaces.successSoft,
-            () -> (useTheme()).colors.surfaceHover,
-            () -> (useTheme()).colors.surfaceActive,
-            () -> (useTheme()).colors.selection,
-            () -> 1.54,
-            sp.panelTid,
-            sp.copyTid
-        )
+  def intoView(sp: CodeBlockSpec): View / { Build, Env } =
+    renderCodeBlockStyled(
+      sp.lang,
+      sp.title,
+      sp.codeSrc,
+      sp.showCopy,
+      sp.showLineNums,
+      sp.doHighlight,
+      sp.maxHPx,
+      () -> (useTheme()).colors.surfaceAlt,
+      () -> (useTheme()).colors.surface,
+      () -> (useTheme()).surfaces.borderSubtle,
+      () -> (useTheme()).colors.ink,
+      () -> (useTheme()).colors.inkMuted,
+      () -> (useTheme()).colors.success,
+      () -> (useTheme()).surfaces.successSoft,
+      () -> (useTheme()).colors.surfaceHover,
+      () -> (useTheme()).colors.surfaceActive,
+      () -> (useTheme()).colors.selection,
+      () -> 1.54,
+      sp.panelTid,
+      sp.copyTid
+    )
 }
 
 // ============================================================================
@@ -1791,159 +1791,159 @@ instance IntoView CodeBlockSpec {
 
 /// Clamp a non-negative preview line/unit budget to `[0, maxBudget]`.
 pub verified def previewClampLimitInt(v: Int, maxBudget: Int): Int
-    requires maxBudget >= 0
-    ensures res -> res >= 0 && res <= maxBudget
+  requires maxBudget >= 0
+  ensures res -> res >= 0 && res <= maxBudget
 = if (v < 0) 0 else if (v > maxBudget) maxBudget else v
 
 /// Structured result of `truncateLinesPreview`.
 pub data TextPreviewResult {
-    preview: String,
-    truncated: Bool,
-    totalLines: Int,
-    shownLines: Int,
+  preview: String,
+  truncated: Bool,
+  totalLines: Int,
+  shownLines: Int,
 } : Eq
 
 /// Count logical lines in `src` (ignoring a single trailing `\n`; returns `0` for empty string).
 pub def countLogicalLines(src: String): Int = {
-    let n = strLen(src);
-    if (n == 0) 0
-    else {
-        let effEnd = if ((strByteAt(src, n - 1) & 255) == 10) (n - 1) else n;
-        let cnt = cell 1;
-        let i = cell 0;
-        while (@i < effEnd) {
-            if ((strByteAt(src, @i) & 255) == 10) {
-                cnt <- @cnt + 1
-            };
-            i <- @i + 1
-        };
-        @cnt
-    }
+  let n = strLen(src);
+  if (n == 0) 0
+  else {
+    let effEnd = if ((strByteAt(src, n - 1) & 255) == 10) (n - 1) else n;
+    let cnt = cell 1;
+    let i = cell 0;
+    while (@i < effEnd) {
+      if ((strByteAt(src, @i) & 255) == 10) {
+        cnt <- @cnt + 1
+      };
+      i <- @i + 1
+    };
+    @cnt
+  }
 }
 
 /// Cleanly truncate plain code/log/thought text by logical line count (`maxLines`) and visual width
 /// units (`maxUnits`, ASCII=1, non-ASCII=2) strictly on UTF-8 codepoint boundaries.
 pub def truncateLinesPreview(src: String, maxLines: Int, maxUnits: Int): TextPreviewResult = {
-    let totalLines = countLogicalLines(src);
-    let n = strLen(src);
-    if (n == 0 || (maxLines <= 0 && maxUnits <= 0)) {
-        TextPreviewResult { preview: src, truncated: false, totalLines: totalLines, shownLines: totalLines }
-    } else {
-        let out = bytesNew();
-        let pos = cell 0;
-        let lines = cell 0;
-        let units = cell 0;
-        let truncated = cell false;
-        while (@pos < n && !(@truncated)) {
-            if (maxLines > 0 && @lines >= maxLines) {
-                truncated <- true
-            } else {
-                let lineStart = @pos;
-                let lineEnd = cell @pos;
-                while (@lineEnd < n && (strByteAt(src, @lineEnd) & 255) != 10) {
-                    lineEnd <- @lineEnd + 1
-                };
-                let hasNewline = @lineEnd < n;
-                let contentEnd = if (@lineEnd > lineStart && (strByteAt(src, @lineEnd - 1) & 255) == 13) (@lineEnd - 1) else @lineEnd;
-                let line = strSlice(src, lineStart, contentEnd);
-                if (maxUnits > 0) {
-                    let ln = strLen(line);
-                    let li = cell 0;
-                    let lw = cell 0;
-                    let cutAt = cell (-1);
-                    while (@li < ln && @cutAt < 0) {
-                        let b = strByteAt(line, @li) & 255;
-                        let cw = if (b < 0x80) 1 else 2;
-                        let clen0 = if (b < 0x80) 1 else if (b >= 0xF0) 4 else if (b >= 0xE0) 3 else 2;
-                        let clen = if (@li + clen0 <= ln) clen0 else (ln - @li);
-                        if (@units + @lw + cw > maxUnits) {
-                            cutAt <- @li
-                        } else {
-                            lw <- @lw + cw;
-                            li <- @li + clen
-                        }
-                    };
-                    if (@cutAt >= 0) {
-                        if (@lines > 0) { bytesPushStr(out, "\n") };
-                        bytesPushStr(out, strSlice(line, 0, @cutAt) + "…");
-                        lines <- @lines + 1;
-                        truncated <- true
-                    } else {
-                        if (@lines > 0) { bytesPushStr(out, "\n") };
-                        bytesPushStr(out, line);
-                        units <- @units + @lw;
-                        lines <- @lines + 1;
-                        pos <- if (hasNewline) @lineEnd + 1 else n
-                    }
-                } else {
-                    if (@lines > 0) { bytesPushStr(out, "\n") };
-                    bytesPushStr(out, line);
-                    lines <- @lines + 1;
-                    pos <- if (hasNewline) @lineEnd + 1 else n
-                }
-            }
+  let totalLines = countLogicalLines(src);
+  let n = strLen(src);
+  if (n == 0 || (maxLines <= 0 && maxUnits <= 0)) {
+    TextPreviewResult { preview: src, truncated: false, totalLines: totalLines, shownLines: totalLines }
+  } else {
+    let out = bytesNew();
+    let pos = cell 0;
+    let lines = cell 0;
+    let units = cell 0;
+    let truncated = cell false;
+    while (@pos < n && !(@truncated)) {
+      if (maxLines > 0 && @lines >= maxLines) {
+        truncated <- true
+      } else {
+        let lineStart = @pos;
+        let lineEnd = cell @pos;
+        while (@lineEnd < n && (strByteAt(src, @lineEnd) & 255) != 10) {
+          lineEnd <- @lineEnd + 1
         };
-        if (!(@truncated)) {
-            TextPreviewResult { preview: src, truncated: false, totalLines: totalLines, shownLines: totalLines }
+        let hasNewline = @lineEnd < n;
+        let contentEnd = if (@lineEnd > lineStart && (strByteAt(src, @lineEnd - 1) & 255) == 13) (@lineEnd - 1) else @lineEnd;
+        let line = strSlice(src, lineStart, contentEnd);
+        if (maxUnits > 0) {
+          let ln = strLen(line);
+          let li = cell 0;
+          let lw = cell 0;
+          let cutAt = cell (-1);
+          while (@li < ln && @cutAt < 0) {
+            let b = strByteAt(line, @li) & 255;
+            let cw = if (b < 0x80) 1 else 2;
+            let clen0 = if (b < 0x80) 1 else if (b >= 0xF0) 4 else if (b >= 0xE0) 3 else 2;
+            let clen = if (@li + clen0 <= ln) clen0 else (ln - @li);
+            if (@units + @lw + cw > maxUnits) {
+              cutAt <- @li
+            } else {
+              lw <- @lw + cw;
+              li <- @li + clen
+            }
+          };
+          if (@cutAt >= 0) {
+            if (@lines > 0) { bytesPushStr(out, "\n") };
+            bytesPushStr(out, strSlice(line, 0, @cutAt) + "…");
+            lines <- @lines + 1;
+            truncated <- true
+          } else {
+            if (@lines > 0) { bytesPushStr(out, "\n") };
+            bytesPushStr(out, line);
+            units <- @units + @lw;
+            lines <- @lines + 1;
+            pos <- if (hasNewline) @lineEnd + 1 else n
+          }
         } else {
-            TextPreviewResult { preview: bytesToString(out), truncated: true, totalLines: totalLines, shownLines: @lines }
+          if (@lines > 0) { bytesPushStr(out, "\n") };
+          bytesPushStr(out, line);
+          lines <- @lines + 1;
+          pos <- if (hasNewline) @lineEnd + 1 else n
         }
+      }
+    };
+    if (!(@truncated)) {
+      TextPreviewResult { preview: src, truncated: false, totalLines: totalLines, shownLines: totalLines }
+    } else {
+      TextPreviewResult { preview: bytesToString(out), truncated: true, totalLines: totalLines, shownLines: @lines }
     }
+  }
 }
 
 /// Pipeable builder spec for a collapsible read-only wrapped document panel (`docBlockCollapsibleView`).
 /// The header Copy action ALWAYS copies the full untruncated `body`.
 pub data DocBlockSpec {
-    title: String,
-    body: String,
-    maxPreviewLines: Int,
-    maxPreviewUnits: Int,
-    toggleTid: String,
-    copyTid: String,
-    copyLabel: String,
-    copiedLabel: String,
-    showLessLabelFn: () -> String,
-    showAllLabelFn: (Int, Int) -> String,
-    fontSizePx: Float,
-    metaSizePx: Float,
-    bgFn: () -> Color,
-    headerBgFn: () -> Color,
-    lineFn: () -> Color,
-    fgFn: () -> Color,
-    mutedFgFn: () -> Color,
-    subtleFgFn: () -> Color,
-    copiedFgFn: () -> Color,
-    copiedBgFn: () -> Color,
-    hoverBgFn: () -> Color,
-    activeBgFn: () -> Color,
-    selBgFn: () -> Color,
+  title: String,
+  body: String,
+  maxPreviewLines: Int,
+  maxPreviewUnits: Int,
+  toggleTid: String,
+  copyTid: String,
+  copyLabel: String,
+  copiedLabel: String,
+  showLessLabelFn: () -> String,
+  showAllLabelFn: (Int, Int) -> String,
+  fontSizePx: Float,
+  metaSizePx: Float,
+  bgFn: () -> Color,
+  headerBgFn: () -> Color,
+  lineFn: () -> Color,
+  fgFn: () -> Color,
+  mutedFgFn: () -> Color,
+  subtleFgFn: () -> Color,
+  copiedFgFn: () -> Color,
+  copiedBgFn: () -> Color,
+  hoverBgFn: () -> Color,
+  activeBgFn: () -> Color,
+  selBgFn: () -> Color,
 }
 
 /// Construct a read-only wrapped `DocBlockSpec` with optional preview truncation.
 pub def docBlockSpec(title: String, body: String): DocBlockSpec = DocBlockSpec {
-    title: title,
-    body: body,
-    maxPreviewLines: 0,
-    maxPreviewUnits: 0,
-    toggleTid: "",
-    copyTid: "doc-copy",
-    copyLabel: uiLabels().copy,
-    copiedLabel: uiLabels().copied,
-    showLessLabelFn: () -> "Show less",
-    showAllLabelFn: (total: Int, shown: Int) -> if (total > shown) "Show all " + intToStr(total) + " lines" else "Show all",
-    fontSizePx: 13.0,
-    metaSizePx: 11.5,
-    bgFn: () -> (useTheme()).colors.surfaceAlt,
-    headerBgFn: () -> (useTheme()).colors.surface,
-    lineFn: () -> (useTheme()).surfaces.borderSubtle,
-    fgFn: () -> (useTheme()).colors.ink,
-    mutedFgFn: () -> (useTheme()).colors.inkMuted,
-    subtleFgFn: () -> (useTheme()).colors.inkSubtle,
-    copiedFgFn: () -> (useTheme()).colors.success,
-    copiedBgFn: () -> (useTheme()).surfaces.successSoft,
-    hoverBgFn: () -> (useTheme()).colors.surfaceHover,
-    activeBgFn: () -> (useTheme()).colors.surfaceActive,
-    selBgFn: () -> (useTheme()).colors.selection,
+  title: title,
+  body: body,
+  maxPreviewLines: 0,
+  maxPreviewUnits: 0,
+  toggleTid: "",
+  copyTid: "doc-copy",
+  copyLabel: uiLabels().copy,
+  copiedLabel: uiLabels().copied,
+  showLessLabelFn: () -> "Show less",
+  showAllLabelFn: (total: Int, shown: Int) -> if (total > shown) "Show all " + intToStr(total) + " lines" else "Show all",
+  fontSizePx: 13.0,
+  metaSizePx: 11.5,
+  bgFn: () -> (useTheme()).colors.surfaceAlt,
+  headerBgFn: () -> (useTheme()).colors.surface,
+  lineFn: () -> (useTheme()).surfaces.borderSubtle,
+  fgFn: () -> (useTheme()).colors.ink,
+  mutedFgFn: () -> (useTheme()).colors.inkMuted,
+  subtleFgFn: () -> (useTheme()).colors.inkSubtle,
+  copiedFgFn: () -> (useTheme()).colors.success,
+  copiedBgFn: () -> (useTheme()).surfaces.successSoft,
+  hoverBgFn: () -> (useTheme()).colors.surfaceHover,
+  activeBgFn: () -> (useTheme()).colors.surfaceActive,
+  selBgFn: () -> (useTheme()).colors.selection,
 }
 
 pub def docBlockMaxLines(n: Int): DocBlockSpec -> DocBlockSpec = sp -> DocBlockSpec { ..sp, maxPreviewLines: previewClampLimitInt(n, 100000) }
@@ -1951,111 +1951,111 @@ pub def docBlockMaxUnits(n: Int): DocBlockSpec -> DocBlockSpec = sp -> DocBlockS
 pub def docBlockToggleTestId(tid: String): DocBlockSpec -> DocBlockSpec = sp -> DocBlockSpec { ..sp, toggleTid: tid }
 pub def docBlockCopyTestId(tid: String): DocBlockSpec -> DocBlockSpec = sp -> DocBlockSpec { ..sp, copyTid: if (strLen(tid) > 0) tid else "doc-copy" }
 pub def docBlockCopyLabels(copyLbl: String, copiedLbl: String): DocBlockSpec -> DocBlockSpec = sp ->
-    DocBlockSpec { ..sp, copyLabel: copyLbl, copiedLabel: copiedLbl }
+  DocBlockSpec { ..sp, copyLabel: copyLbl, copiedLabel: copiedLbl }
 pub def docBlockToggleLabels(showLessFn: () -> String, showAllFn: (Int, Int) -> String): DocBlockSpec -> DocBlockSpec = sp ->
-    DocBlockSpec { ..sp, showLessLabelFn: showLessFn, showAllLabelFn: showAllFn }
+  DocBlockSpec { ..sp, showLessLabelFn: showLessFn, showAllLabelFn: showAllFn }
 pub def docBlockFontSizes(bodySz: Float, metaSz: Float): DocBlockSpec -> DocBlockSpec = sp ->
-    DocBlockSpec { ..sp, fontSizePx: bodySz, metaSizePx: metaSz }
+  DocBlockSpec { ..sp, fontSizePx: bodySz, metaSizePx: metaSz }
 pub def docBlockColors(
-    bgFn: () -> Color,
-    headerBgFn: () -> Color,
-    lineFn: () -> Color,
-    fgFn: () -> Color,
-    mutedFgFn: () -> Color,
-    subtleFgFn: () -> Color,
-    copiedFgFn: () -> Color,
-    copiedBgFn: () -> Color,
-    hoverBgFn: () -> Color,
-    activeBgFn: () -> Color,
-    selBgFn: () -> Color
+  bgFn: () -> Color,
+  headerBgFn: () -> Color,
+  lineFn: () -> Color,
+  fgFn: () -> Color,
+  mutedFgFn: () -> Color,
+  subtleFgFn: () -> Color,
+  copiedFgFn: () -> Color,
+  copiedBgFn: () -> Color,
+  hoverBgFn: () -> Color,
+  activeBgFn: () -> Color,
+  selBgFn: () -> Color
 ): DocBlockSpec -> DocBlockSpec = sp -> DocBlockSpec {
-    ..sp,
-    bgFn: bgFn,
-    headerBgFn: headerBgFn,
-    lineFn: lineFn,
-    fgFn: fgFn,
-    mutedFgFn: mutedFgFn,
-    subtleFgFn: subtleFgFn,
-    copiedFgFn: copiedFgFn,
-    copiedBgFn: copiedBgFn,
-    hoverBgFn: hoverBgFn,
-    activeBgFn: activeBgFn,
-    selBgFn: selBgFn,
+  ..sp,
+  bgFn: bgFn,
+  headerBgFn: headerBgFn,
+  lineFn: lineFn,
+  fgFn: fgFn,
+  mutedFgFn: mutedFgFn,
+  subtleFgFn: subtleFgFn,
+  copiedFgFn: copiedFgFn,
+  copiedBgFn: copiedBgFn,
+  hoverBgFn: hoverBgFn,
+  activeBgFn: activeBgFn,
+  selBgFn: selBgFn,
 }
 
-def docSelectableMono(src: String, sp: DocBlockSpec): View / {Build, Env} =
-    bindSelectionColor(
-        text(src)
-            |> fillW
-            |> mono
-            |> wrap
-            |> selectable
-            |> size(sp.fontSizePx)
-            |> lineHeight(1.55)
-            |> ink(sp.fgFn)
-            |> padXY(15.0, 13.0),
-        sp.selBgFn
-    )
+def docSelectableMono(src: String, sp: DocBlockSpec): View / { Build, Env } =
+  bindSelectionColor(
+    text(src)
+    |> fillW
+    |> mono
+    |> wrap
+    |> selectable
+    |> size(sp.fontSizePx)
+    |> lineHeight(1.55)
+    |> ink(sp.fgFn)
+    |> padXY(15.0, 13.0),
+    sp.selBgFn
+  )
 
 /// Render a collapsible read-only wrapped document panel from `DocBlockSpec`.
-pub def docBlockCollapsibleView(sp: DocBlockSpec): View / {Build, Env} = {
-    let prev = truncateLinesPreview(sp.body, sp.maxPreviewLines, sp.maxPreviewUnits);
-    let expanded = signal(false);
-    let header = row([
-        text(sp.title) |> size(sp.metaSizePx) |> weight(500) |> mono |> ink(sp.mutedFgFn),
-        spacer(),
-        copyButtonStyled(
-            () -> sp.body,
-            sp.copyLabel,
-            sp.copiedLabel,
-            sp.mutedFgFn,
-            sp.copiedFgFn,
-            sp.copiedBgFn,
-            sp.hoverBgFn,
-            sp.activeBgFn,
-            sp.copyTid
-        ),
+pub def docBlockCollapsibleView(sp: DocBlockSpec): View / { Build, Env } = {
+  let prev = truncateLinesPreview(sp.body, sp.maxPreviewLines, sp.maxPreviewUnits);
+  let expanded = signal(false);
+  let header = row([
+    text(sp.title) |> size(sp.metaSizePx) |> weight(500) |> mono |> ink(sp.mutedFgFn),
+    spacer(),
+    copyButtonStyled(
+      () -> sp.body,
+      sp.copyLabel,
+      sp.copiedLabel,
+      sp.mutedFgFn,
+      sp.copiedFgFn,
+      sp.copiedBgFn,
+      sp.hoverBgFn,
+      sp.activeBgFn,
+      sp.copyTid
+    ),
+  ])
+    |> fillW
+    |> height(32.0)
+    |> padTRBL(0.0, 8.0, 0.0, 14.0)
+    |> alignMid
+    |> bg(sp.headerBgFn)
+    |> borderTRBL(0.0, 0.0, 1.0, 0.0, sp.lineFn);
+
+  let bodyAndToggle = if (!prev.truncated) {
+    [header, docSelectableMono(sp.body, sp)]
+  } else {
+    let bodySw = switchView(expanded, (isFull: Bool) ->
+      docSelectableMono(if (isFull) sp.body else prev.preview, sp)
+    ) |> fillW;
+    let lblFn = () -> if (get(expanded)) (sp.showLessLabelFn)() else (sp.showAllLabelFn)(prev.totalLines, prev.shownLines);
+    let toggle0 = row([
+      text(lblFn) |> size(sp.metaSizePx) |> weight(500) |> ink(sp.mutedFgFn),
+      icon(() -> if (get(expanded)) iconChevronUp() else iconChevronDown()) |> iconSize(12.0) |> ink(sp.subtleFgFn),
     ])
-        |> fillW
-        |> height(32.0)
-        |> padTRBL(0.0, 8.0, 0.0, 14.0)
-        |> alignMid
-        |> bg(sp.headerBgFn)
-        |> borderTRBL(0.0, 0.0, 1.0, 0.0, sp.lineFn);
+      |> fillW
+      |> height(30.0)
+      |> padXY(14.0, 0.0)
+      |> gap(5.0)
+      |> alignMid
+      |> justifyStart
+      |> borderTRBL(1.0, 0.0, 0.0, 0.0, sp.lineFn)
+      |> hoverBg(sp.hoverBgFn)
+      |> activeBg(sp.activeBgFn)
+      |> cursor(CursorPointer)
+      |> onClick(() -> { let _ = setEq(expanded, !(peek(expanded))); () });
+    let toggle = if (strLen(sp.toggleTid) > 0) toggle0 |> testId(sp.toggleTid) else toggle0;
+    [header, bodySw, toggle]
+  };
 
-    let bodyAndToggle = if (!prev.truncated) {
-        [header, docSelectableMono(sp.body, sp)]
-    } else {
-        let bodySw = switchView(expanded, (isFull: Bool) ->
-            docSelectableMono(if (isFull) sp.body else prev.preview, sp)
-        ) |> fillW;
-        let lblFn = () -> if (get(expanded)) (sp.showLessLabelFn)() else (sp.showAllLabelFn)(prev.totalLines, prev.shownLines);
-        let toggle0 = row([
-            text(lblFn) |> size(sp.metaSizePx) |> weight(500) |> ink(sp.mutedFgFn),
-            icon(() -> if (get(expanded)) iconChevronUp() else iconChevronDown()) |> iconSize(12.0) |> ink(sp.subtleFgFn),
-        ])
-            |> fillW
-            |> height(30.0)
-            |> padXY(14.0, 0.0)
-            |> gap(5.0)
-            |> alignMid
-            |> justifyStart
-            |> borderTRBL(1.0, 0.0, 0.0, 0.0, sp.lineFn)
-            |> hoverBg(sp.hoverBgFn)
-            |> activeBg(sp.activeBgFn)
-            |> cursor(CursorPointer)
-            |> onClick(() -> { let _ = setEq(expanded, !(peek(expanded))); () });
-        let toggle = if (strLen(sp.toggleTid) > 0) toggle0 |> testId(sp.toggleTid) else toggle0;
-        [header, bodySw, toggle]
-    };
-
-    col(bodyAndToggle) |> fillW |> alignStretch |> bg(sp.bgFn) |> radius(9.0) |> clip
+  col(bodyAndToggle) |> fillW |> alignStretch |> bg(sp.bgFn) |> radius(9.0) |> clip
 }
 
 instance IntoView DocBlockSpec {
-    def intoView(sp: DocBlockSpec): View / {Build, Env} = docBlockCollapsibleView(sp)
+  def intoView(sp: DocBlockSpec): View / { Build, Env } = docBlockCollapsibleView(sp)
 }
 
 /// Convenience helper for an untruncated read-only wrapped document panel.
-pub def docBlockView(title: String, body: String): View / {Build, Env} =
-    docBlockCollapsibleView(docBlockSpec(title, body))
+pub def docBlockView(title: String, body: String): View / { Build, Env } =
+  docBlockCollapsibleView(docBlockSpec(title, body))

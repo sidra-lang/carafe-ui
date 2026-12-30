@@ -8,370 +8,370 @@ use carafe.color.{Color, hex, rgba, withAlpha, mixColor}
 use carafe.paint.Shadow
 use carafe.elevation.{floatingShadows, floatingFill}
 use carafe.reactive.{
-    Reactor, Env, EnvKey, envKeyNew, envFrameHasKey, reactorEnvFrame, useEnv, readEnvInFrame,
-    provideEnvInReactor, overrideEnvInReactor, provideEnvSyncInReactor, overrideEnvSyncInReactor
+  Reactor, Env, EnvKey, envKeyNew, envFrameHasKey, reactorEnvFrame, useEnv, readEnvInFrame,
+  provideEnvInReactor, overrideEnvInReactor, provideEnvSyncInReactor, overrideEnvSyncInReactor
 }
 use carafe.viewport.{SizeClass, Compact, Regular, Expanded, sizeClassBucket}
 use carafe.signal.{
-    Signal, SlotKey, Live, compatReactor, slotKeyNew, reactorSlot, signal, get, set, setEq, liveRead, untracked
+  Signal, SlotKey, Live, compatReactor, slotKeyNew, reactorSlot, signal, get, set, setEq, liveRead, untracked
 }
 
 /// Core 20-color flat semantic palette (base colors inside unified `Theme`).
 pub data ThemeColors {
-    isDark: Bool,
-    canvas: Color,
-    surface: Color,
-    surfaceAlt: Color,
-    surfaceHover: Color,
-    surfaceActive: Color,
-    border: Color,
-    borderStrong: Color,
-    ink: Color,
-    inkMuted: Color,
-    inkSubtle: Color,
-    accent: Color,
-    accentHover: Color,
-    accentActive: Color,
-    accentInk: Color,
-    accentSoft: Color,
-    danger: Color,
-    success: Color,
-    selection: Color,
-    scrollThumb: Color,
+  isDark: Bool,
+  canvas: Color,
+  surface: Color,
+  surfaceAlt: Color,
+  surfaceHover: Color,
+  surfaceActive: Color,
+  border: Color,
+  borderStrong: Color,
+  ink: Color,
+  inkMuted: Color,
+  inkSubtle: Color,
+  accent: Color,
+  accentHover: Color,
+  accentActive: Color,
+  accentInk: Color,
+  accentSoft: Color,
+  danger: Color,
+  success: Color,
+  selection: Color,
+  scrollThumb: Color,
 } : Eq
 
 /// Adaptive density & hit-target scale (`ScaleCompact` for desktop pointer, `ScaleTouch` for mobile/tablet).
 pub data ThemeScale {
-    ScaleCompact,
-    ScaleTouch,
+  ScaleCompact,
+  ScaleTouch,
 } : Eq
 
 /// Visual indicator strategy for `segmentedTabs`.
 pub data TabStyle {
-    TabUnderline,
-    TabPill,
-    TabBoxed,
-    TabGhostPill,
+  TabUnderline,
+  TabPill,
+  TabBoxed,
+  TabGhostPill,
 } : Eq
 
 /// Visual separator/surface strategy for `listRow`.
 pub data RowStyle {
-    RowHairline,
-    RowNone,
-    RowInset,
+  RowHairline,
+  RowNone,
+  RowInset,
 } : Eq
 
 /// Visual chrome strategy for `textField` / `searchField`.
 pub data FieldStyle {
-    FieldPlain,
-    FieldSubtle,
-    FieldOutlined,
-    FieldUnderline,
+  FieldPlain,
+  FieldSubtle,
+  FieldOutlined,
+  FieldUnderline,
 } : Eq
 
 /// Extended semantic surface and state tokens paired with `ThemeColors`.
 pub data ThemeSurfaces {
-    borderSubtle: Color,
-    focusBorder: Color,
-    surfaceSelected: Color,
-    inkInverse: Color,
-    primary: Color,
-    primaryHover: Color,
-    primaryActive: Color,
-    primaryInk: Color,
-    dangerHover: Color,
-    dangerActive: Color,
-    dangerInk: Color,
-    dangerSoft: Color,
-    dangerBorder: Color,
-    successSoft: Color,
-    warning: Color,
-    warningSoft: Color,
+  borderSubtle: Color,
+  focusBorder: Color,
+  surfaceSelected: Color,
+  inkInverse: Color,
+  primary: Color,
+  primaryHover: Color,
+  primaryActive: Color,
+  primaryInk: Color,
+  dangerHover: Color,
+  dangerActive: Color,
+  dangerInk: Color,
+  dangerSoft: Color,
+  dangerBorder: Color,
+  successSoft: Color,
+  warning: Color,
+  warningSoft: Color,
 } : Eq
 
 /// Z-axis floating surface tokens (menus, popovers, dialogs, toasts).
 /// Set `panelShadows: Nil` and `panelBorderWidth: 1.0` for ultra-crisp zero-shadow desktop skins.
 pub data ThemeFloating {
-    panelBg: Color,
-    panelBorder: Color,
-    panelBorderWidth: Float,
-    panelRadius: Float,
-    panelShadows: List Shadow,
-    scrim: Color,
+  panelBg: Color,
+  panelBorder: Color,
+  panelBorderWidth: Float,
+  panelRadius: Float,
+  panelShadows: List Shadow,
+  scrim: Color,
 } : Eq
 
 /// Radii, typography, spacing, and adaptive control/touch-target metrics.
 pub data ThemeMetrics {
-    radiusSm: Float,
-    radiusMd: Float,
-    radiusLg: Float,
-    radiusPill: Float,
-    fontXs: Float,
-    fontSm: Float,
-    fontMd: Float,
-    fontLg: Float,
-    fontXl: Float,
-    lineHeight: Float,
-    spaceXs: Float,
-    spaceSm: Float,
-    spaceMd: Float,
-    spaceLg: Float,
-    spaceXl: Float,
-    controlSmH: Float,
-    controlMdH: Float,
-    controlLgH: Float,
-    iconBtnMin: Float,
-    rowMinH: Float,
-    menuItemH: Float,
-    tabH: Float,
-    fieldH: Float,
+  radiusSm: Float,
+  radiusMd: Float,
+  radiusLg: Float,
+  radiusPill: Float,
+  fontXs: Float,
+  fontSm: Float,
+  fontMd: Float,
+  fontLg: Float,
+  fontXl: Float,
+  lineHeight: Float,
+  spaceXs: Float,
+  spaceSm: Float,
+  spaceMd: Float,
+  spaceLg: Float,
+  spaceXl: Float,
+  controlSmH: Float,
+  controlMdH: Float,
+  controlLgH: Float,
+  iconBtnMin: Float,
+  rowMinH: Float,
+  menuItemH: Float,
+  tabH: Float,
+  fieldH: Float,
 } : Eq
 
 /// Typography rhythm defaults inside unified `Theme`.
 pub data ThemeTypography {
-    fontXs: Float,
-    fontSm: Float,
-    fontMd: Float,
-    fontLg: Float,
-    fontXl: Float,
-    fontDisplay: Float,
-    lineHeight: Float,
-    lineHeightTight: Float,
-    lineHeightDisplay: Float,
-    trackingDisplay: Float,
-    trackingHeading: Float,
-    trackingEyebrow: Float,
-    monoScale: Float,
+  fontXs: Float,
+  fontSm: Float,
+  fontMd: Float,
+  fontLg: Float,
+  fontXl: Float,
+  fontDisplay: Float,
+  lineHeight: Float,
+  lineHeightTight: Float,
+  lineHeightDisplay: Float,
+  trackingDisplay: Float,
+  trackingHeading: Float,
+  trackingEyebrow: Float,
+  monoScale: Float,
 } : Eq
 
 /// Motion timing defaults inside unified `Theme`.
 pub data ThemeMotion {
-    fastMs: Float,
-    enterMs: Float,
-    exitMs: Float,
-    reducedMotion: Bool,
+  fastMs: Float,
+  enterMs: Float,
+  exitMs: Float,
+  reducedMotion: Bool,
 } : Eq
 
 /// Component visual strategy tokens so apps can reskin site-wide without rewriting components.
 pub data ThemeStyle {
-    tabStyle: TabStyle,
-    rowStyle: RowStyle,
-    fieldStyle: FieldStyle,
-    buttonBorderWidth: Float,
+  tabStyle: TabStyle,
+  rowStyle: RowStyle,
+  fieldStyle: FieldStyle,
+  buttonBorderWidth: Float,
 } : Eq
 
 use carafe.anim.{setReducedMotion as setAnimReducedMotion}
 
 /// Single unified modern design system theme consumed implicitly via L1 `Env` and `Token a` lenses.
 pub data Theme {
-    isDark: Bool,
-    highContrast: Bool,
-    reducedMotion: Bool,
-    scale: ThemeScale,
-    colors: ThemeColors,
-    surfaces: ThemeSurfaces,
-    floating: ThemeFloating,
-    metrics: ThemeMetrics,
-    typography: ThemeTypography,
-    motion: ThemeMotion,
-    style: ThemeStyle,
+  isDark: Bool,
+  highContrast: Bool,
+  reducedMotion: Bool,
+  scale: ThemeScale,
+  colors: ThemeColors,
+  surfaces: ThemeSurfaces,
+  floating: ThemeFloating,
+  metrics: ThemeMetrics,
+  typography: ThemeTypography,
+  motion: ThemeMotion,
+  style: ThemeStyle,
 } : Eq
 
 instance Live ThemeScale ThemeScale {
-    def liveIsDyn(_: ThemeScale): Bool = false
-    def liveRead(s: ThemeScale): ThemeScale = s
+  def liveIsDyn(_: ThemeScale): Bool = false
+  def liveRead(s: ThemeScale): ThemeScale = s
 }
 
 instance Live Theme Theme {
-    def liveIsDyn(_: Theme): Bool = false
-    def liveRead(t: Theme): Theme = t
+  def liveIsDyn(_: Theme): Bool = false
+  def liveRead(t: Theme): Theme = t
 }
 
 /// Crisp Neutral Graphite & Warm Paper Light palette (restrained monochrome primary, ultra-faint hairlines).
 pub def themeLight(): ThemeColors = ThemeColors {
-    isDark: false,
-    canvas: hex(0xFAFAFB),
-    surface: hex(0xFFFFFF),
-    surfaceAlt: hex(0xF4F5F7),
-    surfaceHover: hex(0xECEEF1),
-    surfaceActive: hex(0xE2E5EA),
-    border: rgba(0, 0, 0, 15),
-    borderStrong: rgba(0, 0, 0, 28),
-    ink: hex(0x111214),
-    inkMuted: hex(0x5C606B),
-    inkSubtle: hex(0x8A8F9B),
-    accent: hex(0x18191C),
-    accentHover: hex(0x2A2C32),
-    accentActive: hex(0x383B43),
-    accentInk: hex(0xFFFFFF),
-    accentSoft: rgba(24, 25, 28, 14),
-    danger: hex(0xC92A32),
-    success: hex(0x168045),
-    selection: withAlpha(hex(0x2563EB), 42),
-    scrollThumb: rgba(0, 0, 0, 42),
+  isDark: false,
+  canvas: hex(0xFAFAFB),
+  surface: hex(0xFFFFFF),
+  surfaceAlt: hex(0xF4F5F7),
+  surfaceHover: hex(0xECEEF1),
+  surfaceActive: hex(0xE2E5EA),
+  border: rgba(0, 0, 0, 15),
+  borderStrong: rgba(0, 0, 0, 28),
+  ink: hex(0x111214),
+  inkMuted: hex(0x5C606B),
+  inkSubtle: hex(0x8A8F9B),
+  accent: hex(0x18191C),
+  accentHover: hex(0x2A2C32),
+  accentActive: hex(0x383B43),
+  accentInk: hex(0xFFFFFF),
+  accentSoft: rgba(24, 25, 28, 14),
+  danger: hex(0xC92A32),
+  success: hex(0x168045),
+  selection: withAlpha(hex(0x2563EB), 42),
+  scrollThumb: rgba(0, 0, 0, 42),
 }
 
 /// Crisp Neutral Obsidian & Graphite Dark palette (deep obsidian layers, translucent hairlines, warm off-white primary).
 pub def themeDark(): ThemeColors = ThemeColors {
-    isDark: true,
-    canvas: hex(0x0B0C0E),
-    surface: hex(0x121316),
-    surfaceAlt: hex(0x17181C),
-    surfaceHover: hex(0x1E2026),
-    surfaceActive: hex(0x262830),
-    border: rgba(255, 255, 255, 16),
-    borderStrong: rgba(255, 255, 255, 30),
-    ink: hex(0xF2F3F5),
-    inkMuted: hex(0x9A9FA8),
-    inkSubtle: hex(0x6B707B),
-    accent: hex(0xEDEEF0),
-    accentHover: hex(0xDCDEE2),
-    accentActive: hex(0xC8CBD2),
-    accentInk: hex(0x111214),
-    accentSoft: rgba(237, 238, 240, 18),
-    danger: hex(0xE55358),
-    success: hex(0x34B374),
-    selection: withAlpha(hex(0x5B9BFF), 62),
-    scrollThumb: rgba(255, 255, 255, 40),
+  isDark: true,
+  canvas: hex(0x0B0C0E),
+  surface: hex(0x121316),
+  surfaceAlt: hex(0x17181C),
+  surfaceHover: hex(0x1E2026),
+  surfaceActive: hex(0x262830),
+  border: rgba(255, 255, 255, 16),
+  borderStrong: rgba(255, 255, 255, 30),
+  ink: hex(0xF2F3F5),
+  inkMuted: hex(0x9A9FA8),
+  inkSubtle: hex(0x6B707B),
+  accent: hex(0xEDEEF0),
+  accentHover: hex(0xDCDEE2),
+  accentActive: hex(0xC8CBD2),
+  accentInk: hex(0x111214),
+  accentSoft: rgba(237, 238, 240, 18),
+  danger: hex(0xE55358),
+  success: hex(0x34B374),
+  selection: withAlpha(hex(0x5B9BFF), 62),
+  scrollThumb: rgba(255, 255, 255, 40),
 }
 
 /// Optional Linear-style Indigo Light palette preset (`withThemeColors(themeIndigoLight())`).
 pub def themeIndigoLight(): ThemeColors = ThemeColors {
-    ..themeLight(),
-    accent: hex(0x4E5AC0),
-    accentHover: hex(0x434EA8),
-    accentActive: hex(0x394394),
-    accentInk: hex(0xFFFFFF),
-    accentSoft: rgba(78, 90, 192, 24),
-    selection: withAlpha(hex(0x4E5AC0), 46),
+  ..themeLight(),
+  accent: hex(0x4E5AC0),
+  accentHover: hex(0x434EA8),
+  accentActive: hex(0x394394),
+  accentInk: hex(0xFFFFFF),
+  accentSoft: rgba(78, 90, 192, 24),
+  selection: withAlpha(hex(0x4E5AC0), 46),
 }
 
 /// Optional Linear-style Indigo Dark palette preset (`withThemeColors(themeIndigoDark())`).
 pub def themeIndigoDark(): ThemeColors = ThemeColors {
-    ..themeDark(),
-    accent: hex(0x5E6AD2),
-    accentHover: hex(0x6C78E0),
-    accentActive: hex(0x4E5AC0),
-    accentInk: hex(0xFFFFFF),
-    accentSoft: rgba(94, 106, 210, 38),
-    selection: withAlpha(hex(0x5E6AD2), 68),
+  ..themeDark(),
+  accent: hex(0x5E6AD2),
+  accentHover: hex(0x6C78E0),
+  accentActive: hex(0x4E5AC0),
+  accentInk: hex(0xFFFFFF),
+  accentSoft: rgba(94, 106, 210, 38),
+  selection: withAlpha(hex(0x5E6AD2), 68),
 }
 
 /// Optional Linear-style Indigo palette preset for Light or Dark mode.
 pub def themeIndigo(dark: Bool): ThemeColors =
-    if (dark) themeIndigoDark() else themeIndigoLight()
+  if (dark) themeIndigoDark() else themeIndigoLight()
 
 /// WCAG AAA minimalist flat Light High Contrast palette (zero gradients, crisp 1px/1.5px borders).
 pub def themeLightHighContrast(): ThemeColors = ThemeColors {
-    isDark: false,
-    canvas: hex(0xFFFFFF),
-    surface: hex(0xFFFFFF),
-    surfaceAlt: hex(0xF2F2F2),
-    surfaceHover: hex(0xE4E4E7),
-    surfaceActive: hex(0xD4D4D8),
-    border: hex(0x1A1A1A),
-    borderStrong: hex(0x000000),
-    ink: hex(0x000000),
-    inkMuted: hex(0x1F1F23),
-    inkSubtle: hex(0x3F3F46),
-    accent: hex(0x0033B3),
-    accentHover: hex(0x002280),
-    accentActive: hex(0x001759),
-    accentInk: hex(0xFFFFFF),
-    accentSoft: hex(0xE6EEFF),
-    danger: hex(0x990000),
-    success: hex(0x005A1E),
-    selection: withAlpha(hex(0x0033B3), 68),
-    scrollThumb: withAlpha(hex(0x000000), 180),
+  isDark: false,
+  canvas: hex(0xFFFFFF),
+  surface: hex(0xFFFFFF),
+  surfaceAlt: hex(0xF2F2F2),
+  surfaceHover: hex(0xE4E4E7),
+  surfaceActive: hex(0xD4D4D8),
+  border: hex(0x1A1A1A),
+  borderStrong: hex(0x000000),
+  ink: hex(0x000000),
+  inkMuted: hex(0x1F1F23),
+  inkSubtle: hex(0x3F3F46),
+  accent: hex(0x0033B3),
+  accentHover: hex(0x002280),
+  accentActive: hex(0x001759),
+  accentInk: hex(0xFFFFFF),
+  accentSoft: hex(0xE6EEFF),
+  danger: hex(0x990000),
+  success: hex(0x005A1E),
+  selection: withAlpha(hex(0x0033B3), 68),
+  scrollThumb: withAlpha(hex(0x000000), 180),
 }
 
 /// WCAG AAA minimalist flat Dark High Contrast palette (zero gradients, crisp 1px/1.5px borders).
 pub def themeDarkHighContrast(): ThemeColors = ThemeColors {
-    isDark: true,
-    canvas: hex(0x000000),
-    surface: hex(0x0A0A0A),
-    surfaceAlt: hex(0x141414),
-    surfaceHover: hex(0x222222),
-    surfaceActive: hex(0x303030),
-    border: hex(0xE5E5E5),
-    borderStrong: hex(0xFFFFFF),
-    ink: hex(0xFFFFFF),
-    inkMuted: hex(0xE5E5E5),
-    inkSubtle: hex(0xC4C4CC),
-    accent: hex(0x8AB4FF),
-    accentHover: hex(0xA8C7FF),
-    accentActive: hex(0xC2D8FF),
-    accentInk: hex(0x000000),
-    accentSoft: hex(0x0D2247),
-    danger: hex(0xFF8A8A),
-    success: hex(0x70E89A),
-    selection: withAlpha(hex(0x8AB4FF), 88),
-    scrollThumb: withAlpha(hex(0xFFFFFF), 190),
+  isDark: true,
+  canvas: hex(0x000000),
+  surface: hex(0x0A0A0A),
+  surfaceAlt: hex(0x141414),
+  surfaceHover: hex(0x222222),
+  surfaceActive: hex(0x303030),
+  border: hex(0xE5E5E5),
+  borderStrong: hex(0xFFFFFF),
+  ink: hex(0xFFFFFF),
+  inkMuted: hex(0xE5E5E5),
+  inkSubtle: hex(0xC4C4CC),
+  accent: hex(0x8AB4FF),
+  accentHover: hex(0xA8C7FF),
+  accentActive: hex(0xC2D8FF),
+  accentInk: hex(0x000000),
+  accentSoft: hex(0x0D2247),
+  danger: hex(0xFF8A8A),
+  success: hex(0x70E89A),
+  selection: withAlpha(hex(0x8AB4FF), 88),
+  scrollThumb: withAlpha(hex(0xFFFFFF), 190),
 }
 
 /// Built-in metrics preset for `ScaleCompact` (desktop pointer) or `ScaleTouch` (mobile/tablet hit targets).
 /// Radii follow a clean geometric ladder (`6 / 10 / 14` compact, `8 / 12 / 16` touch) paired with `concentricRadius`.
 pub def themeMetricsFor(scale: ThemeScale): ThemeMetrics = match scale {
-    ScaleCompact -> ThemeMetrics {
-        radiusSm: 6.0,
-        radiusMd: 10.0,
-        radiusLg: 14.0,
-        radiusPill: 999.0,
-        fontXs: 11.0,
-        fontSm: 12.0,
-        fontMd: 13.0,
-        fontLg: 15.0,
-        fontXl: 20.0,
-        lineHeight: 1.45,
-        spaceXs: 4.0,
-        spaceSm: 8.0,
-        spaceMd: 12.0,
-        spaceLg: 16.0,
-        spaceXl: 24.0,
-        controlSmH: 26.0,
-        controlMdH: 30.0,
-        controlLgH: 34.0,
-        iconBtnMin: 26.0,
-        rowMinH: 38.0,
-        menuItemH: 28.0,
-        tabH: 32.0,
-        fieldH: 30.0,
-    },
-    ScaleTouch -> ThemeMetrics {
-        radiusSm: 8.0,
-        radiusMd: 12.0,
-        radiusLg: 16.0,
-        radiusPill: 999.0,
-        fontXs: 12.0,
-        fontSm: 13.5,
-        fontMd: 15.0,
-        fontLg: 16.5,
-        fontXl: 22.0,
-        lineHeight: 1.45,
-        spaceXs: 4.0,
-        spaceSm: 8.0,
-        spaceMd: 14.0,
-        spaceLg: 18.0,
-        spaceXl: 26.0,
-        controlSmH: 34.0,
-        controlMdH: 40.0,
-        controlLgH: 44.0,
-        iconBtnMin: 40.0,
-        rowMinH: 52.0,
-        menuItemH: 44.0,
-        tabH: 42.0,
-        fieldH: 42.0,
-    },
+  ScaleCompact -> ThemeMetrics {
+    radiusSm: 6.0,
+    radiusMd: 10.0,
+    radiusLg: 14.0,
+    radiusPill: 999.0,
+    fontXs: 11.0,
+    fontSm: 12.0,
+    fontMd: 13.0,
+    fontLg: 15.0,
+    fontXl: 20.0,
+    lineHeight: 1.45,
+    spaceXs: 4.0,
+    spaceSm: 8.0,
+    spaceMd: 12.0,
+    spaceLg: 16.0,
+    spaceXl: 24.0,
+    controlSmH: 26.0,
+    controlMdH: 30.0,
+    controlLgH: 34.0,
+    iconBtnMin: 26.0,
+    rowMinH: 38.0,
+    menuItemH: 28.0,
+    tabH: 32.0,
+    fieldH: 30.0,
+  },
+  ScaleTouch -> ThemeMetrics {
+    radiusSm: 8.0,
+    radiusMd: 12.0,
+    radiusLg: 16.0,
+    radiusPill: 999.0,
+    fontXs: 12.0,
+    fontSm: 13.5,
+    fontMd: 15.0,
+    fontLg: 16.5,
+    fontXl: 22.0,
+    lineHeight: 1.45,
+    spaceXs: 4.0,
+    spaceSm: 8.0,
+    spaceMd: 14.0,
+    spaceLg: 18.0,
+    spaceXl: 26.0,
+    controlSmH: 34.0,
+    controlMdH: 40.0,
+    controlLgH: 44.0,
+    iconBtnMin: 40.0,
+    rowMinH: 52.0,
+    menuItemH: 44.0,
+    tabH: 42.0,
+    fieldH: 42.0,
+  },
 }
 
 /// Verified concentric inner corner radius kernel (`max(2.0, outerR - insetPad)`).
 /// Guarantees finite, non-negative inner corners that visually nest inside `outerR` with `insetPad` spacing.
 pub verified def concentricRadius(outerR: Float, insetPad: Float): Float
-    ensures r -> isFinite(r) && r >= 2.0
-        && (!(isFinite(outerR)) || !(isFinite(insetPad)) ==> r == 2.0)
-        && (isFinite(outerR) && isFinite(insetPad) && outerR >= 0.0 && insetPad >= 0.0 && outerR <= 10000.0 && insetPad <= 10000.0
-            ==> r >= 2.0 && r <= 10000.0)
-= if (!(isFinite(outerR)) || !(isFinite(insetPad))) {
+  ensures r -> isFinite(r) && r >= 2.0
+  && (!(isFinite(outerR)) || !(isFinite(insetPad)) ==> r == 2.0)
+  && (isFinite(outerR) && isFinite(insetPad) && outerR >= 0.0 && insetPad >= 0.0 && outerR <= 10000.0 && insetPad <= 10000.0
+    ==> r >= 2.0 && r <= 10000.0)
+  = if (!(isFinite(outerR)) || !(isFinite(insetPad))) {
     2.0
   } else {
     let o = if (outerR < 0.0) 0.0 else if (outerR > 10000.0) 10000.0 else outerR;
@@ -383,167 +383,167 @@ pub verified def concentricRadius(outerR: Float, insetPad: Float): Float
 /// Verified mapping from `SizeClass` bucket (`0` Compact, `1` Regular, `2` Expanded)
 /// to `ThemeScale` bucket (`1` Touch, `0` Compact).
 pub verified def themeScaleBucketForSizeClass(bucket: Int): Int
-    requires bucket >= 0 && bucket <= 2
-    ensures r -> (r == 0 || r == 1)
-        && (bucket == 0 ==> r == 1)
-        && (bucket > 0 ==> r == 0)
-= if (bucket == 0) 1 else 0
+  requires bucket >= 0 && bucket <= 2
+  ensures r -> (r == 0 || r == 1)
+  && (bucket == 0 ==> r == 1)
+  && (bucket > 0 ==> r == 0)
+  = if (bucket == 0) 1 else 0
 
 /// Verified minimum hit-target floor in logical pixels (`max(basePx, minPx)`).
 pub verified def touchTargetMinPx(basePx: Int, minPx: Int): Int
-    requires basePx >= 0 && minPx >= 0
-    ensures r -> r >= basePx && r >= minPx && (r == basePx || r == minPx)
+  requires basePx >= 0 && minPx >= 0
+  ensures r -> r >= basePx && r >= minPx && (r == basePx || r == minPx)
 = if (basePx >= minPx) basePx else minPx
 
 /// Verified ascending control height scale & minimum hit-target check.
 pub verified def controlScaleValid(smH: Int, mdH: Int, lgH: Int, iconMin: Int, minSm: Int, minIcon: Int): Bool
-    ensures ok -> ok == (smH >= minSm && smH <= mdH && mdH <= lgH && iconMin >= minIcon)
+  ensures ok -> ok == (smH >= minSm && smH <= mdH && mdH <= lgH && iconMin >= minIcon)
 = smH >= minSm && smH <= mdH && mdH <= lgH && iconMin >= minIcon
 
 /// Return whether a `Theme` uses the mobile/tablet `ScaleTouch` density preset.
 pub def isTouchScale(th: Theme): Bool = match th.scale {
-    ScaleTouch -> true,
-    ScaleCompact -> false,
+  ScaleTouch -> true,
+  ScaleCompact -> false,
 }
 
 /// Derive the default `ThemeScale` for a responsive `SizeClass` (`Compact` -> `ScaleTouch`, else `ScaleCompact`).
 pub def themeScaleForSizeClass(sc: SizeClass): ThemeScale = {
-    let bucket = match sc { Compact -> 0, Regular -> 1, Expanded -> 2 };
-    if (themeScaleBucketForSizeClass(bucket) == 1) ScaleTouch else ScaleCompact
+  let bucket = match sc { Compact -> 0, Regular -> 1, Expanded -> 2 };
+  if (themeScaleBucketForSizeClass(bucket) == 1) ScaleTouch else ScaleCompact
 }
 
 /// Derive the default `ThemeScale` from a logical viewport width in pixels.
 pub def themeScaleForWidth(widthPx: Float): ThemeScale = {
-    let wInt = if (widthPx < 0.0) 0 else floatToInt(widthPx);
-    let bucket = sizeClassBucket(wInt);
-    if (themeScaleBucketForSizeClass(bucket) == 1) ScaleTouch else ScaleCompact
+  let wInt = if (widthPx < 0.0) 0 else floatToInt(widthPx);
+  let bucket = sizeClassBucket(wInt);
+  if (themeScaleBucketForSizeClass(bucket) == 1) ScaleTouch else ScaleCompact
 }
 
 /// Derive default typography defaults from `ThemeMetrics`.
 pub def themeTypographyFromMetrics(m: ThemeMetrics): ThemeTypography = ThemeTypography {
-    fontXs: m.fontXs,
-    fontSm: m.fontSm,
-    fontMd: m.fontMd,
-    fontLg: m.fontLg,
-    fontXl: m.fontXl,
-    fontDisplay: if (m.fontXl >= 21.0) 28.0 else 26.0,
-    lineHeight: m.lineHeight,
-    lineHeightTight: 1.24,
-    lineHeightDisplay: 1.15,
-    trackingDisplay: -0.6,
-    trackingHeading: -0.3,
-    trackingEyebrow: 0.35,
-    monoScale: 0.92,
+  fontXs: m.fontXs,
+  fontSm: m.fontSm,
+  fontMd: m.fontMd,
+  fontLg: m.fontLg,
+  fontXl: m.fontXl,
+  fontDisplay: if (m.fontXl >= 21.0) 28.0 else 26.0,
+  lineHeight: m.lineHeight,
+  lineHeightTight: 1.24,
+  lineHeightDisplay: 1.15,
+  trackingDisplay: -0.6,
+  trackingHeading: -0.3,
+  trackingEyebrow: 0.35,
+  monoScale: 0.92,
 }
 
 /// Default motion timing defaults.
 pub def defaultThemeMotion(): ThemeMotion = ThemeMotion {
-    fastMs: 110.0,
-    enterMs: 180.0,
-    exitMs: 130.0,
-    reducedMotion: false,
+  fastMs: 110.0,
+  enterMs: 180.0,
+  exitMs: 130.0,
+  reducedMotion: false,
 }
 
 /// Default minimal flat style strategy (underline tabs, 1px hairline list rows, outlined fields, crisp hairline buttons).
 pub def defaultThemeStyle(): ThemeStyle = ThemeStyle {
-    tabStyle: TabUnderline,
-    rowStyle: RowHairline,
-    fieldStyle: FieldOutlined,
-    buttonBorderWidth: 1.0,
+  tabStyle: TabUnderline,
+  rowStyle: RowHairline,
+  fieldStyle: FieldOutlined,
+  buttonBorderWidth: 1.0,
 }
 
 /// Derive a complete unified `Theme` from a base `ThemeColors` palette and interaction `ThemeScale`.
 pub def themeFrom(base: ThemeColors, scale: ThemeScale): Theme = {
-    let dark = base.isDark;
-    let borderSubtle = if (dark) rgba(255, 255, 255, 10) else rgba(0, 0, 0, 10);
-    let selectedBg = if (dark) hex(0x1E2026) else hex(0xEFEFF3);
-    let primaryBg = base.accent;
-    let primaryHover = base.accentHover;
-    let primaryActive = base.accentActive;
-    let primaryInk = base.accentInk;
-    let m = themeMetricsFor(scale);
-    let panelRad = match scale { ScaleTouch -> 14.0, ScaleCompact -> 12.0 };
-    let panelBg = if (dark) hex(0x17181C) else floatingFill(false);
-    // Pre-composite floating hairline onto opaque panelBg so scrolled text underneath never bleeds through.
-    let panelBorder = if (dark) mixColor(panelBg, hex(0xFFFFFF), 0.09) else mixColor(panelBg, hex(0x000000), 0.065);
-    Theme {
-        isDark: dark,
-        highContrast: false,
-        reducedMotion: false,
-        scale: scale,
-        colors: base,
-        surfaces: ThemeSurfaces {
-            borderSubtle: borderSubtle,
-            focusBorder: base.accent,
-            surfaceSelected: selectedBg,
-            inkInverse: if (dark) base.canvas else base.surface,
-            primary: primaryBg,
-            primaryHover: primaryHover,
-            primaryActive: primaryActive,
-            primaryInk: primaryInk,
-            dangerHover: if (dark) rgba(229, 83, 88, 42) else rgba(201, 42, 50, 22),
-            dangerActive: if (dark) rgba(229, 83, 88, 56) else rgba(201, 42, 50, 34),
-            dangerInk: base.danger,
-            dangerSoft: if (dark) rgba(229, 83, 88, 24) else rgba(201, 42, 50, 14),
-            dangerBorder: if (dark) rgba(229, 83, 88, 56) else rgba(201, 42, 50, 40),
-            successSoft: if (dark) rgba(52, 179, 116, 24) else rgba(22, 128, 69, 14),
-            warning: if (dark) hex(0xE5A000) else hex(0x9A6700),
-            warningSoft: if (dark) rgba(229, 160, 0, 24) else rgba(154, 103, 0, 14),
-        },
-        floating: ThemeFloating {
-            panelBg: panelBg,
-            panelBorder: panelBorder,
-            panelBorderWidth: 0.75,
-            panelRadius: panelRad,
-            panelShadows: floatingShadows(dark),
-            scrim: if (dark) rgba(0, 0, 0, 156) else rgba(15, 16, 17, 78),
-        },
-        metrics: m,
-        typography: themeTypographyFromMetrics(m),
-        motion: defaultThemeMotion(),
-        style: defaultThemeStyle(),
-    }
+  let dark = base.isDark;
+  let borderSubtle = if (dark) rgba(255, 255, 255, 10) else rgba(0, 0, 0, 10);
+  let selectedBg = if (dark) hex(0x1E2026) else hex(0xEFEFF3);
+  let primaryBg = base.accent;
+  let primaryHover = base.accentHover;
+  let primaryActive = base.accentActive;
+  let primaryInk = base.accentInk;
+  let m = themeMetricsFor(scale);
+  let panelRad = match scale { ScaleTouch -> 14.0, ScaleCompact -> 12.0 };
+  let panelBg = if (dark) hex(0x17181C) else floatingFill(false);
+  // Pre-composite floating hairline onto opaque panelBg so scrolled text underneath never bleeds through.
+  let panelBorder = if (dark) mixColor(panelBg, hex(0xFFFFFF), 0.09) else mixColor(panelBg, hex(0x000000), 0.065);
+  Theme {
+    isDark: dark,
+    highContrast: false,
+    reducedMotion: false,
+    scale: scale,
+    colors: base,
+    surfaces: ThemeSurfaces {
+      borderSubtle: borderSubtle,
+      focusBorder: base.accent,
+      surfaceSelected: selectedBg,
+      inkInverse: if (dark) base.canvas else base.surface,
+      primary: primaryBg,
+      primaryHover: primaryHover,
+      primaryActive: primaryActive,
+      primaryInk: primaryInk,
+      dangerHover: if (dark) rgba(229, 83, 88, 42) else rgba(201, 42, 50, 22),
+      dangerActive: if (dark) rgba(229, 83, 88, 56) else rgba(201, 42, 50, 34),
+      dangerInk: base.danger,
+      dangerSoft: if (dark) rgba(229, 83, 88, 24) else rgba(201, 42, 50, 14),
+      dangerBorder: if (dark) rgba(229, 83, 88, 56) else rgba(201, 42, 50, 40),
+      successSoft: if (dark) rgba(52, 179, 116, 24) else rgba(22, 128, 69, 14),
+      warning: if (dark) hex(0xE5A000) else hex(0x9A6700),
+      warningSoft: if (dark) rgba(229, 160, 0, 24) else rgba(154, 103, 0, 14),
+    },
+    floating: ThemeFloating {
+      panelBg: panelBg,
+      panelBorder: panelBorder,
+      panelBorderWidth: 0.75,
+      panelRadius: panelRad,
+      panelShadows: floatingShadows(dark),
+      scrim: if (dark) rgba(0, 0, 0, 156) else rgba(15, 16, 17, 78),
+    },
+    metrics: m,
+    typography: themeTypographyFromMetrics(m),
+    motion: defaultThemeMotion(),
+    style: defaultThemeStyle(),
+  }
 }
 
 /// Apply WCAG AAA high-contrast surface/border/semantic overrides on top of a derived `Theme`.
 def applyHighContrast(th: Theme): Theme = {
-    let dark = th.isDark;
-    let hcColors = if (dark) themeDarkHighContrast() else themeLightHighContrast();
-    Theme {
-        ..th,
-        highContrast: true,
-        colors: hcColors,
-        surfaces: ThemeSurfaces {
-            borderSubtle: if (dark) hex(0xA1A1AA) else hex(0x52525B),
-            focusBorder: hcColors.accent,
-            surfaceSelected: if (dark) hex(0x24344D) else hex(0xDBEAFE),
-            inkInverse: if (dark) hex(0x000000) else hex(0xFFFFFF),
-            primary: if (dark) hex(0xFFFFFF) else hex(0x000000),
-            primaryHover: if (dark) hex(0xE5E5E5) else hex(0x1F1F23),
-            primaryActive: if (dark) hex(0xCCCCCC) else hex(0x333338),
-            primaryInk: if (dark) hex(0x000000) else hex(0xFFFFFF),
-            dangerHover: if (dark) hex(0x3D1010) else hex(0xFFDCDC),
-            dangerActive: if (dark) hex(0x4F1717) else hex(0xFFC2C2),
-            dangerInk: hcColors.danger,
-            dangerSoft: if (dark) hex(0x2E0A0A) else hex(0xFFF0F0),
-            dangerBorder: hcColors.danger,
-            successSoft: if (dark) hex(0x082914) else hex(0xEDFDF2),
-            warning: if (dark) hex(0xFFD166) else hex(0x6B3F00),
-            warningSoft: if (dark) hex(0x2B1E00) else hex(0xFFF9E6),
-        },
-        floating: ThemeFloating {
-            panelBg: hcColors.surface,
-            panelBorder: hcColors.borderStrong,
-            panelBorderWidth: 1.5,
-            panelRadius: 10.0,
-            panelShadows: Nil,
-            scrim: if (dark) rgba(0, 0, 0, 200) else rgba(0, 0, 0, 148),
-        },
-        style: ThemeStyle {
-            ..th.style,
-            buttonBorderWidth: 1.0,
-        },
-    }
+  let dark = th.isDark;
+  let hcColors = if (dark) themeDarkHighContrast() else themeLightHighContrast();
+  Theme {
+    ..th,
+    highContrast: true,
+    colors: hcColors,
+    surfaces: ThemeSurfaces {
+      borderSubtle: if (dark) hex(0xA1A1AA) else hex(0x52525B),
+      focusBorder: hcColors.accent,
+      surfaceSelected: if (dark) hex(0x24344D) else hex(0xDBEAFE),
+      inkInverse: if (dark) hex(0x000000) else hex(0xFFFFFF),
+      primary: if (dark) hex(0xFFFFFF) else hex(0x000000),
+      primaryHover: if (dark) hex(0xE5E5E5) else hex(0x1F1F23),
+      primaryActive: if (dark) hex(0xCCCCCC) else hex(0x333338),
+      primaryInk: if (dark) hex(0x000000) else hex(0xFFFFFF),
+      dangerHover: if (dark) hex(0x3D1010) else hex(0xFFDCDC),
+      dangerActive: if (dark) hex(0x4F1717) else hex(0xFFC2C2),
+      dangerInk: hcColors.danger,
+      dangerSoft: if (dark) hex(0x2E0A0A) else hex(0xFFF0F0),
+      dangerBorder: hcColors.danger,
+      successSoft: if (dark) hex(0x082914) else hex(0xEDFDF2),
+      warning: if (dark) hex(0xFFD166) else hex(0x6B3F00),
+      warningSoft: if (dark) hex(0x2B1E00) else hex(0xFFF9E6),
+    },
+    floating: ThemeFloating {
+      panelBg: hcColors.surface,
+      panelBorder: hcColors.borderStrong,
+      panelBorderWidth: 1.5,
+      panelRadius: 10.0,
+      panelShadows: Nil,
+      scrim: if (dark) rgba(0, 0, 0, 200) else rgba(0, 0, 0, 148),
+    },
+    style: ThemeStyle {
+      ..th.style,
+      buttonBorderWidth: 1.0,
+    },
+  }
 }
 
 /// Default minimal flat Light `Theme` (`ScaleCompact` desktop scale).
@@ -560,17 +560,17 @@ pub def defaultThemeDarkHighContrast(): Theme = applyHighContrast(defaultThemeDa
 
 /// Construct a built-in Light/Dark `Theme` for the requested `ThemeScale`.
 pub def themeFor(dark: Bool, scale: ThemeScale): Theme =
-    themeFrom(if (dark) themeDark() else themeLight(), scale)
+  themeFrom(if (dark) themeDark() else themeLight(), scale)
 
 /// Construct a built-in `Theme` with explicit dark, high-contrast, reduced-motion, and scale flags.
 pub def themeForA11y(dark: Bool, hc: Bool, rm: Bool, scale: ThemeScale): Theme = {
-    let base = themeFor(dark, scale);
-    let contrasted = if (hc) applyHighContrast(base) else base;
-    Theme {
-        ..contrasted,
-        reducedMotion: rm,
-        motion: ThemeMotion { ..contrasted.motion, reducedMotion: rm },
-    }
+  let base = themeFor(dark, scale);
+  let contrasted = if (hc) applyHighContrast(base) else base;
+  Theme {
+    ..contrasted,
+    reducedMotion: rm,
+    motion: ThemeMotion { ..contrasted.motion, reducedMotion: rm },
+  }
 }
 
 // ============================================================================
@@ -579,164 +579,164 @@ pub def themeForA11y(dark: Bool, hc: Bool, rm: Bool, scale: ThemeScale): Theme =
 
 /// Switch a `Theme`'s density & touch hit-target scale (`Compact` or `Touch`).
 pub def withThemeScale(scale: ThemeScale): Theme -> Theme = (th: Theme) -> {
-    let m = themeMetricsFor(scale);
-    Theme {
-        ..th,
-        scale: scale,
-        metrics: m,
-        typography: themeTypographyFromMetrics(m),
-    }
+  let m = themeMetricsFor(scale);
+  Theme {
+    ..th,
+    scale: scale,
+    metrics: m,
+    typography: themeTypographyFromMetrics(m),
+  }
 }
 
 /// Override the `TabStyle` (`TabUnderline` / `TabPill` / `TabBoxed`) across all `segmentedTabs`.
 pub def withTabStyle(ts: TabStyle): Theme -> Theme = (th: Theme) -> Theme {
-    ..th,
-    style: ThemeStyle { ..th.style, tabStyle: ts },
+  ..th,
+  style: ThemeStyle { ..th.style, tabStyle: ts },
 }
 
 /// Override the `RowStyle` (`RowHairline` / `RowNone` / `RowInset`) across all `listRow`s.
 pub def withRowStyle(rs: RowStyle): Theme -> Theme = (th: Theme) -> Theme {
-    ..th,
-    style: ThemeStyle { ..th.style, rowStyle: rs },
+  ..th,
+  style: ThemeStyle { ..th.style, rowStyle: rs },
 }
 
 /// Override the `FieldStyle` (`FieldPlain` / `FieldSubtle` / `FieldOutlined` / `FieldUnderline`) across all fields.
 pub def withFieldStyle(fs: FieldStyle): Theme -> Theme = (th: Theme) -> Theme {
-    ..th,
-    style: ThemeStyle { ..th.style, fieldStyle: fs },
+  ..th,
+  style: ThemeStyle { ..th.style, fieldStyle: fs },
 }
 
 /// Set button border width (e.g. `0.0` borderless flat vs `1.0` crisp bordered desktop controls).
 pub def withButtonBorder(w: Float): Theme -> Theme = (th: Theme) -> Theme {
-    ..th,
-    style: ThemeStyle { ..th.style, buttonBorderWidth: w },
+  ..th,
+  style: ThemeStyle { ..th.style, buttonBorderWidth: w },
 }
 
 /// Override floating surface tokens (background, hairline border, radius, shadows, scrim).
 pub def withFloating(fl: ThemeFloating): Theme -> Theme = (th: Theme) -> Theme {
-    ..th,
-    floating: fl,
+  ..th,
+  floating: fl,
 }
 
 /// Override core `ThemeColors` palette while keeping current scale, metrics, typography, motion, and style.
 pub def withThemeColors(c: ThemeColors): Theme -> Theme = (th: Theme) -> {
-    let next = themeFrom(c, th.scale);
-    Theme {
-        ..next,
-        highContrast: th.highContrast,
-        reducedMotion: th.reducedMotion,
-        metrics: th.metrics,
-        typography: th.typography,
-        motion: th.motion,
-        style: th.style,
-    }
+  let next = themeFrom(c, th.scale);
+  Theme {
+    ..next,
+    highContrast: th.highContrast,
+    reducedMotion: th.reducedMotion,
+    metrics: th.metrics,
+    typography: th.typography,
+    motion: th.motion,
+    style: th.style,
+  }
 }
 
 /// Override `ThemeMetrics` (radii, typography, spacing, control heights).
 pub def withThemeMetrics(m: ThemeMetrics): Theme -> Theme = (th: Theme) -> Theme {
-    ..th,
-    metrics: m,
-    typography: ThemeTypography {
-        ..th.typography,
-        fontXs: m.fontXs,
-        fontSm: m.fontSm,
-        fontMd: m.fontMd,
-        fontLg: m.fontLg,
-        fontXl: m.fontXl,
-        lineHeight: m.lineHeight,
-    },
+  ..th,
+  metrics: m,
+  typography: ThemeTypography {
+    ..th.typography,
+    fontXs: m.fontXs,
+    fontSm: m.fontSm,
+    fontMd: m.fontMd,
+    fontLg: m.fontLg,
+    fontXl: m.fontXl,
+    lineHeight: m.lineHeight,
+  },
 }
 
 /// Override `ThemeTypography` defaults.
 pub def withThemeTypography(typo: ThemeTypography): Theme -> Theme = (th: Theme) -> Theme {
-    ..th,
-    typography: typo,
+  ..th,
+  typography: typo,
 }
 
 /// Override `ThemeMotion` timing defaults (keeps `Theme.reducedMotion` synchronized).
 pub def withThemeMotion(mo: ThemeMotion): Theme -> Theme = (th: Theme) -> Theme {
-    ..th,
-    reducedMotion: mo.reducedMotion,
-    motion: mo,
+  ..th,
+  reducedMotion: mo.reducedMotion,
+  motion: mo,
 }
 
 /// Toggle `reducedMotion` across both `Theme.reducedMotion` and `Theme.motion.reducedMotion`.
 pub def withReducedMotion(flag: Bool): Theme -> Theme = (th: Theme) -> Theme {
-    ..th,
-    reducedMotion: flag,
-    motion: ThemeMotion { ..th.motion, reducedMotion: flag },
+  ..th,
+  reducedMotion: flag,
+  motion: ThemeMotion { ..th.motion, reducedMotion: flag },
 }
 
 /// Toggle WCAG AAA high-contrast styling on a `Theme`.
 pub def withHighContrast(flag: Bool): Theme -> Theme = (th: Theme) ->
-    if (flag) applyHighContrast(th)
-    else {
-        let base = themeFor(th.isDark, th.scale);
-        Theme {
-            ..base,
-            reducedMotion: th.reducedMotion,
-            motion: th.motion,
-            metrics: th.metrics,
-            typography: th.typography,
-        }
+  if (flag) applyHighContrast(th)
+  else {
+    let base = themeFor(th.isDark, th.scale);
+    Theme {
+      ..base,
+      reducedMotion: th.reducedMotion,
+      motion: th.motion,
+      metrics: th.metrics,
+      typography: th.typography,
     }
+  }
 
 // ============================================================================
 // L1 `EnvKey Theme` (Single Source of Truth in `r.envFrame`)
 // ============================================================================
 
 data ThemeState {
-    colors: Signal ThemeColors,
-    scale: Signal ThemeScale,
-    highContrast: Signal Bool,
-    reducedMotion: Signal Bool,
+  colors: Signal ThemeColors,
+  scale: Signal ThemeScale,
+  highContrast: Signal Bool,
+  reducedMotion: Signal Bool,
 }
 
 def themeStateKey: SlotKey ThemeState = slotKeyNew(() -> ThemeState {
-    colors: signal(themeLight()),
-    scale: signal(ScaleCompact),
-    highContrast: signal(false),
-    reducedMotion: signal(false),
+  colors: signal(themeLight()),
+  scale: signal(ScaleCompact),
+  highContrast: signal(false),
+  reducedMotion: signal(false),
 })
 
 def themeState(): ThemeState = reactorSlot(compatReactor(), themeStateKey)
 
 /// Typed L1 `EnvKey` holding the active unified `Theme` (backed by `r.envFrame`).
 pub def themeEnvKey: EnvKey Theme =
-    envKeyNew(compatReactor(), () -> {
-        let st = themeState();
-        let c = get(st.colors);
-        let sc = get(st.scale);
-        let hc = get(st.highContrast);
-        let rm = get(st.reducedMotion);
-        let base = themeFrom(c, sc);
-        let contrasted = if (hc) applyHighContrast(base) else base;
-        Theme {
-            ..contrasted,
-            reducedMotion: rm,
-            motion: ThemeMotion { ..contrasted.motion, reducedMotion: rm },
-        }
-    })
+  envKeyNew(compatReactor(), () -> {
+    let st = themeState();
+    let c = get(st.colors);
+    let sc = get(st.scale);
+    let hc = get(st.highContrast);
+    let rm = get(st.reducedMotion);
+    let base = themeFrom(c, sc);
+    let contrasted = if (hc) applyHighContrast(base) else base;
+    Theme {
+      ..contrasted,
+      reducedMotion: rm,
+      motion: ThemeMotion { ..contrasted.motion, reducedMotion: rm },
+    }
+  })
 
 /// Provide a reactive `Theme` (`Theme`, `Signal Theme`, `Memo Theme`, or `() -> Theme`)
 /// to all descendants inside `body` using the reactor's single-source-of-truth `EnvFrame`.
 /// Works cleanly across both vNext `/ {Build, Env}` and legacy builders, and propagates
 /// automatically into deferred `when`, `switchView`, `each`, overlays, and reactive `effect`s.
 pub def (Live s Theme) => provideTheme(src: s, body: () -> a): a =
-    provideEnvSyncInReactor(compatReactor(), themeEnvKey, () -> liveRead(src), body)
+  provideEnvSyncInReactor(compatReactor(), themeEnvKey, () -> liveRead(src), body)
 
 /// Derive a nested `Theme` override from the nearest enclosing `provideTheme` (or global fallback)
 /// without self-recursion, preserving reactive updates from outer theme/scale signals.
 pub def provideThemeOverride(transform: Theme -> Theme, body: () -> a): a =
-    overrideEnvSyncInReactor(compatReactor(), themeEnvKey, transform, body)
+  overrideEnvSyncInReactor(compatReactor(), themeEnvKey, transform, body)
 
 /// Pure L1 `Env` theme provider for vNext `/ {Build, Env}` builders.
-pub def (Live s Theme) => provideThemeEnv(src: s, body: () -> a / {Env | e}): a / {Env | e} =
-    provideEnvInReactor(compatReactor(), themeEnvKey, () -> liveRead(src), body)
+pub def (Live s Theme) => provideThemeEnv(src: s, body: () -> a / { Env | e }): a / { Env | e } =
+  provideEnvInReactor(compatReactor(), themeEnvKey, () -> liveRead(src), body)
 
 /// Pure L1 `Env` theme override (`withTheme(withFieldStyle(FieldOutlined), () -> ...)`).
-pub def withTheme(transform: Theme -> Theme, body: () -> a / {Env | e}): a / {Env | e} =
-    overrideEnvInReactor(compatReactor(), themeEnvKey, transform, body)
+pub def withTheme(transform: Theme -> Theme, body: () -> a / { Env | e }): a / { Env | e } =
+  overrideEnvInReactor(compatReactor(), themeEnvKey, transform, body)
 
 /// Read the active reactive `Theme` from the reactor's L1 `EnvFrame` (subscribes inside reactive scopes).
 pub def useTheme(): Theme = readEnvInFrame(reactorEnvFrame(compatReactor()), themeEnvKey)
@@ -749,22 +749,22 @@ pub def peekTheme(): Theme = untracked(() -> useTheme())
 
 /// Read the active reactive `ThemeColors` palette (respects enclosing `provideTheme` / `withTheme`).
 pub def theme(): ThemeColors =
-    if (envFrameHasKey(reactorEnvFrame(compatReactor()), themeEnvKey)) (useTheme()).colors
-    else get(themeState().colors)
+  if (envFrameHasKey(reactorEnvFrame(compatReactor()), themeEnvKey)) (useTheme()).colors
+  else get(themeState().colors)
 
 /// Access the underlying global theme palette `Signal ThemeColors` directly.
 pub def themeSignal(): Signal ThemeColors = themeState().colors
 
 /// Switch the global Light/Dark theme reactively (respects current `highContrast` flag).
 pub def setDarkTheme(dark: Bool): Void = {
-    let st = themeState();
-    let hc = untracked(() -> get(st.highContrast));
-    let next = if (hc) {
-        if (dark) themeDarkHighContrast() else themeLightHighContrast()
-    } else {
-        if (dark) themeDark() else themeLight()
-    };
-    set(st.colors, next)
+  let st = themeState();
+  let hc = untracked(() -> get(st.highContrast));
+  let next = if (hc) {
+    if (dark) themeDarkHighContrast() else themeLightHighContrast()
+  } else {
+    if (dark) themeDark() else themeLight()
+  };
+  set(st.colors, next)
 }
 
 /// Read the global reactive `highContrast` signal.
@@ -775,15 +775,15 @@ pub def themeHighContrast(): Bool = get(themeState().highContrast)
 
 /// Switch the global WCAG AAA high-contrast mode reactively.
 pub def setHighContrast(enabled: Bool): Void = {
-    let st = themeState();
-    let _ = setEq(st.highContrast, enabled);
-    let dark = (untracked(() -> get(st.colors))).isDark;
-    let next = if (enabled) {
-        if (dark) themeDarkHighContrast() else themeLightHighContrast()
-    } else {
-        if (dark) themeDark() else themeLight()
-    };
-    set(st.colors, next)
+  let st = themeState();
+  let _ = setEq(st.highContrast, enabled);
+  let dark = (untracked(() -> get(st.colors))).isDark;
+  let next = if (enabled) {
+    if (dark) themeDarkHighContrast() else themeLightHighContrast()
+  } else {
+    if (dark) themeDark() else themeLight()
+  };
+  set(st.colors, next)
 }
 
 /// Read the global reactive `reducedMotion` signal.
@@ -794,8 +794,8 @@ pub def themeReducedMotion(): Bool = get(themeState().reducedMotion)
 
 /// Switch global `reducedMotion` mode reactively (also syncs `carafe.anim.setReducedMotion`).
 pub def setThemeReducedMotion(enabled: Bool): Void = {
-    let _ = setEq(themeState().reducedMotion, enabled);
-    setAnimReducedMotion(enabled)
+  let _ = setEq(themeState().reducedMotion, enabled);
+  setAnimReducedMotion(enabled)
 }
 
 /// Read the global reactive `ThemeScale` (`Compact` or `Touch`).
@@ -806,8 +806,8 @@ pub def themeScaleSignal(): Signal ThemeScale = themeState().scale
 
 /// Switch the global `ThemeScale` (`Compact` desktop vs `Touch` mobile) reactively.
 pub def setThemeScale(scale: ThemeScale): Void = {
-    let _ = setEq(themeState().scale, scale);
-    ()
+  let _ = setEq(themeState().scale, scale);
+  ()
 }
 
 // ============================================================================
@@ -818,7 +818,7 @@ pub def setThemeScale(scale: ThemeScale): Void = {
 /// Automatically binds against the active L1 `Env` theme (`r.envFrame`) with zero
 /// `() -> useTheme().*` closure boilerplate at call sites.
 pub opaque data Token a {
-    read: Theme -> a,
+  read: Theme -> a,
 }
 
 /// Construct a custom `Token a` lens projecting from the active `Theme`.
@@ -829,28 +829,28 @@ pub def readToken(t: Token a): a / Env = (t.read)(useEnv(themeEnvKey))
 
 /// Read a `Token a` without registering a reactive dependency.
 pub def peekToken(t: Token a): a =
-    untracked(() -> (t.read)(readEnvInFrame(reactorEnvFrame(compatReactor()), themeEnvKey)))
+  untracked(() -> (t.read)(readEnvInFrame(reactorEnvFrame(compatReactor()), themeEnvKey)))
 
 /// Compose a `Token a` with a pure projection `a -> b`.
 pub def mapToken(t: Token a, f: a -> b): Token b = Token { read: th -> f((t.read)(th)) }
 
 instance Live (Token a) a {
-    def liveIsDyn(_: Token a): Bool = true
-    def liveRead(t: Token a): a = (t.read)(readEnvInFrame(reactorEnvFrame(compatReactor()), themeEnvKey))
-    def liveReadIn(r: Reactor, t: Token a): a = (t.read)(readEnvInFrame(reactorEnvFrame(r), themeEnvKey))
+  def liveIsDyn(_: Token a): Bool = true
+  def liveRead(t: Token a): a = (t.read)(readEnvInFrame(reactorEnvFrame(compatReactor()), themeEnvKey))
+  def liveReadIn(r: Reactor, t: Token a): a = (t.read)(readEnvInFrame(reactorEnvFrame(r), themeEnvKey))
 }
 
 /// First-class reactive domain extension token satisfying `Live (DomainToken d a) a`.
 /// Lets downstream apps bind custom semantic palettes via `EnvKey d` without coupling Carafe to business logic.
 pub opaque data DomainToken d a {
-    key: EnvKey d,
-    proj: d -> a,
+  key: EnvKey d,
+  proj: d -> a,
 }
 
 /// Construct a `DomainToken d a` bound to a caller-owned `EnvKey d`.
 pub def domainTok(key: EnvKey d, proj: d -> a): DomainToken d a = DomainToken {
-    key: key,
-    proj: proj,
+  key: key,
+  proj: proj,
 }
 
 /// Read a `DomainToken d a` reactively inside an L1 `Env` context.
@@ -858,164 +858,164 @@ pub def readDomainToken(dt: DomainToken d a): a / Env = (dt.proj)(useEnv(dt.key)
 
 /// Read a `DomainToken d a` without registering a reactive dependency.
 pub def peekDomainToken(dt: DomainToken d a): a =
-    untracked(() -> (dt.proj)(readEnvInFrame(reactorEnvFrame(compatReactor()), dt.key)))
+  untracked(() -> (dt.proj)(readEnvInFrame(reactorEnvFrame(compatReactor()), dt.key)))
 
 instance Live (DomainToken d a) a {
-    def liveIsDyn(_: DomainToken d a): Bool = true
-    def liveRead(dt: DomainToken d a): a = (dt.proj)(readEnvInFrame(reactorEnvFrame(compatReactor()), dt.key))
-    def liveReadIn(r: Reactor, dt: DomainToken d a): a = (dt.proj)(readEnvInFrame(reactorEnvFrame(r), dt.key))
+  def liveIsDyn(_: DomainToken d a): Bool = true
+  def liveRead(dt: DomainToken d a): a = (dt.proj)(readEnvInFrame(reactorEnvFrame(compatReactor()), dt.key))
+  def liveReadIn(r: Reactor, dt: DomainToken d a): a = (dt.proj)(readEnvInFrame(reactorEnvFrame(r), dt.key))
 }
 
 /// Standard semantic `Token` lens collection (`T.canvas`, `T.surface`, `T.ink`, `T.fontMd`, `T.rowH`, ...).
 pub data ThemeTokens {
-    isDark: Token Bool,
-    highContrast: Token Bool,
-    reducedMotion: Token Bool,
-    canvas: Token Color,
-    surface: Token Color,
-    surfaceSubtle: Token Color,
-    surfaceHover: Token Color,
-    surfaceActive: Token Color,
-    surfaceSelected: Token Color,
-    ink: Token Color,
-    inkMuted: Token Color,
-    inkSubtle: Token Color,
-    inkInverse: Token Color,
-    line: Token Color,
-    lineStrong: Token Color,
-    lineSubtle: Token Color,
-    accent: Token Color,
-    accentHover: Token Color,
-    accentActive: Token Color,
-    accentInk: Token Color,
-    accentSoft: Token Color,
-    focusBorder: Token Color,
-    primary: Token Color,
-    primaryHover: Token Color,
-    primaryActive: Token Color,
-    primaryInk: Token Color,
-    danger: Token Color,
-    dangerHover: Token Color,
-    dangerActive: Token Color,
-    dangerInk: Token Color,
-    dangerSoft: Token Color,
-    dangerBorder: Token Color,
-    success: Token Color,
-    successSoft: Token Color,
-    warning: Token Color,
-    warningSoft: Token Color,
-    selection: Token Color,
-    scrollThumb: Token Color,
-    fontXs: Token Float,
-    fontSm: Token Float,
-    fontMd: Token Float,
-    fontLg: Token Float,
-    fontXl: Token Float,
-    fontDisplay: Token Float,
-    lineHeight: Token Float,
-    lineHeightTight: Token Float,
-    lineHeightDisplay: Token Float,
-    trackingDisplay: Token Float,
-    trackingHeading: Token Float,
-    trackingEyebrow: Token Float,
-    spaceXs: Token Float,
-    spaceSm: Token Float,
-    spaceMd: Token Float,
-    spaceLg: Token Float,
-    spaceXl: Token Float,
-    radiusSm: Token Float,
-    radiusMd: Token Float,
-    radiusLg: Token Float,
-    radiusPill: Token Float,
-    controlSmH: Token Float,
-    controlH: Token Float,
-    controlLgH: Token Float,
-    iconBtnMin: Token Float,
-    rowH: Token Float,
-    menuItemH: Token Float,
-    tabH: Token Float,
-    fieldH: Token Float,
-    panelBg: Token Color,
-    panelBorder: Token Color,
-    panelBorderWidth: Token Float,
-    panelRadius: Token Float,
-    panelInnerRadius: Token Float,
-    scrim: Token Color,
+  isDark: Token Bool,
+  highContrast: Token Bool,
+  reducedMotion: Token Bool,
+  canvas: Token Color,
+  surface: Token Color,
+  surfaceSubtle: Token Color,
+  surfaceHover: Token Color,
+  surfaceActive: Token Color,
+  surfaceSelected: Token Color,
+  ink: Token Color,
+  inkMuted: Token Color,
+  inkSubtle: Token Color,
+  inkInverse: Token Color,
+  line: Token Color,
+  lineStrong: Token Color,
+  lineSubtle: Token Color,
+  accent: Token Color,
+  accentHover: Token Color,
+  accentActive: Token Color,
+  accentInk: Token Color,
+  accentSoft: Token Color,
+  focusBorder: Token Color,
+  primary: Token Color,
+  primaryHover: Token Color,
+  primaryActive: Token Color,
+  primaryInk: Token Color,
+  danger: Token Color,
+  dangerHover: Token Color,
+  dangerActive: Token Color,
+  dangerInk: Token Color,
+  dangerSoft: Token Color,
+  dangerBorder: Token Color,
+  success: Token Color,
+  successSoft: Token Color,
+  warning: Token Color,
+  warningSoft: Token Color,
+  selection: Token Color,
+  scrollThumb: Token Color,
+  fontXs: Token Float,
+  fontSm: Token Float,
+  fontMd: Token Float,
+  fontLg: Token Float,
+  fontXl: Token Float,
+  fontDisplay: Token Float,
+  lineHeight: Token Float,
+  lineHeightTight: Token Float,
+  lineHeightDisplay: Token Float,
+  trackingDisplay: Token Float,
+  trackingHeading: Token Float,
+  trackingEyebrow: Token Float,
+  spaceXs: Token Float,
+  spaceSm: Token Float,
+  spaceMd: Token Float,
+  spaceLg: Token Float,
+  spaceXl: Token Float,
+  radiusSm: Token Float,
+  radiusMd: Token Float,
+  radiusLg: Token Float,
+  radiusPill: Token Float,
+  controlSmH: Token Float,
+  controlH: Token Float,
+  controlLgH: Token Float,
+  iconBtnMin: Token Float,
+  rowH: Token Float,
+  menuItemH: Token Float,
+  tabH: Token Float,
+  fieldH: Token Float,
+  panelBg: Token Color,
+  panelBorder: Token Color,
+  panelBorderWidth: Token Float,
+  panelRadius: Token Float,
+  panelInnerRadius: Token Float,
+  scrim: Token Color,
 }
 
 /// Immutable standard `Token` lens namespace (`bg(T.surface)`, `ink(T.ink)`, `height(T.rowH)`, ...).
 pub def T: ThemeTokens = ThemeTokens {
-    isDark: tok(th -> th.isDark),
-    highContrast: tok(th -> th.highContrast),
-    reducedMotion: tok(th -> th.reducedMotion || th.motion.reducedMotion),
-    canvas: tok(th -> th.colors.canvas),
-    surface: tok(th -> th.colors.surface),
-    surfaceSubtle: tok(th -> th.colors.surfaceAlt),
-    surfaceHover: tok(th -> th.colors.surfaceHover),
-    surfaceActive: tok(th -> th.colors.surfaceActive),
-    surfaceSelected: tok(th -> th.surfaces.surfaceSelected),
-    ink: tok(th -> th.colors.ink),
-    inkMuted: tok(th -> th.colors.inkMuted),
-    inkSubtle: tok(th -> th.colors.inkSubtle),
-    inkInverse: tok(th -> th.surfaces.inkInverse),
-    line: tok(th -> th.colors.border),
-    lineStrong: tok(th -> th.colors.borderStrong),
-    lineSubtle: tok(th -> th.surfaces.borderSubtle),
-    accent: tok(th -> th.colors.accent),
-    accentHover: tok(th -> th.colors.accentHover),
-    accentActive: tok(th -> th.colors.accentActive),
-    accentInk: tok(th -> th.colors.accentInk),
-    accentSoft: tok(th -> th.colors.accentSoft),
-    focusBorder: tok(th -> th.surfaces.focusBorder),
-    primary: tok(th -> th.surfaces.primary),
-    primaryHover: tok(th -> th.surfaces.primaryHover),
-    primaryActive: tok(th -> th.surfaces.primaryActive),
-    primaryInk: tok(th -> th.surfaces.primaryInk),
-    danger: tok(th -> th.colors.danger),
-    dangerHover: tok(th -> th.surfaces.dangerHover),
-    dangerActive: tok(th -> th.surfaces.dangerActive),
-    dangerInk: tok(th -> th.surfaces.dangerInk),
-    dangerSoft: tok(th -> th.surfaces.dangerSoft),
-    dangerBorder: tok(th -> th.surfaces.dangerBorder),
-    success: tok(th -> th.colors.success),
-    successSoft: tok(th -> th.surfaces.successSoft),
-    warning: tok(th -> th.surfaces.warning),
-    warningSoft: tok(th -> th.surfaces.warningSoft),
-    selection: tok(th -> th.colors.selection),
-    scrollThumb: tok(th -> th.colors.scrollThumb),
-    fontXs: tok(th -> th.typography.fontXs),
-    fontSm: tok(th -> th.typography.fontSm),
-    fontMd: tok(th -> th.typography.fontMd),
-    fontLg: tok(th -> th.typography.fontLg),
-    fontXl: tok(th -> th.typography.fontXl),
-    fontDisplay: tok(th -> th.typography.fontDisplay),
-    lineHeight: tok(th -> th.typography.lineHeight),
-    lineHeightTight: tok(th -> th.typography.lineHeightTight),
-    lineHeightDisplay: tok(th -> th.typography.lineHeightDisplay),
-    trackingDisplay: tok(th -> th.typography.trackingDisplay),
-    trackingHeading: tok(th -> th.typography.trackingHeading),
-    trackingEyebrow: tok(th -> th.typography.trackingEyebrow),
-    spaceXs: tok(th -> th.metrics.spaceXs),
-    spaceSm: tok(th -> th.metrics.spaceSm),
-    spaceMd: tok(th -> th.metrics.spaceMd),
-    spaceLg: tok(th -> th.metrics.spaceLg),
-    spaceXl: tok(th -> th.metrics.spaceXl),
-    radiusSm: tok(th -> th.metrics.radiusSm),
-    radiusMd: tok(th -> th.metrics.radiusMd),
-    radiusLg: tok(th -> th.metrics.radiusLg),
-    radiusPill: tok(th -> th.metrics.radiusPill),
-    controlSmH: tok(th -> th.metrics.controlSmH),
-    controlH: tok(th -> th.metrics.controlMdH),
-    controlLgH: tok(th -> th.metrics.controlLgH),
-    iconBtnMin: tok(th -> th.metrics.iconBtnMin),
-    rowH: tok(th -> th.metrics.rowMinH),
-    menuItemH: tok(th -> th.metrics.menuItemH),
-    tabH: tok(th -> th.metrics.tabH),
-    fieldH: tok(th -> th.metrics.fieldH),
-    panelBg: tok(th -> th.floating.panelBg),
-    panelBorder: tok(th -> th.floating.panelBorder),
-    panelBorderWidth: tok(th -> th.floating.panelBorderWidth),
-    panelRadius: tok(th -> th.floating.panelRadius),
-    panelInnerRadius: tok(th -> concentricRadius(th.floating.panelRadius, 4.0)),
-    scrim: tok(th -> th.floating.scrim),
+  isDark: tok(th -> th.isDark),
+  highContrast: tok(th -> th.highContrast),
+  reducedMotion: tok(th -> th.reducedMotion || th.motion.reducedMotion),
+  canvas: tok(th -> th.colors.canvas),
+  surface: tok(th -> th.colors.surface),
+  surfaceSubtle: tok(th -> th.colors.surfaceAlt),
+  surfaceHover: tok(th -> th.colors.surfaceHover),
+  surfaceActive: tok(th -> th.colors.surfaceActive),
+  surfaceSelected: tok(th -> th.surfaces.surfaceSelected),
+  ink: tok(th -> th.colors.ink),
+  inkMuted: tok(th -> th.colors.inkMuted),
+  inkSubtle: tok(th -> th.colors.inkSubtle),
+  inkInverse: tok(th -> th.surfaces.inkInverse),
+  line: tok(th -> th.colors.border),
+  lineStrong: tok(th -> th.colors.borderStrong),
+  lineSubtle: tok(th -> th.surfaces.borderSubtle),
+  accent: tok(th -> th.colors.accent),
+  accentHover: tok(th -> th.colors.accentHover),
+  accentActive: tok(th -> th.colors.accentActive),
+  accentInk: tok(th -> th.colors.accentInk),
+  accentSoft: tok(th -> th.colors.accentSoft),
+  focusBorder: tok(th -> th.surfaces.focusBorder),
+  primary: tok(th -> th.surfaces.primary),
+  primaryHover: tok(th -> th.surfaces.primaryHover),
+  primaryActive: tok(th -> th.surfaces.primaryActive),
+  primaryInk: tok(th -> th.surfaces.primaryInk),
+  danger: tok(th -> th.colors.danger),
+  dangerHover: tok(th -> th.surfaces.dangerHover),
+  dangerActive: tok(th -> th.surfaces.dangerActive),
+  dangerInk: tok(th -> th.surfaces.dangerInk),
+  dangerSoft: tok(th -> th.surfaces.dangerSoft),
+  dangerBorder: tok(th -> th.surfaces.dangerBorder),
+  success: tok(th -> th.colors.success),
+  successSoft: tok(th -> th.surfaces.successSoft),
+  warning: tok(th -> th.surfaces.warning),
+  warningSoft: tok(th -> th.surfaces.warningSoft),
+  selection: tok(th -> th.colors.selection),
+  scrollThumb: tok(th -> th.colors.scrollThumb),
+  fontXs: tok(th -> th.typography.fontXs),
+  fontSm: tok(th -> th.typography.fontSm),
+  fontMd: tok(th -> th.typography.fontMd),
+  fontLg: tok(th -> th.typography.fontLg),
+  fontXl: tok(th -> th.typography.fontXl),
+  fontDisplay: tok(th -> th.typography.fontDisplay),
+  lineHeight: tok(th -> th.typography.lineHeight),
+  lineHeightTight: tok(th -> th.typography.lineHeightTight),
+  lineHeightDisplay: tok(th -> th.typography.lineHeightDisplay),
+  trackingDisplay: tok(th -> th.typography.trackingDisplay),
+  trackingHeading: tok(th -> th.typography.trackingHeading),
+  trackingEyebrow: tok(th -> th.typography.trackingEyebrow),
+  spaceXs: tok(th -> th.metrics.spaceXs),
+  spaceSm: tok(th -> th.metrics.spaceSm),
+  spaceMd: tok(th -> th.metrics.spaceMd),
+  spaceLg: tok(th -> th.metrics.spaceLg),
+  spaceXl: tok(th -> th.metrics.spaceXl),
+  radiusSm: tok(th -> th.metrics.radiusSm),
+  radiusMd: tok(th -> th.metrics.radiusMd),
+  radiusLg: tok(th -> th.metrics.radiusLg),
+  radiusPill: tok(th -> th.metrics.radiusPill),
+  controlSmH: tok(th -> th.metrics.controlSmH),
+  controlH: tok(th -> th.metrics.controlMdH),
+  controlLgH: tok(th -> th.metrics.controlLgH),
+  iconBtnMin: tok(th -> th.metrics.iconBtnMin),
+  rowH: tok(th -> th.metrics.rowMinH),
+  menuItemH: tok(th -> th.metrics.menuItemH),
+  tabH: tok(th -> th.metrics.tabH),
+  fieldH: tok(th -> th.metrics.fieldH),
+  panelBg: tok(th -> th.floating.panelBg),
+  panelBorder: tok(th -> th.floating.panelBorder),
+  panelBorderWidth: tok(th -> th.floating.panelBorderWidth),
+  panelRadius: tok(th -> th.floating.panelRadius),
+  panelInnerRadius: tok(th -> concentricRadius(th.floating.panelRadius, 4.0)),
+  scrim: tok(th -> th.floating.scrim),
 }

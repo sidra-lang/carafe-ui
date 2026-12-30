@@ -15,205 +15,205 @@ use carafe.reactive.Env
 use carafe.signal.{Signal, get, peek}
 use carafe.dsl.{Build, empty, spacer, col, row, text, buildList, emit}
 use carafe.view.{
-    View, FocusController, focusController, focusInputEnd,
-    fillW, growW, width, height, minWidth, padXY, padTRBL, gap,
-    alignMid, alignStretch, justifyMid, clip,
-    bg, hoverBg, activeBg, border, focusBorder, focusWithin, radius, opacity, size, weight, maxLines, ink, cursor, onClick, ariaLabel, testId
+  View, FocusController, focusController, focusInputEnd,
+  fillW, growW, width, height, minWidth, padXY, padTRBL, gap,
+  alignMid, alignStretch, justifyMid, clip,
+  bg, hoverBg, activeBg, border, focusBorder, focusWithin, radius, opacity, size, weight, maxLines, ink, cursor, onClick, ariaLabel, testId
 }
 use carafe_ui.theme.{T, FieldPlain, isTouchScale, tok}
 use carafe_ui.icon.{IconSpec, icon, iconSize, iconArrowUp}
 use carafe_ui.ui.{
-    IntoView, intoView, textField, multiline, autoGrow, fieldStyle,
-    fieldMinH, fieldMaxH, fieldSubmitOnEnter, fieldEnterKeyHint, fieldOnSubmit,
-    fieldFocus, fieldInputTestId, disabled
+  IntoView, intoView, textField, multiline, autoGrow, fieldStyle,
+  fieldMinH, fieldMaxH, fieldSubmitOnEnter, fieldEnterKeyHint, fieldOnSubmit,
+  fieldFocus, fieldInputTestId, disabled
 }
 
 /// Pipeable builder spec for multi-line auto-growing `composer`.
 pub data ComposerSpec {
-    draftSig: Signal String,
-    placeholderFn: () -> String,
-    onSendFn: () -> Void,
-    headerOpt: Option (() -> View / {Build, Env}),
-    footerLeftOpt: Option (() -> View / {Build, Env}),
-    footerRightOpt: Option (() -> View / {Build, Env}),
-    minHPx: Float,
-    maxHPx: Float,
-    submitOnEnter: Bool,
-    enterHint: EnterKeyHint,
-    focusCtrlOpt: Option FocusController,
-    disabledFn: () -> Bool,
-    sendDisabledFn: () -> Bool,
-    sendingFn: () -> Bool,
-    tid: String,
-    inputTid: String,
-    sendTid: String,
+  draftSig: Signal String,
+  placeholderFn: () -> String,
+  onSendFn: () -> Void,
+  headerOpt: Option (() -> View / { Build, Env }),
+  footerLeftOpt: Option (() -> View / { Build, Env }),
+  footerRightOpt: Option (() -> View / { Build, Env }),
+  minHPx: Float,
+  maxHPx: Float,
+  submitOnEnter: Bool,
+  enterHint: EnterKeyHint,
+  focusCtrlOpt: Option FocusController,
+  disabledFn: () -> Bool,
+  sendDisabledFn: () -> Bool,
+  sendingFn: () -> Bool,
+  tid: String,
+  inputTid: String,
+  sendTid: String,
 }
 
 /// Construct a multi-line auto-growing `composer` shell bound to `draft` with `onSend`.
 pub def composer(draft: Signal String, onSend: () -> Void): ComposerSpec = ComposerSpec {
-    draftSig: draft,
-    placeholderFn: () -> "Write a message…",
-    onSendFn: onSend,
-    headerOpt: None,
-    footerLeftOpt: None,
-    footerRightOpt: None,
-    minHPx: 42.0,
-    maxHPx: 180.0,
-    submitOnEnter: true,
-    enterHint: EnterKeySend,
-    focusCtrlOpt: None,
-    disabledFn: () -> false,
-    sendDisabledFn: () -> false,
-    sendingFn: () -> false,
-    tid: "ui-composer",
-    inputTid: "ui-composer-input",
-    sendTid: "ui-composer-send",
+  draftSig: draft,
+  placeholderFn: () -> "Write a message…",
+  onSendFn: onSend,
+  headerOpt: None,
+  footerLeftOpt: None,
+  footerRightOpt: None,
+  minHPx: 42.0,
+  maxHPx: 180.0,
+  submitOnEnter: true,
+  enterHint: EnterKeySend,
+  focusCtrlOpt: None,
+  disabledFn: () -> false,
+  sendDisabledFn: () -> false,
+  sendingFn: () -> false,
+  tid: "ui-composer",
+  inputTid: "ui-composer-input",
+  sendTid: "ui-composer-send",
 }
 
 pub def composerPlaceholder(ph: String): ComposerSpec -> ComposerSpec = sp ->
-    ComposerSpec { ..sp, placeholderFn: () -> ph }
+  ComposerSpec { ..sp, placeholderFn: () -> ph }
 pub def composerPlaceholderDyn(f: () -> String): ComposerSpec -> ComposerSpec = sp ->
-    ComposerSpec { ..sp, placeholderFn: f }
-pub def composerHeader(render: () -> View / {Build, Env}): ComposerSpec -> ComposerSpec = sp ->
-    ComposerSpec { ..sp, headerOpt: Some(render) }
-pub def composerFooterLeft(render: () -> View / {Build, Env}): ComposerSpec -> ComposerSpec = sp ->
-    ComposerSpec { ..sp, footerLeftOpt: Some(render) }
-pub def composerFooterRight(render: () -> View / {Build, Env}): ComposerSpec -> ComposerSpec = sp ->
-    ComposerSpec { ..sp, footerRightOpt: Some(render) }
+  ComposerSpec { ..sp, placeholderFn: f }
+pub def composerHeader(render: () -> View / { Build, Env }): ComposerSpec -> ComposerSpec = sp ->
+  ComposerSpec { ..sp, headerOpt: Some(render) }
+pub def composerFooterLeft(render: () -> View / { Build, Env }): ComposerSpec -> ComposerSpec = sp ->
+  ComposerSpec { ..sp, footerLeftOpt: Some(render) }
+pub def composerFooterRight(render: () -> View / { Build, Env }): ComposerSpec -> ComposerSpec = sp ->
+  ComposerSpec { ..sp, footerRightOpt: Some(render) }
 pub def composerMinH(h: Float): ComposerSpec -> ComposerSpec = sp ->
-    ComposerSpec { ..sp, minHPx: maxFloat(28.0, h) }
+  ComposerSpec { ..sp, minHPx: maxFloat(28.0, h) }
 pub def composerMaxH(h: Float): ComposerSpec -> ComposerSpec = sp ->
-    ComposerSpec { ..sp, maxHPx: maxFloat(48.0, h) }
+  ComposerSpec { ..sp, maxHPx: maxFloat(48.0, h) }
 pub def composerSubmitOnEnter(flag: Bool): ComposerSpec -> ComposerSpec = sp ->
-    ComposerSpec { ..sp, submitOnEnter: flag }
+  ComposerSpec { ..sp, submitOnEnter: flag }
 pub def composerEnterKeyHint(h: EnterKeyHint): ComposerSpec -> ComposerSpec = sp ->
-    ComposerSpec { ..sp, enterHint: h }
+  ComposerSpec { ..sp, enterHint: h }
 pub def composerFocus(fc: FocusController): ComposerSpec -> ComposerSpec = sp ->
-    ComposerSpec { ..sp, focusCtrlOpt: Some(fc) }
+  ComposerSpec { ..sp, focusCtrlOpt: Some(fc) }
 pub def composerDisabled(f: () -> Bool): ComposerSpec -> ComposerSpec = sp ->
-    ComposerSpec { ..sp, disabledFn: f }
+  ComposerSpec { ..sp, disabledFn: f }
 pub def composerSendDisabled(f: () -> Bool): ComposerSpec -> ComposerSpec = sp ->
-    ComposerSpec { ..sp, sendDisabledFn: f }
+  ComposerSpec { ..sp, sendDisabledFn: f }
 pub def composerSending(f: () -> Bool): ComposerSpec -> ComposerSpec = sp ->
-    ComposerSpec { ..sp, sendingFn: f }
+  ComposerSpec { ..sp, sendingFn: f }
 pub def composerTestId(tid: String): ComposerSpec -> ComposerSpec = sp ->
-    ComposerSpec { ..sp, tid: tid }
+  ComposerSpec { ..sp, tid: tid }
 pub def composerInputTestId(tid: String): ComposerSpec -> ComposerSpec = sp ->
-    ComposerSpec { ..sp, inputTid: tid }
+  ComposerSpec { ..sp, inputTid: tid }
 pub def composerSendTestId(tid: String): ComposerSpec -> ComposerSpec = sp ->
-    ComposerSpec { ..sp, sendTid: tid }
+  ComposerSpec { ..sp, sendTid: tid }
 
 instance IntoView ComposerSpec {
-    def intoView(sp: ComposerSpec): View / {Build, Env} = {
-        let fc = match sp.focusCtrlOpt {
-            Some(c) -> c,
-            None -> focusController(),
-        };
-        let canSend = () ->
-            !((sp.disabledFn)())
-            && !((sp.sendingFn)())
-            && !((sp.sendDisabledFn)())
-            && strLen(peek(sp.draftSig)) > 0;
-        let canSendLive = () ->
-            !((sp.disabledFn)())
-            && !((sp.sendingFn)())
-            && !((sp.sendDisabledFn)())
-            && strLen(get(sp.draftSig)) > 0;
-        let fireSend = () -> {
-            if (canSend()) { (sp.onSendFn)() }
-        };
+  def intoView(sp: ComposerSpec): View / { Build, Env } = {
+    let fc = match sp.focusCtrlOpt {
+      Some(c) -> c,
+      None -> focusController(),
+    };
+    let canSend = () ->
+      !((sp.disabledFn)())
+      && !((sp.sendingFn)())
+      && !((sp.sendDisabledFn)())
+      && strLen(peek(sp.draftSig)) > 0;
+    let canSendLive = () ->
+      !((sp.disabledFn)())
+      && !((sp.sendingFn)())
+      && !((sp.sendDisabledFn)())
+      && strLen(get(sp.draftSig)) > 0;
+    let fireSend = () -> {
+      if (canSend()) { (sp.onSendFn)() }
+    };
 
-        let headerView = match sp.headerOpt {
-            Some(render) ->
-                row([render()])
-                    |> fillW
-                    |> padTRBL(8.0, 12.0, 2.0, 12.0)
-                    |> gap(6.0)
-                    |> alignMid,
-            None -> empty(),
-        };
+    let headerView = match sp.headerOpt {
+      Some(render) ->
+        row([render()])
+        |> fillW
+        |> padTRBL(8.0, 12.0, 2.0, 12.0)
+        |> gap(6.0)
+        |> alignMid,
+      None -> empty(),
+    };
 
-        let tf0 = textField(sp.draftSig, (sp.placeholderFn)())
-            |> fieldStyle(FieldPlain)
-            |> multiline
-            |> autoGrow
-            |> fieldMinH(sp.minHPx)
-            |> fieldMaxH(sp.maxHPx)
-            |> fieldEnterKeyHint(sp.enterHint)
-            |> fieldInputTestId(sp.inputTid)
-            |> fieldFocus(fc)
-            |> disabled(sp.disabledFn);
-        let tf1 = if (sp.submitOnEnter) tf0 |> fieldSubmitOnEnter |> fieldOnSubmit(_ -> fireSend()) else tf0;
+    let tf0 = textField(sp.draftSig, (sp.placeholderFn)())
+      |> fieldStyle(FieldPlain)
+      |> multiline
+      |> autoGrow
+      |> fieldMinH(sp.minHPx)
+      |> fieldMaxH(sp.maxHPx)
+      |> fieldEnterKeyHint(sp.enterHint)
+      |> fieldInputTestId(sp.inputTid)
+      |> fieldFocus(fc)
+      |> disabled(sp.disabledFn);
+    let tf1 = if (sp.submitOnEnter) tf0 |> fieldSubmitOnEnter |> fieldOnSubmit(_ -> fireSend()) else tf0;
 
-        let defaultSendBtn = {
-            let sz = tok(th -> if (isTouchScale(th)) 34.0 else 28.0);
-            let bgTok = tok(th ->
-                if (canSendLive()) th.surfaces.primary
-                else withAlpha(th.colors.ink, if (th.isDark) 16 else 12)
-            );
-            let fgTok = tok(th ->
-                if (canSendLive()) th.surfaces.primaryInk
-                else withAlpha(th.colors.inkSubtle, 165)
-            );
-            row([icon(iconArrowUp()) |> iconSize(15.0) |> ink(fgTok)])
-                |> width(sz)
-                |> height(sz)
-                |> alignMid
-                |> justifyMid
-                |> bg(bgTok)
-                |> hoverBg(tok(th ->
-                    if (canSendLive()) th.surfaces.primaryHover
-                    else withAlpha(th.colors.ink, if (th.isDark) 16 else 12)
-                ))
-                |> activeBg(tok(th ->
-                    if (canSendLive()) th.surfaces.primaryActive
-                    else withAlpha(th.colors.ink, if (th.isDark) 16 else 12)
-                ))
-                |> radius(T.radiusSm)
-                |> cursor(() -> if (canSendLive()) CursorPointer else CursorNotAllowed)
-                |> opacity(() -> if ((sp.sendingFn)()) 0.65 else if (canSendLive()) 1.0 else 0.72)
-                |> ariaLabel("Send")
-                |> onClick(fireSend)
-                |> testId(sp.sendTid)
-        };
+    let defaultSendBtn = {
+      let sz = tok(th -> if (isTouchScale(th)) 34.0 else 28.0);
+      let bgTok = tok(th ->
+        if (canSendLive()) th.surfaces.primary
+        else withAlpha(th.colors.ink, if (th.isDark) 16 else 12)
+      );
+      let fgTok = tok(th ->
+        if (canSendLive()) th.surfaces.primaryInk
+        else withAlpha(th.colors.inkSubtle, 165)
+      );
+      row([icon(iconArrowUp()) |> iconSize(15.0) |> ink(fgTok)])
+        |> width(sz)
+        |> height(sz)
+        |> alignMid
+        |> justifyMid
+        |> bg(bgTok)
+        |> hoverBg(tok(th ->
+          if (canSendLive()) th.surfaces.primaryHover
+          else withAlpha(th.colors.ink, if (th.isDark) 16 else 12)
+        ))
+        |> activeBg(tok(th ->
+          if (canSendLive()) th.surfaces.primaryActive
+          else withAlpha(th.colors.ink, if (th.isDark) 16 else 12)
+        ))
+        |> radius(T.radiusSm)
+        |> cursor(() -> if (canSendLive()) CursorPointer else CursorNotAllowed)
+        |> opacity(() -> if ((sp.sendingFn)()) 0.65 else if (canSendLive()) 1.0 else 0.72)
+        |> ariaLabel("Send")
+        |> onClick(fireSend)
+        |> testId(sp.sendTid)
+    };
 
-        let footerLeft = match sp.footerLeftOpt {
-            Some(render) -> row([render()]) |> gap(6.0) |> alignMid,
-            None -> empty(),
-        };
-        let footerRight = match sp.footerRightOpt {
-            Some(render) -> row([render()]) |> gap(6.0) |> alignMid,
-            None -> defaultSendBtn,
-        };
+    let footerLeft = match sp.footerLeftOpt {
+      Some(render) -> row([render()]) |> gap(6.0) |> alignMid,
+      None -> empty(),
+    };
+    let footerRight = match sp.footerRightOpt {
+      Some(render) -> row([render()]) |> gap(6.0) |> alignMid,
+      None -> defaultSendBtn,
+    };
 
-        let footer = row([
-            footerLeft,
-            spacer(),
-            footerRight,
-        ])
-            |> fillW
-            |> padTRBL(2.0, 8.0, 8.0, 8.0)
-            |> gap(8.0)
-            |> alignMid;
+    let footer = row([
+      footerLeft,
+      spacer(),
+      footerRight,
+    ])
+      |> fillW
+      |> padTRBL(2.0, 8.0, 8.0, 8.0)
+      |> gap(8.0)
+      |> alignMid;
 
-        col([
-            headerView,
-            row([intoView(tf1) |> growW(1.0) |> minWidth(0.0)])
-                |> fillW
-                |> padTRBL(4.0, 2.0, 0.0, 2.0)
-                |> onClick(() -> if (!((sp.disabledFn)())) focusInputEnd(fc)),
-            footer,
-        ])
-            |> fillW
-            |> alignStretch
-            |> bg(T.surface)
-            |> border(1.0, T.line)
-            |> focusBorder(T.focusBorder)
-            |> focusWithin
-            |> radius(T.radiusLg)
-            |> clip
-            |> testId(sp.tid)
-    }
+    col([
+      headerView,
+      row([intoView(tf1) |> growW(1.0) |> minWidth(0.0)])
+      |> fillW
+      |> padTRBL(4.0, 2.0, 0.0, 2.0)
+      |> onClick(() -> if (!((sp.disabledFn)())) focusInputEnd(fc)),
+      footer,
+    ])
+      |> fillW
+      |> alignStretch
+      |> bg(T.surface)
+      |> border(1.0, T.line)
+      |> focusBorder(T.focusBorder)
+      |> focusWithin
+      |> radius(T.radiusLg)
+      |> clip
+      |> testId(sp.tid)
+  }
 }
 
 // ============================================================================
@@ -222,62 +222,62 @@ instance IntoView ComposerSpec {
 
 /// Single starter prompt suggestion chip with optional leading semantic micro-icon.
 pub data PromptChipItem {
-    chipLabel: String,
-    chipIconOpt: Option IconSpec,
-    chipOnSelect: () -> Void,
-    chipTid: String,
+  chipLabel: String,
+  chipIconOpt: Option IconSpec,
+  chipOnSelect: () -> Void,
+  chipTid: String,
 }
 
 /// Construct a plain text `PromptChipItem`.
 pub def promptChip(label: String, onSelect: () -> Void): PromptChipItem = PromptChipItem {
-    chipLabel: label,
-    chipIconOpt: None,
-    chipOnSelect: onSelect,
-    chipTid: "",
+  chipLabel: label,
+  chipIconOpt: None,
+  chipOnSelect: onSelect,
+  chipTid: "",
 }
 
 /// Construct a `PromptChipItem` with a restrained `13.5px` leading semantic micro-icon.
 pub def promptChipIcon(ic: IconSpec, label: String, onSelect: () -> Void): PromptChipItem = PromptChipItem {
-    chipLabel: label,
-    chipIconOpt: Some(ic),
-    chipOnSelect: onSelect,
-    chipTid: "",
+  chipLabel: label,
+  chipIconOpt: Some(ic),
+  chipOnSelect: onSelect,
+  chipTid: "",
 }
 
 pub def promptChipTestId(tid: String): PromptChipItem -> PromptChipItem = it ->
-    PromptChipItem { ..it, chipTid: tid }
+  PromptChipItem { ..it, chipTid: tid }
 
 /// Render a restrained horizontal strip of clickable prompt recommendation chips
 /// (optional leading micro-icon, crisp 1px hairline, subtle hover, zero gradients).
-pub def promptChips(items: List PromptChipItem): View / {Build, Env} = {
-    let nodes = buildList(() -> {
-        for it in items {
-            let icView = match it.chipIconOpt {
-                Some(ic) -> icon(ic) |> iconSize(13.5) |> ink(T.inkMuted),
-                None -> empty(),
-            };
-            let c0 = row([
-                icView,
-                text(it.chipLabel)
-                    |> maxLines(1)
-                    |> size(T.fontSm)
-                    |> weight(500)
-                    |> ink(T.ink),
-            ])
-                |> height(tok(th -> if (isTouchScale(th)) 34.0 else 28.0))
-                |> padXY(10.0, 0.0)
-                |> gap(6.0)
-                |> alignMid
-                |> bg(T.surface)
-                |> hoverBg(T.surfaceHover)
-                |> activeBg(T.surfaceActive)
-                |> border(1.0, T.line)
-                |> radius(T.radiusSm)
-                |> cursor(CursorPointer)
-                |> ariaLabel(it.chipLabel)
-                |> onClick(it.chipOnSelect);
-            emit(if (strLen(it.chipTid) > 0) c0 |> testId(it.chipTid) else c0)
-        }
-    });
-    row(nodes) |> gap(6.0) |> alignMid |> testId("ui-prompt-chips")
+pub def promptChips(items: List PromptChipItem): View / { Build, Env } = {
+  let nodes = buildList(() -> {
+    for it in items {
+      let icView = match it.chipIconOpt {
+        Some(ic) -> icon(ic) |> iconSize(13.5) |> ink(T.inkMuted),
+        None -> empty(),
+      };
+      let c0 = row([
+        icView,
+        text(it.chipLabel)
+        |> maxLines(1)
+        |> size(T.fontSm)
+        |> weight(500)
+        |> ink(T.ink),
+      ])
+        |> height(tok(th -> if (isTouchScale(th)) 34.0 else 28.0))
+        |> padXY(10.0, 0.0)
+        |> gap(6.0)
+        |> alignMid
+        |> bg(T.surface)
+        |> hoverBg(T.surfaceHover)
+        |> activeBg(T.surfaceActive)
+        |> border(1.0, T.line)
+        |> radius(T.radiusSm)
+        |> cursor(CursorPointer)
+        |> ariaLabel(it.chipLabel)
+        |> onClick(it.chipOnSelect);
+      emit(if (strLen(it.chipTid) > 0) c0 |> testId(it.chipTid) else c0)
+    }
+  });
+  row(nodes) |> gap(6.0) |> alignMid |> testId("ui-prompt-chips")
 }

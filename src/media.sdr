@@ -24,18 +24,18 @@ use carafe.focus.{keyChord, scopedShortcut}
 use carafe.tree.{TreeNode, nodeEnsureOwner}
 use carafe.dsl.{Build, empty, emptyBox, spacer, col, row, stack, text, image, when, switchView, buildList, emit, runBuildViewAndAttach}
 use carafe.view.{
-    View, withNode, withBuildScope, presentOverlayWithPriority, imageFit,
-    fill, fillW, growW, growH, width, height, minWidth, minHeight, maxWidth, padXY, padTRBL, gap,
-    alignStart, alignMid, alignEnd, alignStretch, justifyStart, justifyMid, clip, minHitTarget,
-    bg, hoverBg, activeBg, border, radius, opacity, scale, offsetX, offsetY, layer,
-    pointerEvents, pointerPassThrough,
-    size, weight, tabularNums, maxLines, ink, cursor, ariaLabel,
-    onClick, onDoubleTap, onPinch, onDrag, onWheel, testId
+  View, withNode, withBuildScope, presentOverlayWithPriority, imageFit,
+  fill, fillW, growW, growH, width, height, minWidth, minHeight, maxWidth, padXY, padTRBL, gap,
+  alignStart, alignMid, alignEnd, alignStretch, justifyStart, justifyMid, clip, minHitTarget,
+  bg, hoverBg, activeBg, border, radius, opacity, scale, offsetX, offsetY, layer,
+  pointerEvents, pointerPassThrough,
+  size, weight, tabularNums, maxLines, ink, cursor, ariaLabel,
+  onClick, onDoubleTap, onPinch, onDrag, onWheel, testId
 }
 use carafe_ui.theme.{T, themeReducedMotion}
 use carafe_ui.icon.{
-    IconSpec, icon, iconSize, iconClose, iconArrowLeft, iconArrowRight,
-    iconImage, iconRefresh, iconZoomIn, iconZoomOut
+  IconSpec, icon, iconSize, iconClose, iconArrowLeft, iconArrowRight,
+  iconImage, iconRefresh, iconZoomIn, iconZoomOut
 }
 
 // ============================================================================
@@ -44,12 +44,12 @@ use carafe_ui.icon.{
 
 /// Clamp an index into `[0, count - 1]` (or `0` when `count <= 0`).
 pub verified def lightboxClampIndexInt(idx: Int, count: Int): Int
-    requires count >= 0
-    ensures res -> (
-        (count == 0 ==> res == 0)
-        && (count > 0 ==> (res >= 0 && res < count))
-        && (count > 0 && idx >= 0 && idx < count ==> res == idx)
-    )
+  requires count >= 0
+  ensures res -> (
+    (count == 0 ==> res == 0)
+    && (count > 0 ==> (res >= 0 && res < count))
+    && (count > 0 && idx >= 0 && idx < count ==> res == idx)
+  )
 = if (count <= 0) 0
   else if (idx < 0) 0
   else if (idx >= count) count - 1
@@ -58,34 +58,34 @@ pub verified def lightboxClampIndexInt(idx: Int, count: Int): Int
 /// Cyclic step across a gallery of `count` items by `delta` (`-1`, `+1`, etc.).
 /// Guarantees output strictly within `[0, count - 1]` when `count > 0` (and `0` when `count == 0`).
 pub verified def lightboxStepIndexInt(curIdx: Int, delta: Int, count: Int): Int
-    requires count >= 0 && curIdx >= 0 && count <= 1000000
-        && delta >= -1000000 && delta <= 1000000
-    ensures res -> (
-        (count == 0 ==> res == 0)
-        && (count > 0 ==> (res >= 0 && res < count))
-        && (count == 1 ==> res == 0)
-    )
+  requires count >= 0 && curIdx >= 0 && count <= 1000000
+  && delta >= -1000000 && delta <= 1000000
+  ensures res -> (
+    (count == 0 ==> res == 0)
+    && (count > 0 ==> (res >= 0 && res < count))
+    && (count == 1 ==> res == 0)
+  )
 = if (count <= 1) 0
   else {
-      let base = if (curIdx >= count) curIdx % count else curIdx;
-      let rem = (base + delta) % count;
-      if (rem < 0) rem + count else rem
+    let base = if (curIdx >= count) curIdx % count else curIdx;
+    let rem = (base + delta) % count;
+    if (rem < 0) rem + count else rem
   }
 
 /// Compute rounded tenths of zoom factor from permille (`zoom * 1000`, e.g. `1500 -> 15` meaning `1.5×`).
 pub verified def lightboxZoomTenthsInt(zoomPermille: Int): Int
-    requires zoomPermille >= 100 && zoomPermille <= 100000
-    ensures tenths -> tenths >= 1 && tenths <= 1000
+  requires zoomPermille >= 100 && zoomPermille <= 100000
+  ensures tenths -> tenths >= 1 && tenths <= 1000
 = (zoomPermille + 50) / 100
 
 /// Compute number of grid rows needed for `itemCount` items packed `cols` per row.
 pub verified def galleryRowCountInt(itemCount: Int, cols: Int): Int
-    requires itemCount >= 0 && cols >= 1 && itemCount <= 1000000 && cols <= 1000
-    ensures rows -> (
-        rows >= 0
-        && (itemCount == 0 ==> rows == 0)
-        && (itemCount > 0 ==> (rows >= 1 && rows * cols >= itemCount && (rows - 1) * cols < itemCount))
-    )
+  requires itemCount >= 0 && cols >= 1 && itemCount <= 1000000 && cols <= 1000
+  ensures rows -> (
+    rows >= 0
+    && (itemCount == 0 ==> rows == 0)
+    && (itemCount > 0 ==> (rows >= 1 && rows * cols >= itemCount && (rows - 1) * cols < itemCount))
+  )
 = if (itemCount == 0) 0 else (itemCount + cols - 1) / cols
 
 // ============================================================================
@@ -94,133 +94,133 @@ pub verified def galleryRowCountInt(itemCount: Int, cols: Int): Int
 
 /// Single image entry in a Lightbox gallery.
 pub data LightboxItem {
-    url: String,
-    title: String,
-    thumbUrl: String,
+  url: String,
+  title: String,
+  thumbUrl: String,
 } : Eq
 
 /// Construct a `LightboxItem` with identical `url` and `thumbUrl`.
 pub def lightboxItem(url: String, title: String): LightboxItem = LightboxItem {
-    url: url,
-    title: title,
-    thumbUrl: url,
+  url: url,
+  title: title,
+  thumbUrl: url,
 }
 
 /// Compute available Lightbox stage viewport `(vpW, vpH)` accounting for safe-area insets and toolbar chrome.
 pub def lightboxViewportSize(
-    winW: Float,
-    winH: Float,
-    safeLeft: Float,
-    safeRight: Float,
-    safeTop: Float,
-    safeBottom: Float,
-    mobile: Bool,
-    galleryCount: Int
+  winW: Float,
+  winH: Float,
+  safeLeft: Float,
+  safeRight: Float,
+  safeTop: Float,
+  safeBottom: Float,
+  mobile: Bool,
+  galleryCount: Int
 ): (Float, Float) = {
-    let sideReserve = if (mobile) 16.0 else if (galleryCount > 1) 144.0 else 64.0;
-    let topReserve = if (mobile) 64.0 else 68.0;
-    let botReserve = if (mobile) 76.0 else 28.0;
-    let rawW = winW - safeLeft - safeRight - sideReserve;
-    let rawH = winH - safeTop - safeBottom - topReserve - botReserve;
-    let maxWCap = if (mobile) 720.0 else 1320.0;
-    let maxHCap = if (mobile) 760.0 else 840.0;
-    let boxW = clampFloat(200.0, maxWCap, rawW);
-    let boxH = clampFloat(200.0, maxHCap, rawH);
-    (boxW, boxH)
+  let sideReserve = if (mobile) 16.0 else if (galleryCount > 1) 144.0 else 64.0;
+  let topReserve = if (mobile) 64.0 else 68.0;
+  let botReserve = if (mobile) 76.0 else 28.0;
+  let rawW = winW - safeLeft - safeRight - sideReserve;
+  let rawH = winH - safeTop - safeBottom - topReserve - botReserve;
+  let maxWCap = if (mobile) 720.0 else 1320.0;
+  let maxHCap = if (mobile) 760.0 else 840.0;
+  let boxW = clampFloat(200.0, maxWCap, rawW);
+  let boxH = clampFloat(200.0, maxHCap, rawH);
+  (boxW, boxH)
 }
 
 /// Compute 1× fit dimensions `(baseW, baseH, fitScale)` for natural size `(natW, natH)` inside `(vpW, vpH)`.
 pub def lightboxFitMetrics(vpW: Float, vpH: Float, natW: Float, natH: Float): (Float, Float, Float) = {
-    let nw = if (natW > 1.0) natW else vpW;
-    let nh = if (natH > 1.0) natH else vpH;
-    let fitScale = minFloat(vpW / nw, vpH / nh);
-    (nw * fitScale, nh * fitScale, fitScale)
+  let nw = if (natW > 1.0) natW else vpW;
+  let nh = if (natH > 1.0) natH else vpH;
+  let fitScale = minFloat(vpW / nw, vpH / nh);
+  (nw * fitScale, nh * fitScale, fitScale)
 }
 
 /// Compute maximum comfortable zoom level given `fitScale`.
 pub def lightboxMaxZoom(fitScale: Float): Float =
-    maxFloat(6.0, minFloat(12.0, 3.0 / maxFloat(0.05, fitScale)))
+  maxFloat(6.0, minFloat(12.0, 3.0 / maxFloat(0.05, fitScale)))
 
 /// Compute initial default zoom (auto-zooms dense SVG diagrams to readable scale; `1.0` for raster images).
 pub def lightboxDefaultZoom(isVector: Bool, vpW: Float, vpH: Float, natW: Float, natH: Float): Float = {
-    let (_, _, fitScale) = lightboxFitMetrics(vpW, vpH, natW, natH);
-    if (isVector && natW > 1.0 && natH > 1.0 && fitScale < 0.78) {
-        let maxZ = lightboxMaxZoom(fitScale);
-        clampFloat(1.0, minFloat(maxZ, 4.5), 0.85 / maxFloat(0.05, fitScale))
-    } else 1.0
+  let (_, _, fitScale) = lightboxFitMetrics(vpW, vpH, natW, natH);
+  if (isVector && natW > 1.0 && natH > 1.0 && fitScale < 0.78) {
+    let maxZ = lightboxMaxZoom(fitScale);
+    clampFloat(1.0, minFloat(maxZ, 4.5), 0.85 / maxFloat(0.05, fitScale))
+  } else 1.0
 }
 
 /// Clamp Lightbox pan `(rawX, rawY)` so content stays centered when smaller than viewport and edge-locked when larger.
 pub def clampLightboxPan(
-    vpW: Float,
-    vpH: Float,
-    contentW: Float,
-    contentH: Float,
-    rawX: Float,
-    rawY: Float
+  vpW: Float,
+  vpH: Float,
+  contentW: Float,
+  contentH: Float,
+  rawX: Float,
+  rawY: Float
 ): (Float, Float) = {
-    let x = if (contentW <= vpW + 0.5) (vpW - contentW) * 0.5 else clampFloat(vpW - contentW, 0.0, rawX);
-    let y = if (contentH <= vpH + 0.5) (vpH - contentH) * 0.5 else clampFloat(vpH - contentH, 0.0, rawY);
-    (x, y)
+  let x = if (contentW <= vpW + 0.5) (vpW - contentW) * 0.5 else clampFloat(vpW - contentW, 0.0, rawX);
+  let y = if (contentH <= vpH + 0.5) (vpH - contentH) * 0.5 else clampFloat(vpH - contentH, 0.0, rawY);
+  (x, y)
 }
 
 /// Initial pan offset for an opened image (top-left anchored for zoomed vectors, centered for raster images).
 pub def lightboxInitialPan(
-    vpW: Float,
-    vpH: Float,
-    contentW: Float,
-    contentH: Float,
-    isVector: Bool
+  vpW: Float,
+  vpH: Float,
+  contentW: Float,
+  contentH: Float,
+  isVector: Bool
 ): (Float, Float) =
-    if (isVector) clampLightboxPan(vpW, vpH, contentW, contentH, 0.0, 0.0)
-    else clampLightboxPan(vpW, vpH, contentW, contentH, (vpW - contentW) * 0.5, (vpH - contentH) * 0.5)
+  if (isVector) clampLightboxPan(vpW, vpH, contentW, contentH, 0.0, 0.0)
+  else clampLightboxPan(vpW, vpH, contentW, contentH, (vpW - contentW) * 0.5, (vpH - contentH) * 0.5)
 
 /// Format a Lightbox zoom factor cleanly (`1×`, `1.5×`, `2×`).
 pub def formatLightboxZoomLabel(z: Float): String = {
-    let permille = clampFloat(100.0, 100000.0, maxFloat(0.1, z) * 1000.0);
-    let tenths = lightboxZoomTenthsInt(floatToInt(permille));
-    if (tenths % 10 == 0) intToStr(tenths / 10) + "×"
-    else intToStr(tenths / 10) + "." + intToStr(tenths % 10) + "×"
+  let permille = clampFloat(100.0, 100000.0, maxFloat(0.1, z) * 1000.0);
+  let tenths = lightboxZoomTenthsInt(floatToInt(permille));
+  if (tenths % 10 == 0) intToStr(tenths / 10) + "×"
+  else intToStr(tenths / 10) + "." + intToStr(tenths % 10) + "×"
 }
 
 /// Compute aspect-ratio-preserving thumbnail dimensions clamped to `[minW..maxW] x [minH..maxH]`.
 pub def computeThumbAspectSize(
-    natW: Float,
-    natH: Float,
-    maxW: Float,
-    maxH: Float,
-    minW: Float,
-    minH: Float,
-    fallbackW: Float,
-    fallbackH: Float
+  natW: Float,
+  natH: Float,
+  maxW: Float,
+  maxH: Float,
+  minW: Float,
+  minH: Float,
+  fallbackW: Float,
+  fallbackH: Float
 ): (Float, Float) =
-    if (natW <= 1.0 || natH <= 1.0) {
-        (fallbackW, fallbackH)
-    } else {
-        let s = minFloat(maxW / natW, maxH / natH);
-        let rawW = natW * s;
-        let rawH = natH * s;
-        (clampFloat(minW, maxW, rawW), clampFloat(minH, maxH, rawH))
-    }
+  if (natW <= 1.0 || natH <= 1.0) {
+    (fallbackW, fallbackH)
+  } else {
+    let s = minFloat(maxW / natW, maxH / natH);
+    let rawW = natW * s;
+    let rawH = natH * s;
+    (clampFloat(minW, maxW, rawW), clampFloat(minH, maxH, rawH))
+  }
 
 /// Partition a list into consecutive 2-element rows for compact 2-up image galleries.
 pub def chunkPairs(xs: List a): List (List a) = {
-    let rowsRev: Cell (List (List a)) = cell Nil;
-    let cur = cell xs;
-    while (match @cur { Nil -> false, _ -> true }) {
-        match @cur {
-            Cons(a, Cons(b, rest)) -> {
-                rowsRev <- Cons([a, b], @rowsRev);
-                cur <- rest
-            },
-            Cons(a, Nil) -> {
-                rowsRev <- Cons([a], @rowsRev);
-                cur <- Nil
-            },
-            Nil -> (),
-        }
-    };
-    listRev(@rowsRev)
+  let rowsRev: Cell (List (List a)) = cell Nil;
+  let cur = cell xs;
+  while (match @cur { Nil -> false, _ -> true }) {
+    match @cur {
+      Cons(a, Cons(b, rest)) -> {
+        rowsRev <- Cons([a, b], @rowsRev);
+        cur <- rest
+      },
+      Cons(a, Nil) -> {
+        rowsRev <- Cons([a], @rowsRev);
+        cur <- Nil
+      },
+      Nil -> (),
+    }
+  };
+  listRev(@rowsRev)
 }
 
 // ============================================================================
@@ -229,182 +229,182 @@ pub def chunkPairs(xs: List a): List (List a) = {
 
 /// Self-contained reactive state controller for `lightboxOverlay`.
 pub data LightboxController {
-    gallery: Signal (List LightboxItem),
-    index: Signal Int,
-    url: Signal String,
-    title: Signal String,
-    zoom: Signal Float,
-    panX: Signal Float,
-    panY: Signal Float,
-    panStartX: Cell Float,
-    panStartY: Cell Float,
-    userTransformed: Cell Bool,
+  gallery: Signal (List LightboxItem),
+  index: Signal Int,
+  url: Signal String,
+  title: Signal String,
+  zoom: Signal Float,
+  panX: Signal Float,
+  panY: Signal Float,
+  panStartX: Cell Float,
+  panStartY: Cell Float,
+  userTransformed: Cell Bool,
 }
 
 /// Create a fresh closed `LightboxController`.
 pub def lightboxController(): LightboxController = LightboxController {
-    gallery: signal(Nil),
-    index: signal(0),
-    url: signal(""),
-    title: signal(""),
-    zoom: signal(1.0),
-    panX: signal(0.0),
-    panY: signal(0.0),
-    panStartX: cell 0.0,
-    panStartY: cell 0.0,
-    userTransformed: cell false,
+  gallery: signal(Nil),
+  index: signal(0),
+  url: signal(""),
+  title: signal(""),
+  zoom: signal(1.0),
+  panX: signal(0.0),
+  panY: signal(0.0),
+  panStartX: cell 0.0,
+  panStartY: cell 0.0,
+  userTransformed: cell false,
 }
 
 /// Whether the Lightbox is currently open (reactive).
 pub def lightboxIsOpen(ctrl: LightboxController): Bool =
-    strLen(get(ctrl.url)) > 0
+  strLen(get(ctrl.url)) > 0
 
 /// Open a single image in the Lightbox.
 pub def lightboxOpen(ctrl: LightboxController, url: String, title: String): Void =
-    lightboxOpenGallery(ctrl, [lightboxItem(url, title)], 0)
+  lightboxOpenGallery(ctrl, [lightboxItem(url, title)], 0)
 
 /// Open a multi-image gallery at `index` in the Lightbox.
 pub def lightboxOpenGallery(ctrl: LightboxController, items: List LightboxItem, index: Int): Void = {
-    let n = len(items);
-    if (n > 0) {
-        let clamped = lightboxClampIndexInt(index, n);
-        let chosen = match lookup(items, clamped) {
-            Some(it) -> it,
-            None -> lightboxItem("", ""),
-        };
-        batch(() -> {
-            ctrl.gallery := items;
-            ctrl.index := clamped;
-            ctrl.title := chosen.title;
-            ctrl.userTransformed <- false;
-            ctrl.zoom := 1.0;
-            ctrl.panX := 0.0;
-            ctrl.panY := 0.0;
-            ctrl.url := chosen.url
-        })
-    }
+  let n = len(items);
+  if (n > 0) {
+    let clamped = lightboxClampIndexInt(index, n);
+    let chosen = match lookup(items, clamped) {
+      Some(it) -> it,
+      None -> lightboxItem("", ""),
+    };
+    batch(() -> {
+      ctrl.gallery := items;
+      ctrl.index := clamped;
+      ctrl.title := chosen.title;
+      ctrl.userTransformed <- false;
+      ctrl.zoom := 1.0;
+      ctrl.panX := 0.0;
+      ctrl.panY := 0.0;
+      ctrl.url := chosen.url
+    })
+  }
 }
 
 /// Step to the previous (`delta = -1`) or next (`delta = 1`) image in the gallery.
 pub def lightboxStep(ctrl: LightboxController, delta: Int): Void = {
-    let items = peek(ctrl.gallery);
-    let n = len(items);
-    if (n > 1) {
-        let nextIdx = lightboxStepIndexInt(peek(ctrl.index), delta, n);
-        lightboxOpenGallery(ctrl, items, nextIdx)
-    }
+  let items = peek(ctrl.gallery);
+  let n = len(items);
+  if (n > 1) {
+    let nextIdx = lightboxStepIndexInt(peek(ctrl.index), delta, n);
+    lightboxOpenGallery(ctrl, items, nextIdx)
+  }
 }
 
 /// Close the Lightbox and reset transform state.
 pub def lightboxClose(ctrl: LightboxController): Void = {
-    if (strLen(peek(ctrl.url)) > 0) {
-        batch(() -> {
-            ctrl.url := "";
-            ctrl.title := "";
-            ctrl.zoom := 1.0;
-            ctrl.panX := 0.0;
-            ctrl.panY := 0.0;
-            ctrl.userTransformed <- false;
-            ctrl.gallery := Nil;
-            ctrl.index := 0
-        })
-    }
+  if (strLen(peek(ctrl.url)) > 0) {
+    batch(() -> {
+      ctrl.url := "";
+      ctrl.title := "";
+      ctrl.zoom := 1.0;
+      ctrl.panX := 0.0;
+      ctrl.panY := 0.0;
+      ctrl.userTransformed <- false;
+      ctrl.gallery := Nil;
+      ctrl.index := 0
+    })
+  }
 }
 
 /// Zoom around viewport point `(localX, localY)` with incremental pan `(panDx, panDy)`.
 pub def lightboxZoomAround(
-    ctrl: LightboxController,
-    vpW: Float,
-    vpH: Float,
-    natW: Float,
-    natH: Float,
-    targetZoom: Float,
-    localX: Float,
-    localY: Float,
-    panDx: Float,
-    panDy: Float
+  ctrl: LightboxController,
+  vpW: Float,
+  vpH: Float,
+  natW: Float,
+  natH: Float,
+  targetZoom: Float,
+  localX: Float,
+  localY: Float,
+  panDx: Float,
+  panDy: Float
 ): Void = {
-    let (baseW, baseH, fitScale) = lightboxFitMetrics(vpW, vpH, natW, natH);
-    let oldZ = maxFloat(1.0, peek(ctrl.zoom));
-    let newZ = clampFloat(1.0, lightboxMaxZoom(fitScale), targetZoom);
-    let (oldPx, oldPy) = clampLightboxPan(vpW, vpH, baseW * oldZ, baseH * oldZ, peek(ctrl.panX), peek(ctrl.panY));
-    let ratio = newZ / oldZ;
-    let rawX = localX - (localX - oldPx) * ratio + panDx;
-    let rawY = localY - (localY - oldPy) * ratio + panDy;
-    let (nx, ny) = clampLightboxPan(vpW, vpH, baseW * newZ, baseH * newZ, rawX, rawY);
-    ctrl.userTransformed <- true;
-    batch(() -> {
-        ctrl.zoom := newZ;
-        ctrl.panX := nx;
-        ctrl.panY := ny
-    })
+  let (baseW, baseH, fitScale) = lightboxFitMetrics(vpW, vpH, natW, natH);
+  let oldZ = maxFloat(1.0, peek(ctrl.zoom));
+  let newZ = clampFloat(1.0, lightboxMaxZoom(fitScale), targetZoom);
+  let (oldPx, oldPy) = clampLightboxPan(vpW, vpH, baseW * oldZ, baseH * oldZ, peek(ctrl.panX), peek(ctrl.panY));
+  let ratio = newZ / oldZ;
+  let rawX = localX - (localX - oldPx) * ratio + panDx;
+  let rawY = localY - (localY - oldPy) * ratio + panDy;
+  let (nx, ny) = clampLightboxPan(vpW, vpH, baseW * newZ, baseH * newZ, rawX, rawY);
+  ctrl.userTransformed <- true;
+  batch(() -> {
+    ctrl.zoom := newZ;
+    ctrl.panX := nx;
+    ctrl.panY := ny
+  })
 }
 
 /// Double-tap handler: zooms to `2.5×` around tap point when at `1×`, or resets back to `1×`.
 pub def lightboxDoubleTapAt(
-    ctrl: LightboxController,
-    vpW: Float,
-    vpH: Float,
-    natW: Float,
-    natH: Float,
-    localX: Float,
-    localY: Float
+  ctrl: LightboxController,
+  vpW: Float,
+  vpH: Float,
+  natW: Float,
+  natH: Float,
+  localX: Float,
+  localY: Float
 ): Void = {
-    let curZ = maxFloat(1.0, peek(ctrl.zoom));
-    let nextZ = if (curZ > 1.15) 1.0 else 2.5;
-    lightboxZoomAround(ctrl, vpW, vpH, natW, natH, nextZ, localX, localY, 0.0, 0.0)
+  let curZ = maxFloat(1.0, peek(ctrl.zoom));
+  let nextZ = if (curZ > 1.15) 1.0 else 2.5;
+  lightboxZoomAround(ctrl, vpW, vpH, natW, natH, nextZ, localX, localY, 0.0, 0.0)
 }
 
 /// Begin drag-pan gesture.
 pub def lightboxPanStart(ctrl: LightboxController): Void = {
-    ctrl.panStartX <- peek(ctrl.panX);
-    ctrl.panStartY <- peek(ctrl.panY)
+  ctrl.panStartX <- peek(ctrl.panX);
+  ctrl.panStartY <- peek(ctrl.panY)
 }
 
 /// Continue drag-pan gesture by delta `(dx, dy)` when zoomed in.
 pub def lightboxPanMove(
-    ctrl: LightboxController,
-    vpW: Float,
-    vpH: Float,
-    natW: Float,
-    natH: Float,
-    dx: Float,
-    dy: Float
+  ctrl: LightboxController,
+  vpW: Float,
+  vpH: Float,
+  natW: Float,
+  natH: Float,
+  dx: Float,
+  dy: Float
 ): Void = {
-    let z = maxFloat(1.0, peek(ctrl.zoom));
-    if (z > 1.01) {
-        let (baseW, baseH, _) = lightboxFitMetrics(vpW, vpH, natW, natH);
-        let (nx, ny) = clampLightboxPan(vpW, vpH, baseW * z, baseH * z, @(ctrl.panStartX) + dx, @(ctrl.panStartY) + dy);
-        ctrl.userTransformed <- true;
-        batch(() -> {
-            ctrl.panX := nx;
-            ctrl.panY := ny
-        })
-    }
+  let z = maxFloat(1.0, peek(ctrl.zoom));
+  if (z > 1.01) {
+    let (baseW, baseH, _) = lightboxFitMetrics(vpW, vpH, natW, natH);
+    let (nx, ny) = clampLightboxPan(vpW, vpH, baseW * z, baseH * z, @(ctrl.panStartX) + dx, @(ctrl.panStartY) + dy);
+    ctrl.userTransformed <- true;
+    batch(() -> {
+      ctrl.panX := nx;
+      ctrl.panY := ny
+    })
+  }
 }
 
 /// Wheel pan gesture when zoomed in; returns `true` when consumed.
 pub def lightboxWheelPan(
-    ctrl: LightboxController,
-    vpW: Float,
-    vpH: Float,
-    natW: Float,
-    natH: Float,
-    dx: Float,
-    dy: Float
+  ctrl: LightboxController,
+  vpW: Float,
+  vpH: Float,
+  natW: Float,
+  natH: Float,
+  dx: Float,
+  dy: Float
 ): Bool = {
-    let z = maxFloat(1.0, peek(ctrl.zoom));
-    if (z <= 1.01) false
-    else {
-        let (baseW, baseH, _) = lightboxFitMetrics(vpW, vpH, natW, natH);
-        let (nx, ny) = clampLightboxPan(vpW, vpH, baseW * z, baseH * z, peek(ctrl.panX) - dx, peek(ctrl.panY) - dy);
-        ctrl.userTransformed <- true;
-        batch(() -> {
-            ctrl.panX := nx;
-            ctrl.panY := ny
-        });
-        true
-    }
+  let z = maxFloat(1.0, peek(ctrl.zoom));
+  if (z <= 1.01) false
+  else {
+    let (baseW, baseH, _) = lightboxFitMetrics(vpW, vpH, natW, natH);
+    let (nx, ny) = clampLightboxPan(vpW, vpH, baseW * z, baseH * z, peek(ctrl.panX) - dx, peek(ctrl.panY) - dy);
+    ctrl.userTransformed <- true;
+    batch(() -> {
+      ctrl.panX := nx;
+      ctrl.panY := ny
+    });
+    true
+  }
 }
 
 // ============================================================================
@@ -413,28 +413,28 @@ pub def lightboxWheelPan(
 
 /// Pipeable builder spec for `lightboxOverlay`.
 pub data LightboxOverlaySpec {
-    ctrl: LightboxController,
-    mobileFn: () -> Bool,
-    viewportFn: () -> (Float, Float),
-    safeAreaFn: () -> (Float, Float, Float, Float),
-    lookupDimFn: String -> Option (Float, Float),
-    resolveUrlFn: String -> String,
-    toolbarExtraOpt: Option (() -> View / {Build, Env}),
-    closeLabelFn: () -> String,
-    priority: Int,
+  ctrl: LightboxController,
+  mobileFn: () -> Bool,
+  viewportFn: () -> (Float, Float),
+  safeAreaFn: () -> (Float, Float, Float, Float),
+  lookupDimFn: String -> Option (Float, Float),
+  resolveUrlFn: String -> String,
+  toolbarExtraOpt: Option (() -> View / { Build, Env }),
+  closeLabelFn: () -> String,
+  priority: Int,
 }
 
 /// Construct a reusable GPU-composited full-screen Lightbox overlay bound to `ctrl`.
 pub def lightboxOverlaySpec(ctrl: LightboxController): LightboxOverlaySpec = LightboxOverlaySpec {
-    ctrl: ctrl,
-    mobileFn: () -> false,
-    viewportFn: () -> (1280.0, 800.0),
-    safeAreaFn: () -> (0.0, 0.0, 0.0, 0.0),
-    lookupDimFn: _ -> None,
-    resolveUrlFn: u -> u,
-    toolbarExtraOpt: None,
-    closeLabelFn: () -> "Close",
-    priority: 35,
+  ctrl: ctrl,
+  mobileFn: () -> false,
+  viewportFn: () -> (1280.0, 800.0),
+  safeAreaFn: () -> (0.0, 0.0, 0.0, 0.0),
+  lookupDimFn: _ -> None,
+  resolveUrlFn: u -> u,
+  toolbarExtraOpt: None,
+  closeLabelFn: () -> "Close",
+  priority: 35,
 }
 
 pub def lightboxMobile(f: () -> Bool): LightboxOverlaySpec -> LightboxOverlaySpec = sp -> LightboxOverlaySpec { ..sp, mobileFn: f }
@@ -442,233 +442,233 @@ pub def lightboxViewport(f: () -> (Float, Float)): LightboxOverlaySpec -> Lightb
 pub def lightboxSafeArea(f: () -> (Float, Float, Float, Float)): LightboxOverlaySpec -> LightboxOverlaySpec = sp -> LightboxOverlaySpec { ..sp, safeAreaFn: f }
 pub def lightboxLookupDim(f: String -> Option (Float, Float)): LightboxOverlaySpec -> LightboxOverlaySpec = sp -> LightboxOverlaySpec { ..sp, lookupDimFn: f }
 pub def lightboxResolveUrl(f: String -> String): LightboxOverlaySpec -> LightboxOverlaySpec = sp -> LightboxOverlaySpec { ..sp, resolveUrlFn: f }
-pub def lightboxToolbarExtra(f: () -> View / {Build, Env}): LightboxOverlaySpec -> LightboxOverlaySpec = sp -> LightboxOverlaySpec { ..sp, toolbarExtraOpt: Some(f) }
+pub def lightboxToolbarExtra(f: () -> View / { Build, Env }): LightboxOverlaySpec -> LightboxOverlaySpec = sp -> LightboxOverlaySpec { ..sp, toolbarExtraOpt: Some(f) }
 pub def lightboxCloseLabel(f: () -> String): LightboxOverlaySpec -> LightboxOverlaySpec = sp -> LightboxOverlaySpec { ..sp, closeLabelFn: f }
 pub def lightboxPriority(p: Int): LightboxOverlaySpec -> LightboxOverlaySpec = sp -> LightboxOverlaySpec { ..sp, priority: p }
 
 def lightboxIconBtn(
-    sz: Float,
-    ic: IconSpec,
-    iconPx: Float,
-    ariaFn: () -> String,
-    onPress: () -> Void,
-    frosted: Bool,
-    tid: String
-): View / {Build, Env} = {
-    let btn0 = row([icon(ic) |> iconSize(iconPx) |> ink(rgba(244, 244, 245, 232))])
-        |> width(sz)
-        |> height(sz)
-        |> alignMid
-        |> justifyMid
-        |> bg(if (frosted) rgba(28, 28, 32, 224) else transparent())
-        |> hoverBg(rgba(255, 255, 255, 28))
-        |> activeBg(rgba(255, 255, 255, 44))
-        |> border(if (frosted) 1.0 else 0.0, rgba(255, 255, 255, 28))
-        |> radius(sz * 0.5)
-        |> cursor(CursorPointer)
-        |> ariaLabel(ariaFn)
-        |> onClick(onPress);
-    if (strLen(tid) > 0) btn0 |> testId(tid) else btn0
+  sz: Float,
+  ic: IconSpec,
+  iconPx: Float,
+  ariaFn: () -> String,
+  onPress: () -> Void,
+  frosted: Bool,
+  tid: String
+): View / { Build, Env } = {
+  let btn0 = row([icon(ic) |> iconSize(iconPx) |> ink(rgba(244, 244, 245, 232))])
+    |> width(sz)
+    |> height(sz)
+    |> alignMid
+    |> justifyMid
+    |> bg(if (frosted) rgba(28, 28, 32, 224) else transparent())
+    |> hoverBg(rgba(255, 255, 255, 28))
+    |> activeBg(rgba(255, 255, 255, 44))
+    |> border(if (frosted) 1.0 else 0.0, rgba(255, 255, 255, 28))
+    |> radius(sz * 0.5)
+    |> cursor(CursorPointer)
+    |> ariaLabel(ariaFn)
+    |> onClick(onPress);
+  if (strLen(tid) > 0) btn0 |> testId(tid) else btn0
 }
 
 /// Mount the GPU-composited full-screen Lightbox overlay from `LightboxOverlaySpec`.
-pub def lightboxOverlayView(sp: LightboxOverlaySpec): View / {Build, Env} = {
-    let ctrl = sp.ctrl;
-    let capturedEnv = reactorEnvFrame(compatReactor());
-    let anchorSlot = emptyBox() |> width(0.0) |> height(0.0);
-    withNode(anchorSlot, (an: TreeNode) -> {
-        let own = nodeEnsureOwner(an);
-        withBuildScope(anchorSlot.tree, anchorSlot.id, own, () -> {
-            let red = reducedMotion() || themeReducedMotion();
-            let enterM = if (red) Instant else easeOut(165.0);
-            let exitM = if (red) Instant else easeOut(140.0);
-            let _ = presentOverlayWithPriority(
-                () -> strLen(get(ctrl.url)) > 0,
-                sp.priority,
-                () -> lightboxClose(ctrl),
-                enterM,
-                exitM,
-                (p: Anim Float) -> {
-                    let root = carafe.view.emptyBox() |> fill;
-                    let _ = withNode(root, (rn: TreeNode) -> {
-                        let rnOwn = nodeEnsureOwner(rn);
-                        let _ = untracked(() ->
-                            withEnvFrameInReactor(compatReactor(), capturedEnv, () ->
-                                runBuildViewAndAttach(root.tree, root.id, rnOwn, true, false, () -> {
-                                    let mobile = (sp.mobileFn)();
-                                    let galleryCountFn = () -> len(get(ctrl.gallery));
-                                    let vpMetricsFn = () -> {
-                                        let (winW, winH) = (sp.viewportFn)();
-                                        let (st, sr, sb, sl) = (sp.safeAreaFn)();
-                                        lightboxViewportSize(winW, winH, sl, sr, st, sb, mobile, galleryCountFn())
-                                    };
-                                    let natDimFn = () -> match (sp.lookupDimFn)(get(ctrl.url)) {
-                                        Some(d) -> d,
-                                        None -> (0.0, 0.0),
-                                    };
-                                    let fitMetricsFn = () -> {
-                                        let (vpW, vpH) = vpMetricsFn();
-                                        let (nw, nh) = natDimFn();
-                                        let (bw, bh, _) = lightboxFitMetrics(vpW, vpH, nw, nh);
-                                        (vpW, vpH, bw, bh)
-                                    };
-                                    let toolbarExtra = match sp.toolbarExtraOpt {
-                                        Some(f) -> f(),
-                                        None -> empty(),
-                                    };
-                                    let topBar = row([
-                                        text(() -> get(ctrl.title))
-                                            |> growW(1.0)
-                                            |> minWidth(0.0)
-                                            |> maxLines(1)
-                                            |> size(13.5)
-                                            |> weight(500)
-                                            |> ink(rgba(244, 244, 245, 232)),
-                                        when(() -> galleryCountFn() > 1, () ->
-                                            text(() -> intToStr(get(ctrl.index) + 1) + " / " + intToStr(galleryCountFn()))
-                                                |> maxLines(1)
-                                                |> size(12.0)
-                                                |> tabularNums
-                                                |> ink(rgba(244, 244, 245, 175))
-                                        ),
-                                        row([
-                                            lightboxIconBtn(28.0, iconZoomOut(), 13.5, () -> "Zoom out", () -> {
-                                                let (vpW, vpH) = vpMetricsFn();
-                                                let (nw, nh) = natDimFn();
-                                                lightboxZoomAround(ctrl, vpW, vpH, nw, nh, peek(ctrl.zoom) / 1.4, vpW * 0.5, vpH * 0.5, 0.0, 0.0)
-                                            }, false, "btn-lightbox-zoom-out"),
-                                            text(() -> formatLightboxZoomLabel(get(ctrl.zoom)))
-                                                |> maxLines(1)
-                                                |> size(12.0)
-                                                |> weight(500)
-                                                |> tabularNums
-                                                |> ink(rgba(244, 244, 245, 224))
-                                                |> padXY(4.0, 0.0)
-                                                |> cursor(CursorPointer)
-                                                |> onClick(() -> {
-                                                    let (vpW, vpH) = vpMetricsFn();
-                                                    let (nw, nh) = natDimFn();
-                                                    lightboxZoomAround(ctrl, vpW, vpH, nw, nh, 1.0, vpW * 0.5, vpH * 0.5, 0.0, 0.0)
-                                                }),
-                                            lightboxIconBtn(28.0, iconZoomIn(), 13.5, () -> "Zoom in", () -> {
-                                                let (vpW, vpH) = vpMetricsFn();
-                                                let (nw, nh) = natDimFn();
-                                                lightboxZoomAround(ctrl, vpW, vpH, nw, nh, peek(ctrl.zoom) * 1.4, vpW * 0.5, vpH * 0.5, 0.0, 0.0)
-                                            }, false, "btn-lightbox-zoom-in"),
-                                        ])
-                                            |> height(32.0)
-                                            |> padXY(4.0, 0.0)
-                                            |> gap(2.0)
-                                            |> alignMid
-                                            |> bg(rgba(28, 28, 32, 224))
-                                            |> border(1.0, rgba(255, 255, 255, 28))
-                                            |> radius(16.0),
-                                        toolbarExtra,
-                                        lightboxIconBtn(34.0, iconClose(), 16.0, sp.closeLabelFn, () -> lightboxClose(ctrl), true, "btn-close-lightbox"),
-                                    ])
-                                        |> fillW
-                                        |> padTRBL(if (mobile) 10.0 else 16.0, if (mobile) 14.0 else 20.0, 8.0, if (mobile) 14.0 else 20.0)
-                                        |> gap(8.0)
-                                        |> alignMid
-                                        |> onClick(() -> ())
-                                        |> testId("lightbox-toolbar");
+pub def lightboxOverlayView(sp: LightboxOverlaySpec): View / { Build, Env } = {
+  let ctrl = sp.ctrl;
+  let capturedEnv = reactorEnvFrame(compatReactor());
+  let anchorSlot = emptyBox() |> width(0.0) |> height(0.0);
+  withNode(anchorSlot, (an: TreeNode) -> {
+    let own = nodeEnsureOwner(an);
+    withBuildScope(anchorSlot.tree, anchorSlot.id, own, () -> {
+      let red = reducedMotion() || themeReducedMotion();
+      let enterM = if (red) Instant else easeOut(165.0);
+      let exitM = if (red) Instant else easeOut(140.0);
+      let _ = presentOverlayWithPriority(
+        () -> strLen(get(ctrl.url)) > 0,
+        sp.priority,
+        () -> lightboxClose(ctrl),
+        enterM,
+        exitM,
+        (p: Anim Float) -> {
+          let root = carafe.view.emptyBox() |> fill;
+          let _ = withNode(root, (rn: TreeNode) -> {
+            let rnOwn = nodeEnsureOwner(rn);
+            let _ = untracked(() ->
+              withEnvFrameInReactor(compatReactor(), capturedEnv, () ->
+                runBuildViewAndAttach(root.tree, root.id, rnOwn, true, false, () -> {
+                  let mobile = (sp.mobileFn)();
+                  let galleryCountFn = () -> len(get(ctrl.gallery));
+                  let vpMetricsFn = () -> {
+                    let (winW, winH) = (sp.viewportFn)();
+                    let (st, sr, sb, sl) = (sp.safeAreaFn)();
+                    lightboxViewportSize(winW, winH, sl, sr, st, sb, mobile, galleryCountFn())
+                  };
+                  let natDimFn = () -> match (sp.lookupDimFn)(get(ctrl.url)) {
+                    Some(d) -> d,
+                    None -> (0.0, 0.0),
+                  };
+                  let fitMetricsFn = () -> {
+                    let (vpW, vpH) = vpMetricsFn();
+                    let (nw, nh) = natDimFn();
+                    let (bw, bh, _) = lightboxFitMetrics(vpW, vpH, nw, nh);
+                    (vpW, vpH, bw, bh)
+                  };
+                  let toolbarExtra = match sp.toolbarExtraOpt {
+                    Some(f) -> f(),
+                    None -> empty(),
+                  };
+                  let topBar = row([
+                    text(() -> get(ctrl.title))
+                    |> growW(1.0)
+                    |> minWidth(0.0)
+                    |> maxLines(1)
+                    |> size(13.5)
+                    |> weight(500)
+                    |> ink(rgba(244, 244, 245, 232)),
+                    when(() -> galleryCountFn() > 1, () ->
+                      text(() -> intToStr(get(ctrl.index) + 1) + " / " + intToStr(galleryCountFn()))
+                      |> maxLines(1)
+                      |> size(12.0)
+                      |> tabularNums
+                      |> ink(rgba(244, 244, 245, 175))
+                    ),
+                    row([
+                      lightboxIconBtn(28.0, iconZoomOut(), 13.5, () -> "Zoom out", () -> {
+                        let (vpW, vpH) = vpMetricsFn();
+                        let (nw, nh) = natDimFn();
+                        lightboxZoomAround(ctrl, vpW, vpH, nw, nh, peek(ctrl.zoom) / 1.4, vpW * 0.5, vpH * 0.5, 0.0, 0.0)
+                      }, false, "btn-lightbox-zoom-out"),
+                      text(() -> formatLightboxZoomLabel(get(ctrl.zoom)))
+                      |> maxLines(1)
+                      |> size(12.0)
+                      |> weight(500)
+                      |> tabularNums
+                      |> ink(rgba(244, 244, 245, 224))
+                      |> padXY(4.0, 0.0)
+                      |> cursor(CursorPointer)
+                      |> onClick(() -> {
+                        let (vpW, vpH) = vpMetricsFn();
+                        let (nw, nh) = natDimFn();
+                        lightboxZoomAround(ctrl, vpW, vpH, nw, nh, 1.0, vpW * 0.5, vpH * 0.5, 0.0, 0.0)
+                      }),
+                      lightboxIconBtn(28.0, iconZoomIn(), 13.5, () -> "Zoom in", () -> {
+                        let (vpW, vpH) = vpMetricsFn();
+                        let (nw, nh) = natDimFn();
+                        lightboxZoomAround(ctrl, vpW, vpH, nw, nh, peek(ctrl.zoom) * 1.4, vpW * 0.5, vpH * 0.5, 0.0, 0.0)
+                      }, false, "btn-lightbox-zoom-in"),
+                    ])
+                    |> height(32.0)
+                    |> padXY(4.0, 0.0)
+                    |> gap(2.0)
+                    |> alignMid
+                    |> bg(rgba(28, 28, 32, 224))
+                    |> border(1.0, rgba(255, 255, 255, 28))
+                    |> radius(16.0),
+                    toolbarExtra,
+                    lightboxIconBtn(34.0, iconClose(), 16.0, sp.closeLabelFn, () -> lightboxClose(ctrl), true, "btn-close-lightbox"),
+                  ])
+                    |> fillW
+                    |> padTRBL(if (mobile) 10.0 else 16.0, if (mobile) 14.0 else 20.0, 8.0, if (mobile) 14.0 else 20.0)
+                    |> gap(8.0)
+                    |> alignMid
+                    |> onClick(() -> ())
+                    |> testId("lightbox-toolbar");
 
-                                    let imgLayer = image(() -> (sp.resolveUrlFn)(get(ctrl.url)))
-                                        |> imageFit(FitContain)
-                                        |> width(() -> { let (_, _, bw, _) = fitMetricsFn(); bw })
-                                        |> height(() -> { let (_, _, _, bh) = fitMetricsFn(); bh })
-                                        |> scale(() -> maxFloat(1.0, get(ctrl.zoom)))
-                                        |> offsetX(() -> {
-                                            let (vpW, vpH, bw, bh) = fitMetricsFn();
-                                            let z = maxFloat(1.0, get(ctrl.zoom));
-                                            let (px, _) = clampLightboxPan(vpW, vpH, bw * z, bh * z, get(ctrl.panX), get(ctrl.panY));
-                                            px + bw * 0.5 * (z - 1.0)
-                                        })
-                                        |> offsetY(() -> {
-                                            let (vpW, vpH, bw, bh) = fitMetricsFn();
-                                            let z = maxFloat(1.0, get(ctrl.zoom));
-                                            let (_, py) = clampLightboxPan(vpW, vpH, bw * z, bh * z, get(ctrl.panX), get(ctrl.panY));
-                                            py + bh * 0.5 * (z - 1.0)
-                                        })
-                                        |> layer
-                                        |> pointerEvents(false)
-                                        |> testId("lightbox-image");
+                  let imgLayer = image(() -> (sp.resolveUrlFn)(get(ctrl.url)))
+                    |> imageFit(FitContain)
+                    |> width(() -> { let (_, _, bw, _) = fitMetricsFn(); bw })
+                    |> height(() -> { let (_, _, _, bh) = fitMetricsFn(); bh })
+                    |> scale(() -> maxFloat(1.0, get(ctrl.zoom)))
+                    |> offsetX(() -> {
+                      let (vpW, vpH, bw, bh) = fitMetricsFn();
+                      let z = maxFloat(1.0, get(ctrl.zoom));
+                      let (px, _) = clampLightboxPan(vpW, vpH, bw * z, bh * z, get(ctrl.panX), get(ctrl.panY));
+                      px + bw * 0.5 * (z - 1.0)
+                    })
+                    |> offsetY(() -> {
+                      let (vpW, vpH, bw, bh) = fitMetricsFn();
+                      let z = maxFloat(1.0, get(ctrl.zoom));
+                      let (_, py) = clampLightboxPan(vpW, vpH, bw * z, bh * z, get(ctrl.panX), get(ctrl.panY));
+                      py + bh * 0.5 * (z - 1.0)
+                    })
+                    |> layer
+                    |> pointerEvents(false)
+                    |> testId("lightbox-image");
 
-                                    let stageViewport = stack([imgLayer])
-                                        |> width(() -> { let (vpW, _) = vpMetricsFn(); vpW })
-                                        |> height(() -> { let (_, vpH) = vpMetricsFn(); vpH })
-                                        |> alignStart
-                                        |> justifyStart
-                                        |> clip
-                                        |> cursor(CursorPointer)
-                                        |> onClick(() -> ())
-                                        |> onDoubleTap((lx, ly) -> {
-                                            let (vpW, vpH) = vpMetricsFn();
-                                            let (nw, nh) = natDimFn();
-                                            lightboxDoubleTapAt(ctrl, vpW, vpH, nw, nh, lx, ly)
-                                        })
-                                        |> onPinch((ev: PinchEvent) -> match ev.phase {
-                                            PinchMove -> {
-                                                let (vpW, vpH) = vpMetricsFn();
-                                                let (nw, nh) = natDimFn();
-                                                lightboxZoomAround(ctrl, vpW, vpH, nw, nh, peek(ctrl.zoom) * ev.scaleDelta, ev.localX, ev.localY, ev.panDx, ev.panDy)
-                                            },
-                                            _ -> (),
-                                        })
-                                        |> onDrag(
-                                            (_sx, _sy) -> lightboxPanStart(ctrl),
-                                            (sx, sy, cx, cy) -> {
-                                                let (vpW, vpH) = vpMetricsFn();
-                                                let (nw, nh) = natDimFn();
-                                                lightboxPanMove(ctrl, vpW, vpH, nw, nh, cx - sx, cy - sy)
-                                            }
-                                        )
-                                        |> onWheel((_lx, _ly, dx, dy) -> {
-                                            let (vpW, vpH) = vpMetricsFn();
-                                            let (nw, nh) = natDimFn();
-                                            lightboxWheelPan(ctrl, vpW, vpH, nw, nh, dx, dy)
-                                        })
-                                        |> testId("lightbox-viewport");
+                  let stageViewport = stack([imgLayer])
+                    |> width(() -> { let (vpW, _) = vpMetricsFn(); vpW })
+                    |> height(() -> { let (_, vpH) = vpMetricsFn(); vpH })
+                    |> alignStart
+                    |> justifyStart
+                    |> clip
+                    |> cursor(CursorPointer)
+                    |> onClick(() -> ())
+                    |> onDoubleTap((lx, ly) -> {
+                      let (vpW, vpH) = vpMetricsFn();
+                      let (nw, nh) = natDimFn();
+                      lightboxDoubleTapAt(ctrl, vpW, vpH, nw, nh, lx, ly)
+                    })
+                    |> onPinch((ev: PinchEvent) -> match ev.phase {
+                      PinchMove -> {
+                        let (vpW, vpH) = vpMetricsFn();
+                        let (nw, nh) = natDimFn();
+                        lightboxZoomAround(ctrl, vpW, vpH, nw, nh, peek(ctrl.zoom) * ev.scaleDelta, ev.localX, ev.localY, ev.panDx, ev.panDy)
+                      },
+                      _ -> (),
+                    })
+                    |> onDrag(
+                      (_sx, _sy) -> lightboxPanStart(ctrl),
+                      (sx, sy, cx, cy) -> {
+                        let (vpW, vpH) = vpMetricsFn();
+                        let (nw, nh) = natDimFn();
+                        lightboxPanMove(ctrl, vpW, vpH, nw, nh, cx - sx, cy - sy)
+                      }
+                    )
+                    |> onWheel((_lx, _ly, dx, dy) -> {
+                      let (vpW, vpH) = vpMetricsFn();
+                      let (nw, nh) = natDimFn();
+                      lightboxWheelPan(ctrl, vpW, vpH, nw, nh, dx, dy)
+                    })
+                    |> testId("lightbox-viewport");
 
-                                    let navArrows = when(() -> !mobile && galleryCountFn() > 1, () ->
-                                        row([
-                                            lightboxIconBtn(40.0, iconArrowLeft(), 18.0, () -> "Previous", () -> lightboxStep(ctrl, -1), true, "btn-lightbox-prev"),
-                                            spacer(),
-                                            lightboxIconBtn(40.0, iconArrowRight(), 18.0, () -> "Next", () -> lightboxStep(ctrl, 1), true, "btn-lightbox-next"),
-                                        ]) |> fill |> padXY(20.0, 0.0) |> alignMid |> pointerPassThrough
-                                    );
+                  let navArrows = when(() -> !mobile && galleryCountFn() > 1, () ->
+                    row([
+                      lightboxIconBtn(40.0, iconArrowLeft(), 18.0, () -> "Previous", () -> lightboxStep(ctrl, -1), true, "btn-lightbox-prev"),
+                      spacer(),
+                      lightboxIconBtn(40.0, iconArrowRight(), 18.0, () -> "Next", () -> lightboxStep(ctrl, 1), true, "btn-lightbox-next"),
+                    ]) |> fill |> padXY(20.0, 0.0) |> alignMid |> pointerPassThrough
+                  );
 
-                                    let stage = stack([
-                                        row([stageViewport]) |> fill |> alignMid |> justifyMid |> pointerPassThrough,
-                                        navArrows,
-                                    ]) |> fillW |> growH(1.0) |> minHeight(0.0) |> alignMid |> justifyMid |> pointerPassThrough;
+                  let stage = stack([
+                    row([stageViewport]) |> fill |> alignMid |> justifyMid |> pointerPassThrough,
+                    navArrows,
+                  ]) |> fillW |> growH(1.0) |> minHeight(0.0) |> alignMid |> justifyMid |> pointerPassThrough;
 
-                                    let scrimBg = emptyBox() |> fill |> bg(hex(0x09090B)) |> opacity(p) |> pointerEvents(false);
-                                    let bodyCol = col([
-                                        emptyBox() |> fillW |> height(() -> { let (st, _, _, _) = (sp.safeAreaFn)(); st }) |> pointerEvents(false),
-                                        topBar,
-                                        stage,
-                                        emptyBox() |> fillW |> height(() -> { let (_, _, sb, _) = (sp.safeAreaFn)(); sb }) |> pointerEvents(false),
-                                    ])
-                                        |> fill
-                                        |> alignStretch
-                                        |> opacity(p)
-                                        |> scopedShortcut(keyChord("ArrowLeft"), () -> { lightboxStep(ctrl, -1); true })
-                                        |> scopedShortcut(keyChord("ArrowRight"), () -> { lightboxStep(ctrl, 1); true })
-                                        |> onClick(() -> lightboxClose(ctrl))
-                                        |> testId("lightbox-scrim");
-                                    stack([scrimBg, bodyCol]) |> fill
-                                })
-                            )
-                        );
-                        ()
-                    });
-                    ()
-                }
+                  let scrimBg = emptyBox() |> fill |> bg(hex(0x09090B)) |> opacity(p) |> pointerEvents(false);
+                  let bodyCol = col([
+                    emptyBox() |> fillW |> height(() -> { let (st, _, _, _) = (sp.safeAreaFn)(); st }) |> pointerEvents(false),
+                    topBar,
+                    stage,
+                    emptyBox() |> fillW |> height(() -> { let (_, _, sb, _) = (sp.safeAreaFn)(); sb }) |> pointerEvents(false),
+                  ])
+                    |> fill
+                    |> alignStretch
+                    |> opacity(p)
+                    |> scopedShortcut(keyChord("ArrowLeft"), () -> { lightboxStep(ctrl, -1); true })
+                    |> scopedShortcut(keyChord("ArrowRight"), () -> { lightboxStep(ctrl, 1); true })
+                    |> onClick(() -> lightboxClose(ctrl))
+                    |> testId("lightbox-scrim");
+                  stack([scrimBg, bodyCol]) |> fill
+                })
+              )
             );
             ()
-        })
+          });
+          ()
+        }
+      );
+      ()
     })
+  })
 }
 
 // ============================================================================
@@ -678,195 +678,195 @@ pub def lightboxOverlayView(sp: LightboxOverlaySpec): View / {Build, Env} = {
 /// Pipeable builder spec for an aspect-ratio-aware rounded image thumbnail with Lightbox tap
 /// and optional load-error Retry fallback.
 pub data ImageThumbSpec {
-    url: String,
-    title: String,
-    isVector: Bool,
-    maxW: Float,
-    maxH: Float,
-    minW: Float,
-    minH: Float,
-    fallbackW: Float,
-    fallbackH: Float,
-    compact: Bool,
-    dimFn: () -> Option (Float, Float),
-    failedFn: () -> Bool,
-    onRetryOpt: Option (() -> Void),
-    onPress: () -> Void,
-    failedLabelFn: () -> String,
-    retryLabelFn: () -> String,
-    tid: String,
+  url: String,
+  title: String,
+  isVector: Bool,
+  maxW: Float,
+  maxH: Float,
+  minW: Float,
+  minH: Float,
+  fallbackW: Float,
+  fallbackH: Float,
+  compact: Bool,
+  dimFn: () -> Option (Float, Float),
+  failedFn: () -> Bool,
+  onRetryOpt: Option (() -> Void),
+  onPress: () -> Void,
+  failedLabelFn: () -> String,
+  retryLabelFn: () -> String,
+  tid: String,
 }
 
 /// Construct an aspect-ratio-aware `ImageThumbSpec`.
 pub def imageThumbSpec(url: String, title: String, onPress: () -> Void): ImageThumbSpec = ImageThumbSpec {
-    url: url,
-    title: title,
-    isVector: strStartsWith(url, "data:image/svg+xml"),
-    maxW: 340.0,
-    maxH: 320.0,
-    minW: 120.0,
-    minH: 100.0,
-    fallbackW: 240.0,
-    fallbackH: 176.0,
-    compact: false,
-    dimFn: () -> None,
-    failedFn: () -> false,
-    onRetryOpt: None,
-    onPress: onPress,
-    failedLabelFn: () -> "Image failed to load",
-    retryLabelFn: () -> "Retry",
-    tid: "ui-image-thumb",
+  url: url,
+  title: title,
+  isVector: strStartsWith(url, "data:image/svg+xml"),
+  maxW: 340.0,
+  maxH: 320.0,
+  minW: 120.0,
+  minH: 100.0,
+  fallbackW: 240.0,
+  fallbackH: 176.0,
+  compact: false,
+  dimFn: () -> None,
+  failedFn: () -> false,
+  onRetryOpt: None,
+  onPress: onPress,
+  failedLabelFn: () -> "Image failed to load",
+  retryLabelFn: () -> "Retry",
+  tid: "ui-image-thumb",
 }
 
 pub def imageThumbBounds(maxW: Float, maxH: Float, minW: Float, minH: Float, fbW: Float, fbH: Float): ImageThumbSpec -> ImageThumbSpec = sp ->
-    ImageThumbSpec { ..sp, maxW: maxW, maxH: maxH, minW: minW, minH: minH, fallbackW: fbW, fallbackH: fbH }
+  ImageThumbSpec { ..sp, maxW: maxW, maxH: maxH, minW: minW, minH: minH, fallbackW: fbW, fallbackH: fbH }
 pub def imageThumbCompact(flag: Bool): ImageThumbSpec -> ImageThumbSpec = sp -> ImageThumbSpec { ..sp, compact: flag }
 pub def imageThumbVector(flag: Bool): ImageThumbSpec -> ImageThumbSpec = sp -> ImageThumbSpec { ..sp, isVector: flag }
 pub def imageThumbDim(f: () -> Option (Float, Float)): ImageThumbSpec -> ImageThumbSpec = sp -> ImageThumbSpec { ..sp, dimFn: f }
 pub def imageThumbFailed(failedFn: () -> Bool, onRetry: () -> Void): ImageThumbSpec -> ImageThumbSpec = sp ->
-    ImageThumbSpec { ..sp, failedFn: failedFn, onRetryOpt: Some(onRetry) }
+  ImageThumbSpec { ..sp, failedFn: failedFn, onRetryOpt: Some(onRetry) }
 pub def imageThumbErrorLabels(failedLbl: () -> String, retryLbl: () -> String): ImageThumbSpec -> ImageThumbSpec = sp ->
-    ImageThumbSpec { ..sp, failedLabelFn: failedLbl, retryLabelFn: retryLbl }
+  ImageThumbSpec { ..sp, failedLabelFn: failedLbl, retryLabelFn: retryLbl }
 pub def imageThumbTestId(tid: String): ImageThumbSpec -> ImageThumbSpec = sp -> ImageThumbSpec { ..sp, tid: tid }
 
 /// Render an aspect-ratio-aware rounded image thumbnail card.
-pub def imageThumbCardView(sp: ImageThumbSpec): View / {Build, Env} = {
-    let thumbSize = () -> match (sp.dimFn)() {
-        Some((nw, nh)) -> computeThumbAspectSize(nw, nh, sp.maxW, sp.maxH, sp.minW, sp.minH, sp.fallbackW, sp.fallbackH),
-        None -> (sp.fallbackW, sp.fallbackH),
-    };
-    let thumbRadius = if (sp.compact) 10.0 else 12.0;
-    switchView(sp.failedFn, (failed: Bool) ->
-        if (failed) {
-            let padX = if (sp.compact) 12.0 else 16.0;
-            let padY = if (sp.compact) 12.0 else 14.0;
-            let minH = if (sp.compact) 114.0 else 134.0;
-            let btnH = if (sp.compact) 25.0 else 28.0;
-            let nameMaxW = maxFloat(56.0, sp.fallbackW - padX * 2.0);
-            let retryBtn = match sp.onRetryOpt {
-                Some(onRetry) -> row([
-                    icon(iconRefresh()) |> iconSize(10.5) |> ink(T.inkMuted),
-                    text(sp.retryLabelFn) |> maxLines(1) |> size(11.0) |> weight(500) |> ink(T.inkMuted),
-                ])
-                    |> height(btnH)
-                    |> padXY(10.0, 0.0)
-                    |> gap(4.0)
-                    |> alignMid
-                    |> justifyMid
-                    |> bg(T.surface)
-                    |> hoverBg(T.surfaceHover)
-                    |> activeBg(T.surfaceActive)
-                    |> border(1.0, T.line)
-                    |> radius(btnH * 0.5)
-                    |> cursor(CursorPointer)
-                    |> minHitTarget(44.0, 32.0)
-                    |> onClick(onRetry)
-                    |> testId(sp.tid + "-retry"),
-                None -> empty(),
-            };
-            col([
-                icon(iconImage()) |> iconSize(if (sp.compact) 18.0 else 21.0) |> ink(T.inkSubtle) |> opacity(0.75),
-                text(sp.failedLabelFn) |> maxLines(1) |> size(if (sp.compact) 11.5 else 12.5) |> weight(500) |> ink(T.inkMuted),
-                text(sp.title) |> maxWidth(nameMaxW) |> minWidth(0.0) |> maxLines(1) |> size(10.5) |> ink(T.inkSubtle) |> opacity(0.78),
-                row([retryBtn]) |> padTRBL(4.0, 0.0, 0.0, 0.0) |> alignMid |> justifyMid,
-            ])
-                |> width(sp.fallbackW)
-                |> minHeight(minH)
-                |> padXY(padX, padY)
-                |> gap(4.0)
-                |> alignMid
-                |> justifyMid
-                |> bg(T.surfaceSubtle)
-                |> border(1.0, T.lineSubtle)
-                |> radius(thumbRadius)
-                |> clip
-                |> testId(sp.tid + "-error")
-        } else {
-            let ph = when(() -> match (sp.dimFn)() { None -> true, Some(_) -> false }, () ->
-                row([icon(iconImage()) |> iconSize(if (sp.compact) 18.0 else 22.0) |> ink(T.inkSubtle) |> opacity(0.36)])
-                    |> fill |> alignMid |> justifyMid |> pointerEvents(false)
-            );
-            let card0 = stack([
-                ph,
-                image(sp.url) |> imageFit(if (sp.isVector) FitContain else FitCover) |> fill,
-            ])
-                |> width(() -> { let (w, _) = thumbSize(); w })
-                |> height(() -> { let (_, h) = thumbSize(); h })
-                |> bg(T.surfaceSubtle)
-                |> border(1.0, T.lineSubtle)
-                |> radius(thumbRadius)
-                |> clip
-                |> cursor(CursorPointer)
-                |> onClick(sp.onPress);
-            if (strLen(sp.tid) > 0) card0 |> testId(sp.tid) else card0
-        }
-    )
+pub def imageThumbCardView(sp: ImageThumbSpec): View / { Build, Env } = {
+  let thumbSize = () -> match (sp.dimFn)() {
+    Some((nw, nh)) -> computeThumbAspectSize(nw, nh, sp.maxW, sp.maxH, sp.minW, sp.minH, sp.fallbackW, sp.fallbackH),
+    None -> (sp.fallbackW, sp.fallbackH),
+  };
+  let thumbRadius = if (sp.compact) 10.0 else 12.0;
+  switchView(sp.failedFn, (failed: Bool) ->
+    if (failed) {
+      let padX = if (sp.compact) 12.0 else 16.0;
+      let padY = if (sp.compact) 12.0 else 14.0;
+      let minH = if (sp.compact) 114.0 else 134.0;
+      let btnH = if (sp.compact) 25.0 else 28.0;
+      let nameMaxW = maxFloat(56.0, sp.fallbackW - padX * 2.0);
+      let retryBtn = match sp.onRetryOpt {
+        Some(onRetry) -> row([
+          icon(iconRefresh()) |> iconSize(10.5) |> ink(T.inkMuted),
+          text(sp.retryLabelFn) |> maxLines(1) |> size(11.0) |> weight(500) |> ink(T.inkMuted),
+        ])
+          |> height(btnH)
+          |> padXY(10.0, 0.0)
+          |> gap(4.0)
+          |> alignMid
+          |> justifyMid
+          |> bg(T.surface)
+          |> hoverBg(T.surfaceHover)
+          |> activeBg(T.surfaceActive)
+          |> border(1.0, T.line)
+          |> radius(btnH * 0.5)
+          |> cursor(CursorPointer)
+          |> minHitTarget(44.0, 32.0)
+          |> onClick(onRetry)
+          |> testId(sp.tid + "-retry"),
+        None -> empty(),
+      };
+      col([
+        icon(iconImage()) |> iconSize(if (sp.compact) 18.0 else 21.0) |> ink(T.inkSubtle) |> opacity(0.75),
+        text(sp.failedLabelFn) |> maxLines(1) |> size(if (sp.compact) 11.5 else 12.5) |> weight(500) |> ink(T.inkMuted),
+        text(sp.title) |> maxWidth(nameMaxW) |> minWidth(0.0) |> maxLines(1) |> size(10.5) |> ink(T.inkSubtle) |> opacity(0.78),
+        row([retryBtn]) |> padTRBL(4.0, 0.0, 0.0, 0.0) |> alignMid |> justifyMid,
+      ])
+        |> width(sp.fallbackW)
+        |> minHeight(minH)
+        |> padXY(padX, padY)
+        |> gap(4.0)
+        |> alignMid
+        |> justifyMid
+        |> bg(T.surfaceSubtle)
+        |> border(1.0, T.lineSubtle)
+        |> radius(thumbRadius)
+        |> clip
+        |> testId(sp.tid + "-error")
+    } else {
+      let ph = when(() -> match (sp.dimFn)() { None -> true, Some(_) -> false }, () ->
+        row([icon(iconImage()) |> iconSize(if (sp.compact) 18.0 else 22.0) |> ink(T.inkSubtle) |> opacity(0.36)])
+        |> fill |> alignMid |> justifyMid |> pointerEvents(false)
+      );
+      let card0 = stack([
+        ph,
+        image(sp.url) |> imageFit(if (sp.isVector) FitContain else FitCover) |> fill,
+      ])
+        |> width(() -> { let (w, _) = thumbSize(); w })
+        |> height(() -> { let (_, h) = thumbSize(); h })
+        |> bg(T.surfaceSubtle)
+        |> border(1.0, T.lineSubtle)
+        |> radius(thumbRadius)
+        |> clip
+        |> cursor(CursorPointer)
+        |> onClick(sp.onPress);
+      if (strLen(sp.tid) > 0) card0 |> testId(sp.tid) else card0
+    }
+  )
 }
 
 /// Render a responsive 1-up (single image) or 2-up (multi-image) gallery grid wired to `onOpenAt`.
 pub def imageGalleryGridView(
-    items: List LightboxItem,
-    maxW: Float,
-    mobile: Bool,
-    onOpenAt: Int -> Void,
-    tidPrefix: String
-): View / {Build, Env} = {
-    let n = len(items);
-    if (n == 0) empty()
-    else if (n == 1) {
-        match items {
-            Cons(it, _) -> {
-                let sMaxW = minFloat(maxW, if (mobile) 248.0 else 340.0);
-                let sMaxH = if (mobile) 260.0 else 320.0;
-                let sMinW = if (mobile) 104.0 else 120.0;
-                let sMinH = if (mobile) 92.0 else 100.0;
-                let sFbW = if (mobile) 196.0 else 240.0;
-                let sFbH = if (mobile) 148.0 else 176.0;
-                let sp = imageThumbSpec(it.thumbUrl, it.title, () -> onOpenAt(0))
-                    |> imageThumbBounds(sMaxW, sMaxH, sMinW, sMinH, sFbW, sFbH)
-                    |> imageThumbCompact(false)
-                    |> imageThumbTestId(tidPrefix + "-image");
-                imageThumbCardView(sp)
-            },
-            Nil -> empty(),
-        }
-    } else {
-        let tMaxW = minFloat((maxW - 8.0) / 2.0, if (mobile) 152.0 else 200.0);
-        let tMaxH = if (mobile) 148.0 else 176.0;
-        let tMin = if (mobile) 84.0 else 96.0;
-        let tFbW = minFloat(tMaxW, if (mobile) 136.0 else 176.0);
-        let tFbH = if (mobile) 112.0 else 136.0;
-        let idx = cell 0;
-        let rows = buildList(() -> {
-            let pairs = cell (chunkPairs(items));
-            while (match @pairs { Nil -> false, _ -> true }) {
-                match @pairs {
-                    Cons(pair, rest) -> {
-                        pairs <- rest;
-                        let cards = buildList(() -> {
-                            let pc = cell pair;
-                            while (match @pc { Nil -> false, _ -> true }) {
-                                match @pc {
-                                    Cons(it, pr) -> {
-                                        pc <- pr;
-                                        let curI = @idx;
-                                        idx <- curI + 1;
-                                        let sp = imageThumbSpec(it.thumbUrl, it.title, () -> onOpenAt(curI))
-                                            |> imageThumbBounds(tMaxW, tMaxH, tMin, tMin, tFbW, tFbH)
-                                            |> imageThumbCompact(true)
-                                            |> imageThumbTestId(tidPrefix + "-image");
-                                        emit(imageThumbCardView(sp))
-                                    },
-                                    Nil -> (),
-                                }
-                            }
-                        });
-                        emit(row(cards) |> gap(8.0) |> alignEnd)
-                    },
-                    Nil -> (),
-                }
-            }
-        });
-        col(rows) |> maxWidth(maxW) |> gap(8.0) |> alignStart |> testId(tidPrefix + "-grid")
+  items: List LightboxItem,
+  maxW: Float,
+  mobile: Bool,
+  onOpenAt: Int -> Void,
+  tidPrefix: String
+): View / { Build, Env } = {
+  let n = len(items);
+  if (n == 0) empty()
+  else if (n == 1) {
+    match items {
+      Cons(it, _) -> {
+        let sMaxW = minFloat(maxW, if (mobile) 248.0 else 340.0);
+        let sMaxH = if (mobile) 260.0 else 320.0;
+        let sMinW = if (mobile) 104.0 else 120.0;
+        let sMinH = if (mobile) 92.0 else 100.0;
+        let sFbW = if (mobile) 196.0 else 240.0;
+        let sFbH = if (mobile) 148.0 else 176.0;
+        let sp = imageThumbSpec(it.thumbUrl, it.title, () -> onOpenAt(0))
+          |> imageThumbBounds(sMaxW, sMaxH, sMinW, sMinH, sFbW, sFbH)
+          |> imageThumbCompact(false)
+          |> imageThumbTestId(tidPrefix + "-image");
+        imageThumbCardView(sp)
+      },
+      Nil -> empty(),
     }
+  } else {
+    let tMaxW = minFloat((maxW - 8.0) / 2.0, if (mobile) 152.0 else 200.0);
+    let tMaxH = if (mobile) 148.0 else 176.0;
+    let tMin = if (mobile) 84.0 else 96.0;
+    let tFbW = minFloat(tMaxW, if (mobile) 136.0 else 176.0);
+    let tFbH = if (mobile) 112.0 else 136.0;
+    let idx = cell 0;
+    let rows = buildList(() -> {
+      let pairs = cell (chunkPairs(items));
+      while (match @pairs { Nil -> false, _ -> true }) {
+        match @pairs {
+          Cons(pair, rest) -> {
+            pairs <- rest;
+            let cards = buildList(() -> {
+              let pc = cell pair;
+              while (match @pc { Nil -> false, _ -> true }) {
+                match @pc {
+                  Cons(it, pr) -> {
+                    pc <- pr;
+                    let curI = @idx;
+                    idx <- curI + 1;
+                    let sp = imageThumbSpec(it.thumbUrl, it.title, () -> onOpenAt(curI))
+                      |> imageThumbBounds(tMaxW, tMaxH, tMin, tMin, tFbW, tFbH)
+                      |> imageThumbCompact(true)
+                      |> imageThumbTestId(tidPrefix + "-image");
+                    emit(imageThumbCardView(sp))
+                  },
+                  Nil -> (),
+                }
+              }
+            });
+            emit(row(cards) |> gap(8.0) |> alignEnd)
+          },
+          Nil -> (),
+        }
+      }
+    });
+    col(rows) |> maxWidth(maxW) |> gap(8.0) |> alignStart |> testId(tidPrefix + "-grid")
+  }
 }
