@@ -8,9 +8,19 @@ use std.option.{Option, Some, None}
 use std.bytes.{Bytes, bytesNew, bytesPushStr, bytesToString}
 use std.list.listRev
 use std.map.{Map, mapNew, mapGet, mapInsert}
-use std.str.{strTrim, strStartsWith, intToStr}
+use std.hash.hash
+use std.str.{strTrim, strStartsWith, strContains, intToStr}
 use std.control.{(|>), len}
 use carafe.geom.{Rect, CursorPointer, minFloat, maxFloat, absFloat, clampInt}
+use carafe_ui.markdown_table.{
+    CellKind, CellEmpty, CellLabel, ColKind, ColClass, TablePlacement, TableHug, TableSnap, TableBleed, TableScroll,
+    TableCellMetric, TableLayoutResult, SampledRows,
+    tableUniformSampleIndex, tableOpticalSeamBoostInt, tableStageWidthBucket,
+    tableBleedMaxWidthInt, tablePlacementModeInt,
+    isCjkCodepoint, classifyTableCell, isNaTableCell, classifyTableColumn,
+    resolveEffectiveAligns, computeTablePads, sampleUnbiasedRowIndices,
+    equalizeTableSiblings, solveOptimalTableLayout
+}
 use carafe.color.{Color, hex, transparent}
 use carafe.paint.{FitContain}
 use carafe.signal.{signal, get, peek, setEq, effect, bindLive, withOwner, memo, memoEq, getMemo, Memo, (:=)}
@@ -39,7 +49,7 @@ use carafe.dsl.{Build, empty, emptyBox, spacer, col, row, scrollBoxX, text, rich
 use carafe.view.{
     View, withNode, withBuildScope, imageFit,
     fillW, width, height, maxWidth, padXY, padTRBL, gap,
-    alignStart, alignMid, alignStretch, justifyStart, justifyMid, justifyEnd, clip,
+    alignStart, alignMid, alignEnd, alignStretch, justifyStart, justifyMid, justifyEnd, clip,
     bg, hoverBg, activeBg, border, borderTRBL, radius,
     size, lineHeight, weight, fontFamily, mono, tabularNums, emphasisMode, inlineCodeBare, inlineCodeScale, autospace,
     wrap, selectable, textBlockRole, ink, cursor, onClick, onPaint, onPaintCacheable, testId
@@ -175,14 +185,14 @@ pub data MdTableStyle {
     tabularNums: Bool,
 } : Eq
 
-/// Neutral default Markdown table metrics (`tabularNums = true`, real `measureText` column sizing).
+/// Neutral default Markdown table metrics (`tabularNums = true`, elastic `[44, 520]` semantic sizing).
 pub def defaultMdTableStyle(): MdTableStyle = MdTableStyle {
     headerSize: 12.0,
     headerWeight: 600,
     cellSize: 12.5,
     cellPadX: 14.0,
-    minColW: 92.0,
-    maxColW: 300.0,
+    minColW: 44.0,
+    maxColW: 520.0,
     tabularNums: true,
 }
 
@@ -364,8 +374,8 @@ pub def useMdStyleMemo(): Memo MdStyle / Env = {
     memo(() -> mdStyleForTheme(getMemo(thMemo)))
 }
 
-/// Extension slots allowing host applications to render custom blocks (math, mermaid, svg, viz, custom code blocks)
-/// and resolve/handle custom inline links (e.g. interactive inline chips for app-specific URI schemes).
+/// Extension slots allowing host applications to render custom blocks (math, mermaid, svg, viz, custom code blocks),
+/// configure wide-stage table bleed geometry, and resolve/handle custom inline links.
 pub data MdHooks {
     renderCustom: (String, String) -> Bool,
     renderCode: Option ((String, String) -> Void),
@@ -373,6 +383,10 @@ pub data MdHooks {
     onLinkClick: Option (String -> Bool),
     inlineCodeFg: Option (() -> Color),
     resolveMath: Option (String -> List TextSpan),
+    tableProseW: Float,
+    tableBleedMaxW: Float,
+    tableProseInsetL: Float,
+    tableAutoRightAlign: Bool,
 }
 
 /// Default extension hooks (no custom blocks, link resolvers, or math formatters; uses built-in flat code block).
@@ -383,66 +397,69 @@ pub def defaultMdHooks(): MdHooks = MdHooks {
     onLinkClick: None,
     inlineCodeFg: None,
     resolveMath: None,
+    tableProseW: 0.0,
+    tableBleedMaxW: 0.0,
+    tableProseInsetL: 0.0,
+    tableAutoRightAlign: true,
 }
 
 /// Fluent builder: attach a custom fenced/math block renderer to `MdHooks`.
 pub def withCustomBlock(cb: (String, String) -> Bool): MdHooks -> MdHooks = (h: MdHooks) -> MdHooks {
+    ..h,
     renderCustom: cb,
-    renderCode: h.renderCode,
-    resolveLink: h.resolveLink,
-    onLinkClick: h.onLinkClick,
-    inlineCodeFg: h.inlineCodeFg,
-    resolveMath: h.resolveMath,
 }
 
 /// Fluent builder: attach a custom code block renderer to `MdHooks`.
 pub def withCodeBlock(cb: (String, String) -> Void): MdHooks -> MdHooks = (h: MdHooks) -> MdHooks {
-    renderCustom: h.renderCustom,
+    ..h,
     renderCode: Some(cb),
-    resolveLink: h.resolveLink,
-    onLinkClick: h.onLinkClick,
-    inlineCodeFg: h.inlineCodeFg,
-    resolveMath: h.resolveMath,
 }
 
 /// Fluent builder: attach a reactive inline link resolver `(label, url) -> Option TextSpan` (e.g. `SpanChip`).
 pub def withLinkResolver(cb: (String, String) -> Option TextSpan): MdHooks -> MdHooks = (h: MdHooks) -> MdHooks {
-    renderCustom: h.renderCustom,
-    renderCode: h.renderCode,
+    ..h,
     resolveLink: Some(cb),
-    onLinkClick: h.onLinkClick,
-    inlineCodeFg: h.inlineCodeFg,
-    resolveMath: h.resolveMath,
 }
 
 /// Fluent builder: attach an inline link/chip click handler `url -> handled` to `MdHooks`.
 pub def withLinkClick(cb: String -> Bool): MdHooks -> MdHooks = (h: MdHooks) -> MdHooks {
-    renderCustom: h.renderCustom,
-    renderCode: h.renderCode,
-    resolveLink: h.resolveLink,
+    ..h,
     onLinkClick: Some(cb),
-    inlineCodeFg: h.inlineCodeFg,
-    resolveMath: h.resolveMath,
 }
 
 /// Fluent builder: override inline `SpanCode` foreground ink color reactively with theme changes.
 pub def withInlineCodeFg(cb: () -> Color): MdHooks -> MdHooks = (h: MdHooks) -> MdHooks {
-    renderCustom: h.renderCustom,
-    renderCode: h.renderCode,
-    resolveLink: h.resolveLink,
-    onLinkClick: h.onLinkClick,
+    ..h,
     inlineCodeFg: Some(cb),
-    resolveMath: h.resolveMath,
 }
 
 /// Fluent builder: attach an inline math formatter `latex -> List TextSpan` for `Inline.Math` nodes.
 pub def withInlineMath(cb: String -> List TextSpan): MdHooks -> MdHooks = (h: MdHooks) -> MdHooks {
-    renderCustom: h.renderCustom,
-    renderCode: h.renderCode,
-    resolveLink: h.resolveLink,
-    onLinkClick: h.onLinkClick,
-    inlineCodeFg: h.inlineCodeFg,
+    ..h,
     resolveMath: Some(cb),
+}
+
+/// Fluent builder: configure reading column width (`proseW`) and maximum symmetric bleed stage width (`bleedMaxW`).
+pub def withTableStage(proseW: Float, bleedMaxW: Float): MdHooks -> MdHooks = (h: MdHooks) -> MdHooks {
+    ..h,
+    tableProseW: proseW,
+    tableBleedMaxW: bleedMaxW,
+    tableProseInsetL: 0.0,
+}
+
+/// Fluent builder: configure reading column width (`proseW`), symmetric bleed stage width (`bleedMaxW`),
+/// and a left prose inset (e.g. desktop avatar gutter `32px`) applied to non-bleeding blocks.
+pub def withTableStageInset(proseW: Float, bleedMaxW: Float, proseInsetL: Float): MdHooks -> MdHooks = (h: MdHooks) -> MdHooks {
+    ..h,
+    tableProseW: proseW,
+    tableBleedMaxW: bleedMaxW,
+    tableProseInsetL: proseInsetL,
+}
+
+/// Fluent builder: toggle automatic right-alignment of unspecified numeric columns (`true` by default).
+pub def withTableAutoRightAlign(enabled: Bool): MdHooks -> MdHooks = (h: MdHooks) -> MdHooks {
+    ..h,
+    tableAutoRightAlign: enabled,
 }
 
 // ============================================================================
@@ -593,7 +610,7 @@ pub def parseMarkdownInline(raw: String): List TextSpan =
 def effectiveMdLineHeightRatio(s: MdStyle): Float =
     if (s.lineHeight > 0.0) s.lineHeight else defaultLineHeightRatio()
 
-def applyMdRichStyle(
+def applyMdRichStyleEx(
     v: View,
     styleFn: () -> MdStyle,
     linkClick: Option (String -> Bool),
@@ -602,13 +619,15 @@ def applyMdRichStyle(
     fontSize: Float,
     fontWeight: Int,
     role: TextBlockRole,
-    tabular: Bool
+    tabular: Bool,
+    stretchW: Bool,
+    fitMaxW: Float
 ): View = {
     let initS = styleFn();
     let initFam = if (tabular) fontFamilyWithTabular(initS.fontFamily) else initS.fontFamily;
     let initLh = if (initS.lineHeight > 0.0) initS.lineHeight else 0.0;
-    let styled = v
-        |> fillW
+    let sizedV = if (stretchW) v |> fillW else if (fitMaxW > 0.0) v |> maxWidth(fitMaxW) else v;
+    let styled = sizedV
         |> size(fontSize)
         |> weight(fontWeight)
         |> fontFamily(initFam)
@@ -663,6 +682,19 @@ def applyMdRichStyle(
     })
 }
 
+def applyMdRichStyle(
+    v: View,
+    styleFn: () -> MdStyle,
+    linkClick: Option (String -> Bool),
+    inlineCodeFg: Option (() -> Color),
+    muted: Bool,
+    fontSize: Float,
+    fontWeight: Int,
+    role: TextBlockRole,
+    tabular: Bool
+): View =
+    applyMdRichStyleEx(v, styleFn, linkClick, inlineCodeFg, muted, fontSize, fontWeight, role, tabular, true, 0.0)
+
 def mdRichText(
     spans: List TextSpan,
     styleFn: () -> MdStyle,
@@ -689,7 +721,7 @@ def mdRichTextLive(
 ): View / Build =
     applyMdRichStyle(richText(spansFn), styleFn, linkClick, inlineCodeFg, muted, fontSize, fontWeight, role, tabular)
 
-def mdInlinesBlockEx(
+def mdInlinesBlockSized(
     inlines: List Inline,
     styleFn: () -> MdStyle,
     hooks: MdHooks,
@@ -697,14 +729,17 @@ def mdInlinesBlockEx(
     fontSize: Float,
     fontWeight: Int,
     role: TextBlockRole,
-    tabular: Bool
+    tabular: Bool,
+    stretchW: Bool,
+    fitMaxW: Float
 ): View / Build = match inlines {
     Cons(Text(txt), Nil) -> {
         let initS = styleFn();
         let initFam = if (tabular) fontFamilyWithTabular(initS.fontFamily) else initS.fontFamily;
         let initLh = if (initS.lineHeight > 0.0) initS.lineHeight else 0.0;
-        let tv = mdSelectableText(txt)
-            |> fillW
+        let baseTv = mdSelectableText(txt);
+        let sizedTv = if (stretchW) baseTv |> fillW else if (fitMaxW > 0.0) baseTv |> maxWidth(fitMaxW) else baseTv;
+        let tv = sizedTv
             |> size(fontSize)
             |> weight(fontWeight)
             |> fontFamily(initFam)
@@ -744,18 +779,30 @@ def mdInlinesBlockEx(
             None -> false,
         };
         if (useLive) {
-            mdRichTextLive(
-                () -> inlinesToSpansWithHooks(inlines, hooks),
-                styleFn, hooks.onLinkClick, hooks.inlineCodeFg, muted, fontSize, fontWeight, role, tabular
+            applyMdRichStyleEx(
+                richText(() -> inlinesToSpansWithHooks(inlines, hooks)),
+                styleFn, hooks.onLinkClick, hooks.inlineCodeFg, muted, fontSize, fontWeight, role, tabular, stretchW, fitMaxW
             )
         } else {
-            mdRichText(
-                inlinesToSpansWithHooks(inlines, hooks),
-                styleFn, hooks.onLinkClick, hooks.inlineCodeFg, muted, fontSize, fontWeight, role, tabular
+            applyMdRichStyleEx(
+                richText(inlinesToSpansWithHooks(inlines, hooks)),
+                styleFn, hooks.onLinkClick, hooks.inlineCodeFg, muted, fontSize, fontWeight, role, tabular, stretchW, fitMaxW
             )
         }
     },
 }
+
+def mdInlinesBlockEx(
+    inlines: List Inline,
+    styleFn: () -> MdStyle,
+    hooks: MdHooks,
+    muted: Bool,
+    fontSize: Float,
+    fontWeight: Int,
+    role: TextBlockRole,
+    tabular: Bool
+): View / Build =
+    mdInlinesBlockSized(inlines, styleFn, hooks, muted, fontSize, fontWeight, role, tabular, true, 0.0)
 
 def mdInlinesBlock(
     inlines: List Inline,
@@ -953,15 +1000,144 @@ def applyCellAlign(v: View, al: Align): View = match al {
     AlignLeft -> v |> justifyStart,
 }
 
+def inlinesIsSingleCodeSpan(inlines: List Inline): Bool = match inlines {
+    Cons(Code(_), Nil) -> true,
+    _ -> false,
+}
+
+def mdTableLayoutCache: Map String TableLayoutResult = mapNew()
+def mdTableLayoutCacheCount: Cell Int = cell 0
+
+def alignTagInt(a: Align): Int = match a {
+    AlignLeft -> 0,
+    AlignCenter -> 1,
+    AlignRight -> 2,
+}
+
+def fontFamTagInt(f: FontFamily): Int = match f {
+    FontSans -> 0,
+    FontMono -> 1,
+    FontProse -> 2,
+    FontSansTabular -> 3,
+    FontProseTabular -> 4,
+    _ -> 5,
+}
+
+def buildMdTableCacheKey(
+    headers: List (List Inline),
+    aligns: List Align,
+    rows: List (List (List Inline)),
+    s: MdStyle,
+    proseWi: Int,
+    stageWi: Int,
+    autoRight: Bool
+): String = {
+    let ts = s.tableStyle;
+    let b = bytesNew();
+    bytesPushStr(b, intToStr(proseWi));
+    bytesPushStr(b, ":");
+    bytesPushStr(b, intToStr(stageWi));
+    bytesPushStr(b, ":");
+    bytesPushStr(b, intToStr(fontFamTagInt(s.fontFamily)));
+    bytesPushStr(b, ":");
+    bytesPushStr(b, intToStr(floatToInt(ts.headerSize * 10.0)));
+    bytesPushStr(b, ":");
+    bytesPushStr(b, intToStr(ts.headerWeight));
+    bytesPushStr(b, ":");
+    bytesPushStr(b, intToStr(floatToInt(ts.cellSize * 10.0)));
+    bytesPushStr(b, ":");
+    bytesPushStr(b, intToStr(floatToInt(ts.cellPadX * 10.0)));
+    bytesPushStr(b, ":");
+    bytesPushStr(b, intToStr(floatToInt(ts.minColW)));
+    bytesPushStr(b, ":");
+    bytesPushStr(b, intToStr(floatToInt(ts.maxColW)));
+    bytesPushStr(b, ":");
+    bytesPushStr(b, if (ts.tabularNums) "1" else "0");
+    bytesPushStr(b, if (autoRight) "1" else "0");
+    bytesPushStr(b, if (s.inlineCodeBare) "1" else "0");
+    bytesPushStr(b, "|");
+    let hc = cell headers;
+    while (match @hc { Nil -> false, _ -> true }) {
+        match @hc {
+            Cons(h, hr) -> {
+                hc <- hr;
+                bytesPushStr(b, inlinesPlainText(h));
+                bytesPushStr(b, "\t")
+            },
+            Nil -> (),
+        }
+    };
+    let ac = cell aligns;
+    while (match @ac { Nil -> false, _ -> true }) {
+        match @ac {
+            Cons(a, ar) -> {
+                ac <- ar;
+                bytesPushStr(b, intToStr(alignTagInt(a)))
+            },
+            Nil -> (),
+        }
+    };
+    let rCount = len(rows);
+    bytesPushStr(b, "#");
+    bytesPushStr(b, intToStr(rCount));
+    // Hash up to 16 evenly spaced rows + first/last for fast, collision-resistant cache key
+    let rArr = arrayNew(rCount, Nil);
+    let rc = cell rows;
+    let ri = cell 0;
+    while (@ri < rCount && match @rc { Nil -> false, _ -> true }) {
+        match @rc {
+            Cons(r, rr) -> {
+                rc <- rr;
+                arraySet(rArr, @ri, r);
+                ri <- @ri + 1
+            },
+            Nil -> (),
+        }
+    };
+    let step = if (rCount > 16) rCount / 16 else 1;
+    let si = cell 0;
+    while (@si < rCount) {
+        bytesPushStr(b, "\n");
+        let cc = cell arrayGet(rArr, @si);
+        while (match @cc { Nil -> false, _ -> true }) {
+            match @cc {
+                Cons(cIn, cr) -> {
+                    cc <- cr;
+                    bytesPushStr(b, inlinesPlainText(cIn));
+                    bytesPushStr(b, "\t")
+                },
+                Nil -> (),
+            }
+        };
+        si <- @si + step
+    };
+    if (rCount > 1 && (@si - step) != rCount - 1) {
+        bytesPushStr(b, "\n");
+        let cc = cell arrayGet(rArr, rCount - 1);
+        while (match @cc { Nil -> false, _ -> true }) {
+            match @cc {
+                Cons(cIn, cr) -> {
+                    cc <- cr;
+                    bytesPushStr(b, inlinesPlainText(cIn));
+                    bytesPushStr(b, "\t")
+                },
+                Nil -> (),
+            }
+        }
+    };
+    intToStr(hash(bytesToString(b))) + ":" + intToStr(rCount) + ":" + intToStr(proseWi) + ":" + intToStr(stageWi)
+}
+
 def renderMdTable(
     headers: List (List Inline),
     aligns: List Align,
     rows: List (List (List Inline)),
+    depth: Int,
     styleFn: () -> MdStyle,
     hooks: MdHooks
-): View / Build = {
+): (View, Bool) / Build = {
     let colCount = len(headers);
-    if (colCount <= 0) empty()
+    if (colCount <= 0) (empty(), false)
     else {
         let s = styleFn();
         let ts = s.tableStyle;
@@ -969,106 +1145,166 @@ def renderMdTable(
         let tabFam = if (ts.tabularNums) fontFamilyWithTabular(s.fontFamily) else s.fontFamily;
         let hdrFont = FontSpec { family: tabFam, size: ts.headerSize, weight: ts.headerWeight, letterSpacing: 0.0 };
         let cellFont = FontSpec { family: tabFam, size: ts.cellSize, weight: 400, letterSpacing: 0.0 };
-        let cellChromeW = ts.cellPadX * 2.0 + 4.0;
-        // Precompute column widths via real `measureText` sampling in a single O(R * C) pass
-        let colRawW = arrayNew(colCount, 0.0);
-        let colAligns = arrayNew(colCount, AlignLeft);
-        let hc0 = cell headers;
-        let ac0 = cell aligns;
-        let ci0 = cell 0;
-        while (@ci0 < colCount) {
-            match @hc0 {
-                Cons(hIn, hRest) -> {
-                    hc0 <- hRest;
-                    let hw = measureMdInlinesCellWidth(
-                        measurer, hIn, hooks, hdrFont, s.emphasisMode, s.inlineCodeBare, s.inlineCodeScale, ts.tabularNums
-                    );
-                    arraySet(colRawW, @ci0, hw)
-                },
-                Nil -> (),
-            };
-            match @ac0 {
-                Cons(a, aRest) -> {
-                    ac0 <- aRest;
-                    arraySet(colAligns, @ci0, a)
-                },
-                Nil -> (),
-            };
-            ci0 <- @ci0 + 1
-        };
-        let minW = if (ts.minColW > 0.0) ts.minColW else 92.0;
-        let maxW = if (ts.maxColW >= minW) ts.maxColW else maxFloat(minW, 300.0);
-        let maxRawNeeded = maxFloat(0.0, maxW - cellChromeW);
-        let rc0 = cell rows;
-        let sampledRows = cell 0;
-        let allSaturated = cell false;
-        while (@sampledRows < 48 && !(@allSaturated) && match @rc0 { Nil -> false, _ -> true }) {
-            match @rc0 {
-                Cons(rCells, rr) -> {
-                    rc0 <- rr;
-                    sampledRows <- @sampledRows + 1;
-                    let cc = cell rCells;
-                    let cIdx = cell 0;
-                    let satCount = cell 0;
-                    while (@cIdx < colCount) {
-                        let curMax = arrayGet(colRawW, @cIdx);
-                        let cellInOpt = match @cc {
-                            Cons(cellIn, cRest) -> { cc <- cRest; Some(cellIn) },
-                            Nil -> None,
-                        };
-                        if (curMax >= maxRawNeeded) {
-                            satCount <- @satCount + 1
-                        } else {
-                            match cellInOpt {
-                                Some(cellIn) -> {
-                                    let cw = measureMdInlinesCellWidth(
-                                        measurer, cellIn, hooks, cellFont, s.emphasisMode, s.inlineCodeBare, s.inlineCodeScale, ts.tabularNums
-                                    );
-                                    if (cw > curMax) {
-                                        arraySet(colRawW, @cIdx, cw);
-                                        if (cw >= maxRawNeeded) { satCount <- @satCount + 1 }
-                                    }
-                                },
-                                None -> (),
-                            }
-                        };
-                        cIdx <- @cIdx + 1
+
+        let proseW = if (hooks.tableProseW > 0.0) hooks.tableProseW else 0.0;
+        let rawStageMaxW = if (depth == 0 && hooks.tableBleedMaxW > proseW) hooks.tableBleedMaxW else proseW;
+        let proseWi = floatToInt(maxFloat(0.0, proseW));
+        let stageWi = if (rawStageMaxW > proseW) tableStageWidthBucket(floatToInt(rawStageMaxW), 44) else proseWi;
+        let effStageMaxW = if (stageWi > proseWi) intToFloat(stageWi) else proseW;
+
+        let cacheKey = buildMdTableCacheKey(headers, aligns, rows, s, proseWi, stageWi, hooks.tableAutoRightAlign);
+        let layout = match mapGet(mdTableLayoutCache, cacheKey) {
+            Some(cached) if (arrayLen(cached.colWidths) == colCount) -> cached,
+            _ -> {
+                // Convert rows into arrays once for unbiased sampling
+                let totalRows = len(rows);
+                let emptyRowArr: MutArray (List Inline) = arrayNew(0, Nil);
+                let rowInlinesArr = arrayNew(totalRows, emptyRowArr);
+                let emptyIntArr: MutArray Int = arrayNew(0, 0);
+                let rowByteLens = arrayNew(totalRows, emptyIntArr);
+
+                let rc0 = cell rows;
+                let ri0 = cell 0;
+                while (@ri0 < totalRows && match @rc0 { Nil -> false, _ -> true }) {
+                    match @rc0 {
+                        Cons(rCells, rr) -> {
+                            rc0 <- rr;
+                            let rIn = arrayNew(colCount, Nil);
+                            let rBl = arrayNew(colCount, 0);
+                            let cc = cell rCells;
+                            let ci = cell 0;
+                            while (@ci < colCount && match @cc { Nil -> false, _ -> true }) {
+                                match @cc {
+                                    Cons(cIn, cr) -> {
+                                        cc <- cr;
+                                        arraySet(rIn, @ci, cIn);
+                                        arraySet(rBl, @ci, strLen(inlinesPlainText(cIn)));
+                                        ci <- @ci + 1
+                                    },
+                                    Nil -> (),
+                                }
+                            };
+                            arraySet(rowInlinesArr, @ri0, rIn);
+                            arraySet(rowByteLens, @ri0, rBl);
+                            ri0 <- @ri0 + 1
+                        },
+                        Nil -> (),
+                    }
+                };
+
+                let sampled = sampleUnbiasedRowIndices(rowByteLens, colCount);
+                let evalN = arrayLen(sampled.indices);
+
+                let dummyCell = TableCellMetric {
+                    text: "", exactNat: 0.0, kind: CellEmpty, isSingleCode: false, hasParenBreak: false, isNa: true,
+                };
+                let headMetrics = arrayNew(colCount, dummyCell);
+                let rawAlignsArr = arrayNew(colCount, AlignLeft);
+                let hc0 = cell headers;
+                let ac0 = cell aligns;
+                let ci0 = cell 0;
+                while (@ci0 < colCount) {
+                    match @hc0 {
+                        Cons(hIn, hRest) -> {
+                            hc0 <- hRest;
+                            let hTxt = strTrim(inlinesPlainText(hIn));
+                            let hw = measureMdInlinesCellWidth(
+                                measurer, hIn, hooks, hdrFont, s.emphasisMode, s.inlineCodeBare, s.inlineCodeScale, ts.tabularNums
+                            );
+                            arraySet(headMetrics, @ci0, TableCellMetric {
+                                text: hTxt,
+                                exactNat: hw,
+                                kind: CellLabel,
+                                isSingleCode: inlinesIsSingleCodeSpan(hIn),
+                                hasParenBreak: strContains(hTxt, " ("),
+                                isNa: false,
+                            })
+                        },
+                        Nil -> (),
                     };
-                    if (@satCount >= colCount) { allSaturated <- true }
-                },
-                Nil -> (),
-            }
+                    match @ac0 {
+                        Cons(a, aRest) -> {
+                            ac0 <- aRest;
+                            arraySet(rawAlignsArr, @ci0, a)
+                        },
+                        Nil -> (),
+                    };
+                    ci0 <- @ci0 + 1
+                };
+
+                let emptyMetricRow = arrayNew(0, dummyCell);
+                let rowMetrics = arrayNew(evalN, emptyMetricRow);
+                let ei = cell 0;
+                while (@ei < evalN) {
+                    let origR = arrayGet(sampled.indices, @ei);
+                    let srcRow = arrayGet(rowInlinesArr, origR);
+                    let mRow = arrayNew(colCount, dummyCell);
+                    let ci = cell 0;
+                    while (@ci < colCount) {
+                        let cIn = arrayGet(srcRow, @ci);
+                        let cTxt = strTrim(inlinesPlainText(cIn));
+                        let cw = measureMdInlinesCellWidth(
+                            measurer, cIn, hooks, cellFont, s.emphasisMode, s.inlineCodeBare, s.inlineCodeScale, ts.tabularNums
+                        );
+                        arraySet(mRow, @ci, TableCellMetric {
+                            text: cTxt,
+                            exactNat: cw,
+                            kind: classifyTableCell(cIn),
+                            isSingleCode: inlinesIsSingleCodeSpan(cIn),
+                            hasParenBreak: strContains(cTxt, " ("),
+                            isNa: isNaTableCell(cIn),
+                        });
+                        ci <- @ci + 1
+                    };
+                    arraySet(rowMetrics, @ei, mRow);
+                    ei <- @ei + 1
+                };
+
+                let minFloor = if (ts.minColW > 0.0) minFloat(ts.minColW, 64.0) else 44.0;
+                let proseCap = if (ts.maxColW >= 240.0) maxFloat(ts.maxColW, 480.0) else 520.0;
+                let solved = solveOptimalTableLayout(
+                    headMetrics,
+                    rowMetrics,
+                    sampled.isUniform,
+                    rawAlignsArr,
+                    proseW,
+                    effStageMaxW,
+                    ts.cellPadX,
+                    minFloor,
+                    proseCap,
+                    hooks.tableAutoRightAlign
+                );
+                if (@mdTableLayoutCacheCount < 128) {
+                    mapInsert(mdTableLayoutCache, cacheKey, solved);
+                    mdTableLayoutCacheCount <- @mdTableLayoutCacheCount + 1
+                };
+                solved
+            },
         };
-        let colWidths = arrayNew(colCount, minW);
-        let totalW = cell 0.0;
-        let wIdx = cell 0;
-        while (@wIdx < colCount) {
-            let px = arrayGet(colRawW, @wIdx) + cellChromeW;
-            let clampedW = if (px < minW) minW else if (px > maxW) maxW else px;
-            arraySet(colWidths, @wIdx, clampedW);
-            totalW <- @totalW + clampedW;
-            wIdx <- @wIdx + 1
-        };
-        let frameMaxW = if (@totalW > 120.0) @totalW + 2.0 else 122.0;
+
         let headerCells = buildList(() -> {
             let hc = cell headers;
             let idx = cell 0;
             while (@idx < colCount) {
                 let cIdx = @idx;
-                let colW = arrayGet(colWidths, cIdx);
+                let colW = arrayGet(layout.colWidths, cIdx);
+                let pL = arrayGet(layout.padL, cIdx);
+                let pR = arrayGet(layout.padR, cIdx);
+                let innerMaxW = maxFloat(16.0, colW - pL - pR);
                 let hInlines = match @hc {
                     Cons(h, hr) -> { hc <- hr; h },
                     Nil -> Nil,
                 };
-                let al = arrayGet(colAligns, cIdx);
+                let al = arrayGet(layout.aligns, cIdx);
+                let stretchChild = al == AlignLeft;
                 idx <- cIdx + 1;
                 let cellRole = RoleTableCell { isHeader: true, rowIdx: 0, colIdx: cIdx };
                 let cellV = row([
-                    mdInlinesBlockEx(hInlines, styleFn, hooks, true, ts.headerSize, ts.headerWeight, cellRole, ts.tabularNums),
+                    mdInlinesBlockSized(hInlines, styleFn, hooks, true, ts.headerSize, ts.headerWeight, cellRole, ts.tabularNums, stretchChild, innerMaxW),
                 ])
                     |> width(colW)
-                    |> padTRBL(10.0, ts.cellPadX, 10.0, ts.cellPadX)
-                    |> alignMid;
+                    |> padTRBL(10.0, pR, 10.0, pL)
+                    |> alignEnd;
                 emit(applyCellAlign(cellV, al))
             }
         });
@@ -1091,19 +1327,23 @@ def renderMdTable(
                             let idx = cell 0;
                             while (@idx < colCount) {
                                 let cIdx = @idx;
-                                let colW = arrayGet(colWidths, cIdx);
+                                let colW = arrayGet(layout.colWidths, cIdx);
+                                let pL = arrayGet(layout.padL, cIdx);
+                                let pR = arrayGet(layout.padR, cIdx);
+                                let innerMaxW = maxFloat(16.0, colW - pL - pR);
                                 let cellInlines = match @cc {
                                     Cons(cIn, cRest) -> { cc <- cRest; cIn },
                                     Nil -> Nil,
                                 };
-                                let al = arrayGet(colAligns, cIdx);
+                                let al = arrayGet(layout.aligns, cIdx);
+                                let stretchChild = al == AlignLeft;
                                 idx <- cIdx + 1;
                                 let cellRole = RoleTableCell { isHeader: false, rowIdx: rowNum + 1, colIdx: cIdx };
                                 let cellV = row([
-                                    mdInlinesBlockEx(cellInlines, styleFn, hooks, false, ts.cellSize, 400, cellRole, ts.tabularNums),
+                                    mdInlinesBlockSized(cellInlines, styleFn, hooks, false, ts.cellSize, 400, cellRole, ts.tabularNums, stretchChild, innerMaxW),
                                 ])
                                     |> width(colW)
-                                    |> padTRBL(9.5, ts.cellPadX, 9.5, ts.cellPadX)
+                                    |> padTRBL(9.5, pR, 9.5, pL)
                                     |> alignStart;
                                 emit(applyCellAlign(cellV, al))
                             }
@@ -1118,15 +1358,20 @@ def renderMdTable(
                 }
             }
         });
-        col([
+        let frameMaxW = if (layout.cardW > 44.0) layout.cardW + 2.0 else 46.0;
+        let innerTableW = maxFloat(44.0, layout.totalW);
+        let bleeds = depth == 0 && hooks.tableProseW > 0.0 && hooks.tableBleedMaxW > hooks.tableProseW + 1.0
+            && (layout.placement == TableBleed || layout.cardW > hooks.tableProseW + 0.5);
+        let cardV = col([
             scrollBoxX([
-                col(Cons(headerRow, bodyRows)) |> alignStretch,
+                col(Cons(headerRow, bodyRows)) |> width(innerTableW) |> alignStretch,
             ]) |> fillW,
         ])
             |> fillW
             |> maxWidth(frameMaxW)
             |> alignStretch
-            |> testId("md-table")
+            |> testId("md-table");
+        (cardV, bleeds)
     }
 }
 
@@ -1310,6 +1555,20 @@ def renderMdBlockList(
     let bodySz = initS.bodySize;
     let m = initS.margins;
     let hs = initS.headingScale;
+    let hasBleedStage = depth == 0 && hooks.tableProseW > 0.0 && hooks.tableBleedMaxW > hooks.tableProseW + 1.0;
+    let proseOuterW = hooks.tableProseW + hooks.tableProseInsetL;
+    let wrapProseStage = (v: View, alignLeft: Bool) ->
+        if (hasBleedStage) {
+            let box0 = col([v])
+                |> fillW
+                |> maxWidth(proseOuterW)
+                |> padTRBL(0.0, 0.0, 0.0, hooks.tableProseInsetL);
+            if (alignLeft) box0 |> alignStart else box0 |> alignStretch
+        } else if (alignLeft) {
+            col([v]) |> fillW |> alignStart
+        } else {
+            v
+        };
     buildList(() -> {
         let cur = cell blocks;
         let blkIdx = cell 0;
@@ -1333,12 +1592,13 @@ def renderMdBlockList(
                             let (fs, fw) = headingMetrics(hs, bodySz, level);
                             let topPad = if (depth == 0 || isFirst) 0.0 else maxFloat(0.0, m.headingTop - m.quoteBlockGap);
                             let botPad = if (depth == 0) 0.0 else 1.0;
-                            col([
+                            let hV = col([
                                 mdInlinesBlock(inlines, styleFn, hooks, mutedBody || level >= 6, fs, fw, RoleHeading(level)),
                             ])
                                 |> fillW
                                 |> padTRBL(topPad, 0.0, botPad, 0.0)
-                                |> alignStretch
+                                |> alignStretch;
+                            wrapProseStage(hV, false)
                         },
                         Paragraph(inlines) -> {
                             let pRole = if (isFirst) {
@@ -1351,25 +1611,30 @@ def renderMdBlockList(
                             } else {
                                 RoleParagraph
                             };
-                            mdInlinesBlock(inlines, styleFn, hooks, mutedBody, if (mutedBody && depth == 0) bodySz - 0.5 else bodySz, 400, pRole)
+                            wrapProseStage(
+                                mdInlinesBlock(inlines, styleFn, hooks, mutedBody, if (mutedBody && depth == 0) bodySz - 0.5 else bodySz, 400, pRole),
+                                false
+                            )
                         },
                         Rule -> {
-                            row([
+                            let rV = row([
                                 emptyBox()
                                     |> fillW
                                     |> height(1.0)
                                     |> bg(() -> styleFn().ruleColor),
-                            ]) |> fillW |> padXY(0.0, if (depth == 0) 0.0 else 4.0) |> testId("md-rule")
+                            ]) |> fillW |> padXY(0.0, if (depth == 0) 0.0 else 4.0) |> testId("md-rule");
+                            wrapProseStage(rV, false)
                         },
                         Quote(innerBlocks) -> {
-                            col(renderMdBlockList(innerBlocks, styleFn, hooks, depth + 1, true, None, quoteDepth + 1))
+                            let qV = col(renderMdBlockList(innerBlocks, styleFn, hooks, depth + 1, true, None, quoteDepth + 1))
                                 |> fillW
                                 |> gap(m.quoteBlockGap)
                                 |> padTRBL(2.0, 0.0, 2.0, 12.0)
                                 |> bg(() -> styleFn().quoteBg)
                                 |> borderTRBL(0.0, 0.0, 0.0, 2.0, () -> styleFn().quoteLine)
                                 |> alignStretch
-                                |> testId("md-quote")
+                                |> testId("md-quote");
+                            wrapProseStage(qV, false)
                         },
                         Callout { kind, title, blocks: innerBlocks } -> {
                             let titleV = mdSelectableText(title)
@@ -1387,7 +1652,7 @@ def renderMdBlockList(
                             } else {
                                 [titleV]
                             };
-                            col(children)
+                            let cV = col(children)
                                 |> fillW
                                 |> gap(5.0)
                                 |> padTRBL(9.0, 14.0, 9.0, 14.0)
@@ -1401,31 +1666,37 @@ def renderMdBlockList(
                                 })
                                 |> radius(4.0)
                                 |> alignStretch
-                                |> testId("md-callout")
+                                |> testId("md-callout");
+                            wrapProseStage(cV, false)
                         },
                         ListBlock { ordered, start, items } -> {
-                            renderMdList(ordered, start, items, depth, styleFn, hooks, mutedBody)
+                            wrapProseStage(renderMdList(ordered, start, items, depth, styleFn, hooks, mutedBody), false)
                         },
                         Table { headers, aligns, rows } -> {
-                            renderMdTable(headers, aligns, rows, styleFn, hooks)
+                            let (tv, bleeds) = renderMdTable(headers, aligns, rows, depth, styleFn, hooks);
+                            if (bleeds) tv else wrapProseStage(tv, true)
                         },
-                        CodeBlock { info: _, lang, code } -> match hooks.renderCode {
-                            Some(customCodeFn) -> {
-                                let (hv, _) = runLegacyHookHost(() -> { customCodeFn(lang, code); true });
-                                hv
-                            },
-                            None -> defaultFlatCodeBlock(lang, code, styleFn),
+                        CodeBlock { info: _, lang, code } -> {
+                            let cbV = match hooks.renderCode {
+                                Some(customCodeFn) -> {
+                                    let (hv, _) = runLegacyHookHost(() -> { customCodeFn(lang, code); true });
+                                    hv
+                                },
+                                None -> defaultFlatCodeBlock(lang, code, styleFn),
+                            };
+                            wrapProseStage(cbV, false)
                         },
                         Custom { kind, payload } -> {
                             let (hv, handled) = runLegacyHookHost(() -> (hooks.renderCustom)(kind, payload));
-                            if (handled) hv
+                            let cuV = if (handled) hv
                             else match hooks.renderCode {
                                 Some(customCodeFn) -> {
                                     let (cv, _) = runLegacyHookHost(() -> { customCodeFn(kind, payload); true });
                                     cv
                                 },
                                 None -> defaultFlatCodeBlock(kind, payload, styleFn),
-                            }
+                            };
+                            wrapProseStage(cuV, false)
                         },
                     };
                     emit(bv)
@@ -1452,12 +1723,13 @@ pub def renderMarkdownBlocks(
                 styleFn()
             });
             let sharedStyleFn = () -> getMemo(styleMemo);
-            let _ = carafe.dsl.runBuildViewAndAttach(host.tree, host.id, own, false, false, () ->
-                col(renderMdBlockList(blocks, sharedStyleFn, hooks, 0, false, None, 0))
+            let hasBleedStage = hooks.tableProseW > 0.0 && hooks.tableBleedMaxW > hooks.tableProseW + 1.0;
+            let _ = carafe.dsl.runBuildViewAndAttach(host.tree, host.id, own, false, false, () -> {
+                let rootCol = col(renderMdBlockList(blocks, sharedStyleFn, hooks, 0, false, None, 0))
                     |> fillW
-                    |> gap(0.0)
-                    |> alignStretch
-            );
+                    |> gap(0.0);
+                if (hasBleedStage) rootCol |> alignMid else rootCol |> alignStretch
+            });
             ()
         });
         ()
@@ -1747,6 +2019,10 @@ pub data MdRichExtensions {
     maxDiagramW: Float,
     maxDiagramH: Float,
     maxSvgH: Float,
+    tableProseW: Float,
+    tableBleedMaxW: Float,
+    tableProseInsetL: Float,
+    tableAutoRightAlign: Bool,
     sourceLabelFn: () -> String,
     visualLabelFn: () -> String,
     expandLabelFn: () -> String,
@@ -1770,6 +2046,10 @@ pub def defaultMdRichExtensions(): MdRichExtensions = MdRichExtensions {
     maxDiagramW: 640.0,
     maxDiagramH: 420.0,
     maxSvgH: 400.0,
+    tableProseW: 0.0,
+    tableBleedMaxW: 0.0,
+    tableProseInsetL: 0.0,
+    tableAutoRightAlign: true,
     sourceLabelFn: () -> "Source",
     visualLabelFn: () -> "Visual",
     expandLabelFn: () -> "Expand",
@@ -1791,6 +2071,12 @@ pub def withRichMobile(mobile: Bool): MdRichExtensions -> MdRichExtensions = e -
     MdRichExtensions { ..e, isMobile: mobile, maxDiagramW: if (mobile) 330.0 else 640.0 }
 pub def withRichDiagramMaxSize(maxW: Float, maxH: Float, maxSvgH: Float): MdRichExtensions -> MdRichExtensions = e ->
     MdRichExtensions { ..e, maxDiagramW: maxW, maxDiagramH: maxH, maxSvgH: maxSvgH }
+pub def withRichTableStage(proseW: Float, bleedMaxW: Float): MdRichExtensions -> MdRichExtensions = e ->
+    MdRichExtensions { ..e, tableProseW: proseW, tableBleedMaxW: bleedMaxW, tableProseInsetL: 0.0 }
+pub def withRichTableStageInset(proseW: Float, bleedMaxW: Float, proseInsetL: Float): MdRichExtensions -> MdRichExtensions = e ->
+    MdRichExtensions { ..e, tableProseW: proseW, tableBleedMaxW: bleedMaxW, tableProseInsetL: proseInsetL }
+pub def withRichTableAutoRightAlign(enabled: Bool): MdRichExtensions -> MdRichExtensions = e ->
+    MdRichExtensions { ..e, tableAutoRightAlign: enabled }
 pub def withRichLabels(
     sourceFn: () -> String,
     visualFn: () -> String,
@@ -1999,7 +2285,10 @@ pub def richMarkdownHooks(ext: MdRichExtensions): MdHooks = {
     let h1 = match ext.linkResolver { Some(f) -> h0 |> withLinkResolver(f), None -> h0 };
     let h2 = match ext.onLinkClick { Some(f) -> h1 |> withLinkClick(f), None -> h1 };
     let h3 = match ext.inlineCodeFg { Some(f) -> h2 |> withInlineCodeFg(f), None -> h2 };
-    match ext.renderInlineMath { Some(f) -> h3 |> withInlineMath(f), None -> h3 }
+    let h4 = match ext.renderInlineMath { Some(f) -> h3 |> withInlineMath(f), None -> h3 };
+    h4
+        |> withTableStageInset(ext.tableProseW, ext.tableBleedMaxW, ext.tableProseInsetL)
+        |> withTableAutoRightAlign(ext.tableAutoRightAlign)
 }
 
 def richMdBlocksCache: Map String (List Block) = mapNew()

@@ -66,6 +66,17 @@ pub use carafe_ui.theme.{
     DomainToken, domainTok, readDomainToken, peekDomainToken,
     ThemeTokens, T
 }
+pub use carafe_ui.markdown_table.{
+    CellKind, CellEmpty, CellStatus, CellNum, CellNumList, CellId, CellCode, CellProse, CellLabel,
+    ColKind, ColEmpty, ColStatus, ColNum, ColNumList, ColId, ColCode, ColProse, ColLabel, ColMixed,
+    ColClass, TablePlacement, TableHug, TableSnap, TableBleed, TableScroll,
+    SampledRows, TableCellMetric, TableLayoutResult,
+    tableUniformSampleIndex, tableOpticalSeamBoostInt, tableStageWidthBucket,
+    tableBleedMaxWidthInt, tablePlacementModeInt,
+    isCjkCodepoint, classifyTableCell, isNaTableCell, classifyTableColumn,
+    resolveEffectiveAligns, computeTablePads, sampleUnbiasedRowIndices,
+    equalizeTableSiblings, solveOptimalTableLayout
+}
 pub use carafe_ui.markdown.{
     MdAlign, AlignLeft, AlignCenter, AlignRight,
     MdCalloutKind, CalloutKind, CalloutNote, CalloutTip, CalloutImportant, CalloutWarning, CalloutCaution,
@@ -78,6 +89,7 @@ pub use carafe_ui.markdown.{
     MdMargins, defaultMdMargins, MdHeadingScale, defaultMdHeadingScale, MdTableStyle, defaultMdTableStyle, collapseMargin,
     MdStyle, defaultMdStyle, mdStyleForTheme, useMdStyleMemo,
     MdHooks, defaultMdHooks, withCustomBlock, withCodeBlock, withLinkResolver, withLinkClick, withInlineCodeFg, withInlineMath,
+    withTableStage, withTableStageInset, withTableAutoRightAlign,
     inlinesToSpans, inlinesToSpansWith, inlinesToSpansWithHooks, parseMarkdown, parseMarkdownWith, parseMarkdownInline, hasInlineMarkdown,
     renderCodeBlock, renderMarkdown, renderMarkdownBlocks, markdownViewWith, markdownView,
     markdownToHtml, markdownToHtmlWith, markdownToPlainText,
@@ -85,7 +97,7 @@ pub use carafe_ui.markdown.{
     MdRichExtensions, defaultMdRichExtensions,
     withRichCodeBlock, withRichMathBlock, withRichInlineMath, withRichMermaidBlock, withRichSvgBlock, withRichVizBlock,
     withRichLinkResolver, withRichLinkClick, withRichExpandImage, withRichInlineCodeFg,
-    withRichMobile, withRichDiagramMaxSize, withRichLabels,
+    withRichMobile, withRichDiagramMaxSize, withRichTableStage, withRichTableStageInset, withRichTableAutoRightAlign, withRichLabels,
     inlineSvgFrameView, richMarkdownHooks, cachedParseMarkdownWith, richMarkdownView
 }
 pub use carafe_ui.chart.{

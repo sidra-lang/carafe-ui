@@ -50,6 +50,8 @@ use carafe.viewport.{Compact, Regular, Expanded}
 
 use carafe_ui.stream
 use carafe_ui.media
+use carafe_ui.markdown_table
+use carafe_ui.markdown_table.{TableCellMetric}
 use carafe_ui.theme.{
     Theme, ThemeScale, ScaleCompact, ScaleTouch,
     TabStyle, TabUnderline, TabPill, TabBoxed,
@@ -3345,6 +3347,165 @@ def testTouchDensityNavAndTreeSizing(): Void = {
     printLn("[PASS] carafe_ui.touch_density_nav_and_tree (navItem 28px<->44px, radius 6px<->8px, treeView 30px<->44px)")
 }
 
+def testOptimalMarkdownTableLayout(): Void = {
+    // 1. Verified pure kernels
+    assert(carafe_ui.markdown_table.tableUniformSampleIndex(0, 100) == 0);
+    assert(carafe_ui.markdown_table.tableUniformSampleIndex(31, 100) == 99);
+    assert(carafe_ui.markdown_table.tableOpticalSeamBoostInt(true, true, false) == 4);
+    assert(carafe_ui.markdown_table.tableOpticalSeamBoostInt(true, true, true) == 3);
+    assert(carafe_ui.markdown_table.tableOpticalSeamBoostInt(false, true, false) == 0);
+    assert(carafe_ui.markdown_table.tableStageWidthBucket(1200, 44) == 1188);
+    assert(carafe_ui.markdown_table.tableBleedMaxWidthInt(740, 1280, 1120, 2) == 740);
+    assert(carafe_ui.markdown_table.tableBleedMaxWidthInt(740, 770, 1120, 5) == 740);
+    assert(carafe_ui.markdown_table.tableBleedMaxWidthInt(740, 1280, 1120, 5) == 1120);
+    assert(carafe_ui.markdown_table.tableBleedMaxWidthInt(740, 960, 1120, 5) == 960);
+
+    // 2. Zero-regex, CJK-aware semantic cell classification
+    let clsStr = (raw: String) -> carafe_ui.markdown_table.classifyTableCell(carafe_ui.markdown.parseInline(raw));
+    assert(clsStr("") == carafe_ui.markdown_table.CellEmpty);
+    assert(clsStr("—") == carafe_ui.markdown_table.CellEmpty);
+    assert(clsStr("4.2 ms") == carafe_ui.markdown_table.CellNum);
+    assert(clsStr("+1,152 / -87") == carafe_ui.markdown_table.CellNum);
+    assert(clsStr("$148") == carafe_ui.markdown_table.CellNum);
+    assert(clsStr("92.5%") == carafe_ui.markdown_table.CellNum);
+    assert(clsStr("#1234") == carafe_ui.markdown_table.CellId);
+    assert(clsStr("PR #1234") == carafe_ui.markdown_table.CellId);
+    assert(clsStr("v2.6.7") == carafe_ui.markdown_table.CellId);
+    assert(clsStr("a1b2c3d4") == carafe_ui.markdown_table.CellId);
+    assert(clsStr("Passed") == carafe_ui.markdown_table.CellStatus);
+    assert(clsStr("✓") == carafe_ui.markdown_table.CellStatus);
+    assert(clsStr("`src/markdown_table.sdr`") == carafe_ui.markdown_table.CellCode);
+    assert(clsStr("This is a longer descriptive sentence explaining how the table solver allocates width.") == carafe_ui.markdown_table.CellProse);
+    assert(clsStr("这是一个较长的中文描述单元格，用来验证中日韩字符按双倍视觉宽度准确识别为正文列。") == carafe_ui.markdown_table.CellProse);
+    assert(clsStr("Latency") == carafe_ui.markdown_table.CellLabel);
+
+    // Column folding with N/A denominator exclusion
+    let colKindsIn = arrayNew(4, carafe_ui.markdown_table.CellNum);
+    arraySet(colKindsIn, 3, carafe_ui.markdown_table.CellStatus); // "N/A"
+    let colCls = carafe_ui.markdown_table.classifyTableColumn(colKindsIn, 1);
+    assert(colCls.kind == carafe_ui.markdown_table.ColNum);
+
+    // 3. Auto right-alignment for numeric columns + End -> Start optical seam padding
+    let rawAl = arrayNew(3, AlignLeft);
+    let kinds3 = arrayNew(3, carafe_ui.markdown_table.ColLabel);
+    arraySet(kinds3, 1, carafe_ui.markdown_table.ColNum);
+    arraySet(kinds3, 2, carafe_ui.markdown_table.ColProse);
+    let effAl = carafe_ui.markdown_table.resolveEffectiveAligns(rawAl, kinds3, true);
+    assert(arrayGet(effAl, 0) == AlignLeft);
+    assert(arrayGet(effAl, 1) == AlignRight);
+    assert(arrayGet(effAl, 2) == AlignLeft);
+    let (padL, padR) = carafe_ui.markdown_table.computeTablePads(effAl, 14.0, false);
+    // Seam between col 1 (Right) and col 2 (Left): +4px each side
+    assert(absFloat(arrayGet(padR, 1) - 18.0) < 0.01);
+    assert(absFloat(arrayGet(padL, 2) - 18.0) < 0.01);
+    assert(absFloat(arrayGet(padR, 0) - 14.0) < 0.01);
+
+    // 4. Unbiased sampling on 100-row table with late outlier at row 95
+    let emptyRowLens: MutArray Int = arrayNew(0, 0);
+    let lens100 = arrayNew(100, emptyRowLens);
+    let r = cell 0;
+    while (@r < 100) {
+        let rowL = arrayNew(2, 6);
+        if (@r == 95) { arraySet(rowL, 1, 240) };
+        arraySet(lens100, @r, rowL);
+        r <- @r + 1
+    };
+    let sampled = carafe_ui.markdown_table.sampleUnbiasedRowIndices(lens100, 2);
+    let evalN = arrayLen(sampled.indices);
+    assert(evalN >= 32 && evalN <= 64);
+    assert(arrayGet(sampled.indices, 0) == 0);
+    assert(arrayGet(sampled.indices, evalN - 1) == 99);
+    let hasRow95 = cell false;
+    let si = cell 0;
+    while (@si < evalN) {
+        if (arrayGet(sampled.indices, @si) == 95) { hasRow95 <- true };
+        si <- @si + 1
+    };
+    assert(@hasRow95);
+
+    // 5. Sibling equalization within 18%
+    let sibW = arrayNew(3, 80.0);
+    arraySet(sibW, 0, 140.0);
+    arraySet(sibW, 1, 80.0);
+    arraySet(sibW, 2, 92.0); // 92 <= 80 * 1.18 (94.4)
+    let sibKinds = arrayNew(3, carafe_ui.markdown_table.ColNum);
+    arraySet(sibKinds, 0, carafe_ui.markdown_table.ColLabel);
+    carafe_ui.markdown_table.equalizeTableSiblings(sibW, sibKinds, 400.0);
+    assert(absFloat(arrayGet(sibW, 1) - 92.0) < 0.01);
+    assert(absFloat(arrayGet(sibW, 2) - 92.0) < 0.01);
+
+    // 5b. Elastic bounds & optimal solver: short status < 64px, prose > 300px, atomic num unwrapped
+    let mkCell = (txt: String, w: Float, k: carafe_ui.markdown_table.CellKind) -> TableCellMetric {
+        text: txt, exactNat: w, kind: k, isSingleCode: false, hasParenBreak: false, isNa: false,
+    };
+    let hArr = arrayNew(3, mkCell("Status", 36.0, carafe_ui.markdown_table.CellLabel));
+    arraySet(hArr, 1, mkCell("Delta", 34.0, carafe_ui.markdown_table.CellLabel));
+    arraySet(hArr, 2, mkCell("Description", 72.0, carafe_ui.markdown_table.CellLabel));
+    let emptyMRow = arrayNew(0, mkCell("", 0.0, carafe_ui.markdown_table.CellEmpty));
+    let rArr = arrayNew(2, emptyMRow);
+    let r0 = arrayNew(3, mkCell("✓", 14.0, carafe_ui.markdown_table.CellStatus));
+    arraySet(r0, 1, mkCell("+1,152 / -87", 86.0, carafe_ui.markdown_table.CellNum));
+    arraySet(r0, 2, mkCell("Optimal table allocation expands prose columns past the legacy 300px cap while keeping numeric columns atomic.", 540.0, carafe_ui.markdown_table.CellProse));
+    let r1 = arrayNew(3, mkCell("OK", 18.0, carafe_ui.markdown_table.CellStatus));
+    arraySet(r1, 1, mkCell("+420 / -18", 74.0, carafe_ui.markdown_table.CellNum));
+    arraySet(r1, 2, mkCell("Short status columns shrink down below 92px so valuable horizontal space goes directly to prose readability.", 520.0, carafe_ui.markdown_table.CellProse));
+    arraySet(rArr, 0, r0);
+    arraySet(rArr, 1, r1);
+    let unif2 = arrayNew(2, true);
+    let al3 = arrayNew(3, AlignLeft);
+    let solved3 = carafe_ui.markdown_table.solveOptimalTableLayout(hArr, rArr, unif2, al3, 700.0, 700.0, 14.0, 44.0, 520.0, true);
+    // Col 0 (Status) shrinks below old 92px floor; Col 1 (Num) auto right-aligned & keeps +1,152/-87 atomic; Col 2 (Prose) > 350px
+    assert(arrayGet(solved3.colWidths, 0) < 80.0);
+    assert(arrayGet(solved3.aligns, 1) == AlignRight);
+    assert(arrayGet(solved3.colWidths, 1) >= 114.0); // 86 + 14 + 18 optical seam
+    assert(arrayGet(solved3.colWidths, 2) > 360.0);
+    assert(absFloat(arrayGet(solved3.padR, 1) - 18.0) < 0.01);
+    assert(absFloat(arrayGet(solved3.padL, 2) - 18.0) < 0.01);
+
+    // 6. Headless rendering: BleedSymmetric (5-col wide table), 2-col prose lock, and narrow mobile non-overflow
+    let wide5Md = "Intro paragraph.\n\n| Subsystem | PR | Status | Diff Stat | Latency | Memory | Detailed Architecture Notes |\n|---|---|---|---|---|---|---|\n| Core Layout | #1204 | ✓ | +1,152 / -87 | 4.2 ms | 48.2 MB | Optimal discrete breakpoint allocation keeps atomic metrics intact while expanding prose comfortably across wide desktop viewports. |\n| GPU Compositor | #1219 | Passed | +312 / -19 | 1.8 ms | 12.4 MB | Zero-upload compositor scroll maintains 120Hz fluidity across large transcripts and wide comparison tables without base repaints. |\n| Text Shaper | #1231 | OK | +84 / -12 | 0.9 ms | 8.1 MB | Real measureText sampling combined with unbiased outlier rows prevents late-row truncation on long tables. |\n| Markdown Table | #1244 | Active | +648 / -45 | 2.1 ms | 16.0 MB | Semantic column classification distinguishes numbers, IDs, status badges, code paths, and prose cleanly. |\n| Sync Engine | #1258 | Done | +192 / -31 | 3.4 ms | 22.5 MB | Incremental snapshot reconciliation preserves scroll position and avoids unnecessary layout invalidation. |";
+    let twoColProseMd = "| Topic | Detailed Explanation |\n|---|---|\n| First Principles | A two-column prose table must remain locked inside the centered reading column width rather than bleeding awkwardly into the outer stage margins even when the viewport is very wide. |\n| Readability | Keeping two-column text tables constrained prevents eye-tracking fatigue across overly long lines while still letting wide prose columns breathe beyond the old 300px cap. |";
+
+    let tWide = testerNewDsl(1280.0, 720.0, () -> {
+        let hooks = defaultMdHooks() |> carafe_ui.markdown.withTableStage(740.0, 1120.0);
+        carafe.dsl.col([
+            markdownViewWith(wide5Md, () -> defaultMdStyle(theme()), defaultOptions(), hooks),
+        ]) |> fillW |> alignStretch
+    });
+    let wideTblRect = testerBounds(tWide, "md-table");
+    // 6-col wide table bleeds past 740px up to <= 1120px and centers symmetrically inside 1280px
+    assert(wideTblRect.w > 780.0 && wideTblRect.w <= 1124.0);
+    let leftMargin = wideTblRect.x;
+    let rightMargin = 1280.0 - (wideTblRect.x + wideTblRect.w);
+    assert(absFloat(leftMargin - rightMargin) < 2.0);
+    assert(vecLen(testerScrollFaults(tWide)) == 0);
+
+    let tTwoCol = testerNewDsl(1280.0, 720.0, () -> {
+        let hooks = defaultMdHooks() |> carafe_ui.markdown.withTableStage(740.0, 1120.0);
+        carafe.dsl.col([
+            markdownViewWith(twoColProseMd, () -> defaultMdStyle(theme()), defaultOptions(), hooks),
+        ]) |> fillW |> alignStretch
+    });
+    let twoColRect = testerBounds(tTwoCol, "md-table");
+    // 2-col prose table MUST stay locked <= 742px (no bleed!)
+    assert(twoColRect.w <= 742.5);
+    assert(twoColRect.w > 600.0);
+
+    let tNarrow = testerNewDsl(375.0, 667.0, () -> {
+        let hooks = defaultMdHooks() |> carafe_ui.markdown.withTableStage(343.0, 343.0);
+        carafe.dsl.col([
+            markdownViewWith(wide5Md, () -> defaultMdStyle(theme()), defaultOptions(), hooks),
+        ]) |> fillW |> padXY(16.0, 12.0) |> alignStretch
+    });
+    let narrowTblRect = testerBounds(tNarrow, "md-table");
+    // Narrow mobile viewport: strictly clamped within available width (no overflow!)
+    assert(narrowTblRect.w <= 345.0);
+    assert(narrowTblRect.x >= 15.0 && narrowTblRect.x + narrowTblRect.w <= 361.0);
+    assert(vecLen(testerScrollFaults(tNarrow)) == 0);
+
+    printLn("[PASS] carafe_ui.markdown_table (semantic classify, unbiased sample, optical seam, solver, BleedSymmetric, 2-col lock, mobile clamp)")
+}
+
 def main(): Void = {
     testGenericTabsAndForm();
     testVectorIcons();
@@ -3375,5 +3536,6 @@ def main(): Void = {
     testWave3Primitives();
     testCraftUnslopP0P1P2();
     testTouchDensityNavAndTreeSizing();
+    testOptimalMarkdownTableLayout();
     printLn("ALL carafe_ui tests passed.")
 }
