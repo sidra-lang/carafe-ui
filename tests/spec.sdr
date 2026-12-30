@@ -14,7 +14,7 @@ use std.str.{intToStr, strContains}
 use std.vec.{vecLen, vecGet}
 
 use carafe.geom.{Rect, absFloat, EnterKeySend}
-use carafe.color.{Color, rgb, hex, transparent, colorR, colorG, colorB}
+use carafe.color.{Color, rgb, hex, transparent, colorR, colorG, colorB, colorA}
 use carafe.reactive.{Env, reactorEnvFrame, withEnvFrameInReactor, envKeyNew, provideEnvInReactor}
 use carafe.signal.{Signal, signal, get, peek, effect, ownerNew, withOwner, disposeOwner, compatReactor, signalSubCount, (:=)}
 use carafe.anim.{linear}
@@ -37,7 +37,7 @@ use carafe.view.{
     bg, radius, size, ink, layer, selectable, presentOverlay, testId
 }
 use carafe.app.{runtimeDispose, runtimeBlur, runtimeTouchStart, runtimeTouchMove, runtimeTouchEnd}
-use carafe.overlay.{ToastItem, ToastSuccess}
+use carafe.overlay.{ToastItem, ToastNeutral, ToastSuccess, ToastDanger, toastController}
 use carafe.list.fixedVirtualListSpec
 use carafe.tester.{
     testerNew, testerNewDsl, testerStep, testerFrame, testerFindTag, testerBounds, testerAriaLabel,
@@ -82,7 +82,8 @@ use carafe_ui.ui.{
     button, buttonDyn, iconButton, iconButtonDyn, textField, searchField,
     multiline, autoGrow, fieldStyle, fieldMono, fieldSubmitOnEnter, fieldEnterKeyHint, fieldOnSubmit,
     fieldFocus, fieldMaxH, fieldInputTestId, fieldClearTestId,
-    listRow, subtitle, metaText, rowBadge, leading, trailing, rowDivider, rowSelected, rowPress,
+    listRow, subtitle, metaText, rowBadge, leading, trailing, rowActions, rowChevron, rowRoundedHover, rowDivider, rowSelected, rowPress,
+    metaColumns, pageShell, delayedBoolThresholdMs, delayedBool, inlineError,
     TabItem, tabItemWith, segmentedTabs, headlessTabs, tabStyle, tabFit, tabEqualWidth, tabCompact,
     section, disclosure, emptyState, emptySubtitle, badge, badgeDyn, badgeSuccess, badgeWarning, badgeDanger, badgeAccent, badgeDot, badgeBorderless,
     asyncView, checkbox, toggle, stepperInt, stepperFloat, segmented, splitPane,
@@ -90,7 +91,7 @@ use carafe_ui.ui.{
 }
 use carafe_ui.form.{
     Choice, Form, tabs, choicePicker, form, choiceTag, choiceNames, hmrChoice,
-    formField, formFieldRequired, formFieldHelper, formFieldErrorDyn, formFieldTestId,
+    formField, formFieldRequired, formFieldHelper, formFieldErrorDyn, formFieldValidateOnBlur, formFieldSubmitted, formFieldRecoveryAction, formFieldTestId,
     passwordField, passwordInputTestId, passwordToggleTestId, passwordSyncMasked,
     otpInput, otpLength, otpInvalid, otpOnComplete, otpTestId,
     otpClampFocus, otpAdvanceFocus, otpRetreatFocus, otpBackspaceFocus, otpPasteNextFocus,
@@ -126,12 +127,14 @@ use carafe_ui.markdown.{
     markdownView, markdownViewWith, markdownToHtmlWith, markdownToPlainText
 }
 use carafe_ui.chart.{
-    ChartTone, ToneAuto, ToneBlue, ToneGreen, ToneAmber, TonePurple, ToneRed, ToneOrange, ToneMuted,
+    ChartTone, ToneAuto, ToneBlue, ToneGreen, ToneAmber, TonePurple, ToneRed, ToneOrange, ToneMuted, ToneMutedInk,
     ChartSeries, ChartItem, ScatterPoint, ScatterSeries, chartToneColor,
-    sparkline, barChart, hbarChart, lineChart, areaChart, donutChart, scatterChart
+    sparkline, barChart, hbarChart, lineChart, areaChart, donutChart, scatterChart,
+    segmentItem, segmentPermilleInt, segmentedBar, inlineMetricBar
 }
 use carafe_ui.overlay.{
     installCarafeThemeBridge, themeFloatingSurface, defaultToastView, defaultToastSurface, themedToastHost,
+    showUndoToast, tooltipEstimateWidthPx, toastViewStyled,
     tooltipPlaceBelowInt, tooltipTopInt, menuScrollMaxHeightInt,
     dialog, alertDialog, dialogDescription, dialogBody,
     dialogPrimary, dialogDanger, dialogSecondary, dialogCancelLabel,
@@ -160,7 +163,8 @@ use carafe_ui.diff.{
     diffView, diffFoldAfter, diffTestId, renderFramelessDiff
 }
 use carafe_ui.composer.{
-    composer, composerPlaceholder, composerHeader, composerFooterLeft, composerMinH, composerMaxH, composerTestId
+    composer, composerPlaceholder, composerHeader, composerFooterLeft, composerMinH, composerMaxH, composerTestId,
+    promptChip, promptChipIcon, promptChipTestId, promptChips
 }
 use carafe_ui.message_list.{
     scrollAtBottomInt, bottomAnchorOnScroll, bottomAnchorOnAppend, bottomAnchorJumpToBottom,
@@ -212,7 +216,8 @@ use carafe_ui.structure.{
     breadcrumb, breadcrumbSeparator, breadcrumbMaxVisible, breadcrumbTestId,
     PageNum, PageEllipsis,
     pageTotalFromItems, pageClamp, pageWindowStart, pageWindowEnd, pageRangeValid, paginationBuildItems,
-    pagination, paginationSiblings, paginationTestId
+    pagination, paginationSiblings, paginationTestId,
+    metricStripItem, metricStripDetail, metricStripProgress, metricStripItemTestId, metricStrip
 }
 use carafe_ui.feedback.{
     progressClampRatio, progressPercentInt, progressRatioToPercent, progressIndeterminateSpanInt,
@@ -2052,15 +2057,26 @@ def testWave3DataTable(): Void = {
     let _ = testerStep(dtT);
     assert(std.control.len(get(selSig)) == 0);
 
-    // Loading state keeps header visible
+    // Refreshing existing rows keeps data visible (no table wipe!) and shows 2px top progress bar after 100ms
     loadSig := true;
-    let _ = testerStep(dtT);
+    let _ = testerFrame(dtT);
     assert(testerHasDrawnText(dtT, "Name"));
+    assert(testerHasDrawnText(dtT, "Item 2"));
+    assert(match testerFindTag(dtT, "w3-dt-body") { Some(_) -> true, None -> false });
+    assert(match testerFindTag(dtT, "w3-dt-refresh-bar") { None -> true, Some(_) -> false });
+    let _ = testerAdvanceMs(dtT, 120);
+    let _ = testerFrame(dtT);
+    assert(testerHasDrawnText(dtT, "Item 2"));
+    assert(match testerFindTag(dtT, "w3-dt-refresh-bar") { Some(_) -> true, None -> false });
+
+    // Initial load with empty rows never flashes empty state and reveals Loading… after 100ms
+    rowsSig := Nil;
+    let _ = testerStep(dtT);
+    assert(!testerHasDrawnText(dtT, "Empty table"));
     assert(testerHasDrawnText(dtT, "Loading…"));
 
-    // Empty state keeps header visible
+    // Empty state keeps header visible once loading finishes
     loadSig := false;
-    rowsSig := Nil;
     let _ = testerStep(dtT);
     assert(testerHasDrawnText(dtT, "Name"));
     assert(testerHasDrawnText(dtT, "Empty table"));
@@ -3506,6 +3522,232 @@ def testOptimalMarkdownTableLayout(): Void = {
     printLn("[PASS] carafe_ui.markdown_table (semantic classify, unbiased sample, optical seam, solver, BleedSymmetric, 2-col lock, mobile clamp)")
 }
 
+def testCraftTop10Upgrades(): Void = {
+    // P0-2: Pre-composited opaque 0.75px floating border in Light & Dark themes
+    let lt = defaultThemeLight();
+    let dk = defaultThemeDark();
+    assert(absFloat(lt.floating.panelBorderWidth - 0.75) < 0.01);
+    assert(absFloat(dk.floating.panelBorderWidth - 0.75) < 0.01);
+    assert(colorA(lt.floating.panelBorder) == 255);
+    assert(colorA(dk.floating.panelBorder) == 255);
+
+    // P1-8: CJK tooltip width estimation avoids 3x UTF-8 byte inflation
+    let cjkW = tooltipEstimateWidthPx("保存当前会话配置", 11.5, 260.0);
+    assert(cjkW > 95.0 && cjkW < 135.0);
+
+    // P1-9: Verified delayedBoolThresholdMs & segmentPermilleInt kernels
+    assert(delayedBoolThresholdMs(-10) == 0);
+    assert(delayedBoolThresholdMs(100) == 100);
+    assert(segmentPermilleInt(0, 100) == 0);
+    assert(segmentPermilleInt(50, 200) == 250);
+    assert(segmentPermilleInt(10, 0) == 0);
+
+    // P2-10: UTF-8 CJK avatar initials never degrade to "?"
+    assert(avatarExtractInitials("张三") == "张");
+    assert(avatarExtractInitials("李四 王五") == "李");
+    assert(avatarExtractInitials("Ada Lovelace") == "AL");
+
+    // P0-1, P0-3, P0-4, P1-6, P1-7, P1-8, P1-9, P2-10 interactive headless tests
+    let tfSig = signal("");
+    let selSig: Signal (Option String) = signal(None);
+    let btnBusy = signal(false);
+    let segSig = signal("a");
+    let draftSig = signal("");
+    let chipClicks = cell 0;
+    let undoHits = cell 0;
+    let toastCtrl = toastController();
+    let drawerOpen = signal(true);
+    let fieldVal = signal("");
+    let fieldSubmitted = signal(false);
+    let recoveryHits = cell 0;
+    let fieldFc = focusController();
+    let sibFc = focusController();
+    let asyncSig: Signal (AsyncState String) = signal(AsyncLoading);
+    let tipFocusFc = focusController();
+    let t = testerNewDsl(1280.0, 720.0, () ->
+        provideThemeEnv(defaultThemeLight(), () ->
+            dslStack([
+                pageShell(740.0, () ->
+                    dslCol([
+                        // P0-1: button / textField / select share identical T.radiusSm (6px)
+                        dslRow([
+                            intoView(button("Submit", () -> ()) |> primary |> loading(() -> get(btnBusy))) |> testId("ct10-btn"),
+                            intoView(textField(tfSig, "Name")) |> width(180.0) |> testId("ct10-tf"),
+                            intoView(select([selectOption("x", "Alpha")], selSig) |> selectTestId("ct10-sel")),
+                        ]) |> gap(8.0) |> alignMid,
+                        // P0-4: unified segmented & composer + promptChips
+                        segmented([("A", "a"), ("B", "b")], segSig) |> testId("ct10-seg"),
+                        intoView(composer(draftSig, () -> ()) |> composerTestId("ct10-comp")),
+                        promptChips([
+                            promptChipIcon(iconCode(), "Summarize diff", () -> { chipClicks <- @chipClicks + 1 }) |> promptChipTestId("ct10-chip-1"),
+                            promptChip("List tasks", () -> ()),
+                        ]),
+                        // P1-6: FormField :user-invalid blur/submit gating + recovery action
+                        intoView(
+                            formField(
+                                "Email",
+                                intoView(textField(fieldVal, "you@example.com") |> fieldFocus(fieldFc) |> fieldInputTestId("ct10-email-in"))
+                            )
+                                |> formFieldErrorDyn(() -> if (strLen(get(fieldVal)) < 3) "Enter a valid email address" else "")
+                                |> formFieldSubmitted(() -> get(fieldSubmitted))
+                                |> formFieldRecoveryAction("Use default", () -> { recoveryHits <- @recoveryHits + 1 })
+                                |> formFieldTestId("ct10-email")
+                        ),
+                        intoView(textField(tfSig, "Other") |> fieldFocus(sibFc) |> fieldInputTestId("ct10-other-in")),
+                        // P1-7: ListRow rounded hover + inline actions + metaColumns + metricStrip
+                        intoView(
+                            listRow("Deploy pipeline")
+                                |> rowBadge("12")
+                                |> rowActions(() -> intoView(button("Run", () -> ()) |> sm |> ghost))
+                                |> rowChevron(true)
+                                |> rowPress(() -> ())
+                        ) |> testId("ct10-row"),
+                        metaColumns([("2 beds", 64.0), ("64 m2", 64.0), ("Floor 3", 64.0)]),
+                        metricStrip([
+                            metricStripItem("Capacity", "78%") |> metricStripProgress(0.78) |> metricStripDetail("188 / 240h"),
+                            metricStripItem("Active", "14"),
+                        ]),
+                        // P1-9: asyncView delayed skeleton + inlineError + segmentedBar + inlineMetricBar
+                        asyncView(asyncSig, Some(() -> ()), v -> dslText(v)),
+                        segmentedBar([
+                            segmentItem("Done", 60.0, ToneMutedInk),
+                            segmentItem("Open", 40.0, ToneMuted),
+                        ], 8.0),
+                        inlineMetricBar("64%", 0.64, ToneBlue),
+                        // P1-8: Tooltip focus trigger + warm switch
+                        intoView(
+                            tooltip("Save workspace", intoView(textField(tfSig, "Tip") |> fieldFocus(tipFocusFc) |> fieldInputTestId("ct10-tip-in")))
+                                |> tooltipDelayMs(300)
+                                |> tooltipTestId("ct10-tip-1")
+                        ),
+                        // P0-3: Neutral toast has NO green dot
+                        toastViewStyled(
+                            ToastItem { toastId: 9, toastMessage: "Copied link", toastTone: ToastNeutral, toastActionLabel: "", toastOnAction: None },
+                            () -> (),
+                            "ct10-neutral-toast",
+                            ""
+                        ),
+                    ]) |> fillW |> gap(8.0) |> alignStretch
+                ),
+                themedToastHost(toastCtrl, None),
+                intoView(
+                    drawer(drawerOpen, DrawerBottom, () -> dslText("Bottom Sheet Body"))
+                        |> drawerHeight(240.0)
+                        |> drawerTestId("ct10-drawer")
+                ),
+            ]) |> fill
+        )
+    );
+    let _ = testerStep(t);
+    let _ = testerSettleAnims(t);
+
+    // P2-10: pageShell locks width <= 740px inside 1280px viewport
+    let btnR0 = testerBounds(t, "ct10-btn");
+    assert(btnR0.x >= 260.0);
+
+    // P0-1: Button, TextField, Select share 6.0px radiusSm
+    match (testerFindTag(t, "ct10-btn"), testerFindTag(t, "ct10-tf"), testerFindTag(t, "ct10-sel")) {
+        (Some(bn), Some(tn), Some(sn)) -> {
+            assert(absFloat(nodeRadius(bn) - 6.0) < 0.01);
+            assert(absFloat(nodeRadius(tn) - 6.0) < 0.01);
+            assert(absFloat(nodeRadius(sn) - 6.0) < 0.01)
+        },
+        _ -> assert(false),
+    };
+
+    // P0-4: Button loading preserves EXACT width (0 horizontal jump)
+    let wIdle = btnR0.w;
+    btnBusy := true;
+    let _ = testerStep(t);
+    let wBusy = (testerBounds(t, "ct10-btn")).w;
+    assert(absFloat(wBusy - wIdle) < 0.01);
+    assert(match testerFindTag(t, "ui-loading-indicator") { Some(_) -> true, None -> false });
+    btnBusy := false;
+    let _ = testerStep(t);
+
+    // P0-2: DrawerBottom renders bottom anti-gap skirt, then close drawer so underlying controls are clickable
+    assert(match testerFindTag(t, "ui-drawer-bottom-skirt") { Some(_) -> true, None -> false });
+    drawerOpen := false;
+    let _ = testerStep(t);
+    let _ = testerSettleAnims(t);
+
+    // P0-4: promptChip with leading icon fires callback
+    assert(testerClickTag(t, "ct10-chip-1"));
+    assert(@chipClicks == 1);
+
+    // P0-3: Neutral toast renders NO dot; showUndoToast shows Undo action and fires callback
+    assert(match testerFindTag(t, "ct10-neutral-toast") { Some(_) -> true, None -> false });
+    assert(match testerFindTag(t, "kit-toast-dot") { None -> true, Some(_) -> false });
+    let _ = showUndoToast(toastCtrl, "Archived item", () -> { undoHits <- @undoHits + 1 });
+    let _ = testerStep(t);
+    let _ = testerSettleAnims(t);
+    assert(testerClickTag(t, "kit-toast-action"));
+    assert(@undoHits == 1);
+
+    // P1-6: FormField :user-invalid stays silent before blur/submit, reveals after blur, and recovery action works
+    assert(match testerFindTag(t, "ct10-email-error") { None -> true, Some(_) -> false });
+    focusInput(fieldFc);
+    let _ = testerStep(t);
+    assert(match testerFindTag(t, "ct10-email-error") { None -> true, Some(_) -> false });
+    focusInput(sibFc);
+    let _ = testerStep(t);
+    assert(match testerFindTag(t, "ct10-email-error") { Some(_) -> true, None -> false });
+    assert(testerClickTag(t, "ct10-email-error-action"));
+    assert(@recoveryHits == 1);
+
+    // P1-9: asyncView delays skeleton 100ms, never shows "Something went wrong" on error
+    assert(match testerFindTag(t, "ui-async-loading-skeleton") { Some(_) -> true, None -> false }); // >100ms elapsed during settleAnims above
+    asyncSig := AsyncError("Connection timed out");
+    let _ = testerStep(t);
+    assert(!testerHasDrawnText(t, "Something went wrong"));
+    assert(testerHasDrawnText(t, "Unable to load"));
+    assert(testerHasDrawnText(t, "Connection timed out"));
+
+    // P1-8: Tooltip opens immediately on keyboard focus and mounts hover bridge
+    focusInput(tipFocusFc);
+    let _ = testerStep(t);
+    let _ = testerSettleAnims(t);
+    assert(match testerFindTag(t, "ct10-tip-1") { Some(_) -> true, None -> false });
+    assert(match testerFindTag(t, "ct10-tip-1-bridge") { Some(_) -> true, None -> false });
+
+    // P1-7: ListRow rounded hover + inline actions + metaColumns + metricStrip + segmentedBar
+    match testerFindTag(t, "ct10-row") {
+        Some(rn) -> assert(absFloat(nodeRadius(rn) - 6.0) < 0.01),
+        None -> assert(false),
+    };
+    assert(match testerFindTag(t, "ui-row-actions") { Some(_) -> true, None -> false });
+    assert(match testerFindTag(t, "ui-meta-columns") { Some(_) -> true, None -> false });
+    assert(match testerFindTag(t, "ui-metric-strip") { Some(_) -> true, None -> false });
+    assert(match testerFindTag(t, "ui-segmented-bar") { Some(_) -> true, None -> false });
+    assert(match testerFindTag(t, "ui-inline-metric-bar") { Some(_) -> true, None -> false });
+    assert(vecLen(testerScrollFaults(t)) == 0);
+
+    // P1-9: delayedBool isolated timing test (false at 50ms, true at 110ms, immediate false on drop)
+    let rawSig = signal(false);
+    let delRef: Cell (Option (Signal Bool)) = cell None;
+    let t2 = testerNewDsl(200.0, 100.0, () -> {
+        let d = delayedBool(rawSig, 100);
+        delRef <- Some(d);
+        dslText(() -> if (get(d)) "ON" else "OFF")
+    });
+    let _ = testerStep(t2);
+    rawSig := true;
+    let _ = testerStep(t2);
+    let _ = testerAdvanceMs(t2, 50);
+    let _ = testerStep(t2);
+    match @delRef { Some(d) -> assert(!peek(d)), None -> assert(false) };
+    let _ = testerAdvanceMs(t2, 65);
+    let _ = testerStep(t2);
+    match @delRef { Some(d) -> assert(peek(d)), None -> assert(false) };
+    rawSig := false;
+    let _ = testerStep(t2);
+    match @delRef { Some(d) -> assert(!peek(d)), None -> assert(false) };
+
+    runtimeDispose(t.rt);
+    runtimeDispose(t2.rt);
+    printLn("[PASS] carafe_ui Craft Top 10 (radiusSm/FieldPlain, 0.75px floatingStroke/Drawer skirt, neutral Toast/showUndoToast, Button 0-shift/onPressChange, FormField :user-invalid, ListRow/metaColumns/metricStrip, Tooltip CJK/focus/bridge, delayedBool/DataTable/segmentedBar, CJK avatar/pageShell)")
+}
+
 def main(): Void = {
     testGenericTabsAndForm();
     testVectorIcons();
@@ -3537,5 +3779,6 @@ def main(): Void = {
     testCraftUnslopP0P1P2();
     testTouchDensityNavAndTreeSizing();
     testOptimalMarkdownTableLayout();
+    testCraftTop10Upgrades();
     printLn("ALL carafe_ui tests passed.")
 }

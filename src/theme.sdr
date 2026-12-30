@@ -464,6 +464,9 @@ pub def themeFrom(base: ThemeColors, scale: ThemeScale): Theme = {
     let primaryInk = base.accentInk;
     let m = themeMetricsFor(scale);
     let panelRad = match scale { ScaleTouch -> 14.0, ScaleCompact -> 12.0 };
+    let panelBg = if (dark) hex(0x17181C) else floatingFill(false);
+    // Pre-composite floating hairline onto opaque panelBg so scrolled text underneath never bleeds through.
+    let panelBorder = if (dark) mixColor(panelBg, hex(0xFFFFFF), 0.09) else mixColor(panelBg, hex(0x000000), 0.065);
     Theme {
         isDark: dark,
         highContrast: false,
@@ -489,9 +492,9 @@ pub def themeFrom(base: ThemeColors, scale: ThemeScale): Theme = {
             warningSoft: if (dark) rgba(229, 160, 0, 24) else rgba(154, 103, 0, 14),
         },
         floating: ThemeFloating {
-            panelBg: if (dark) hex(0x17181C) else floatingFill(false),
-            panelBorder: if (dark) rgba(255, 255, 255, 28) else rgba(0, 0, 0, 20),
-            panelBorderWidth: 1.0,
+            panelBg: panelBg,
+            panelBorder: panelBorder,
+            panelBorderWidth: 0.75,
             panelRadius: panelRad,
             panelShadows: floatingShadows(dark),
             scrim: if (dark) rgba(0, 0, 0, 156) else rgba(15, 16, 17, 78),

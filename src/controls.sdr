@@ -12,7 +12,7 @@ use std.control.{(|>), len, lookup}
 use std.math.{isFinite}
 use std.str.{intToStr, floatToStr}
 use carafe.geom.{CursorPointer, CursorNotAllowed, CursorColResize, Rect, maxFloat, minFloat, clampFloat}
-use carafe.color.{transparent}
+use carafe.color.{transparent, withAlpha}
 use carafe.reactive.Env
 use carafe.signal.{Signal, signal, get, set, peek, setEq, (:=)}
 use carafe.tree.{TreeNode, nodeEnsureOwner, nodeScreenLayoutRect, setNodeFocusable, setTreeFocusedId, markNodePaintDirty}
@@ -575,14 +575,13 @@ instance IntoView SliderSpec {
         let fillWidthFn = () -> thumbLeftFn() + halfThumb;
         let hitH = tok(th -> if (isTouchScale(th)) 40.0 else 24.0);
         let trackVisual = stack([
-            // Inactive flat hairline track
+            // Inactive flat borderless trough (matches Progress track without 1px border squeezing 4px height)
             row([
                 emptyBox()
                     |> fillW
                     |> height(trackH)
                     |> radius(trackH * 0.5)
-                    |> bg(T.surfaceSubtle)
-                    |> border(1.0, T.line),
+                    |> bg(tok(th -> withAlpha(th.colors.ink, if (th.isDark) 28 else 24))),
             ]) |> fillW |> height(hitH) |> alignMid,
             // Active solid fill bar
             row([
@@ -787,8 +786,7 @@ instance IntoView RangeSliderSpec {
                     |> fillW
                     |> height(trackH)
                     |> radius(trackH * 0.5)
-                    |> bg(T.surfaceSubtle)
-                    |> border(1.0, T.line),
+                    |> bg(tok(th -> withAlpha(th.colors.ink, if (th.isDark) 28 else 24))),
             ]) |> fillW |> height(hitH) |> alignMid,
             row([
                 emptyBox()

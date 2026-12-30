@@ -23,12 +23,12 @@ use carafe.view.{
     popoverAnchor, bindAnchor, withNode,
     fillW, growW, width, height, minWidth, minHeight, maxWidth, maxHeight,
     pad, padXY, padTRBL, gap, alignMid, alignStart, alignStretch, justifyMid, justifyStart, justifyBetween, clip,
-    bg, hoverBg, activeBg, border, focusBorder, radius, opacity,
+    bg, hoverBg, activeBg, border, borderTRBL, focusBorder, radius, opacity,
     size, weight, maxLines, ink, cursor, ariaLabel,
     onClick, onHover, onKey, testId
 }
 use carafe.dsl.{Build, empty, emptyBox, col, row, stack, text, when, switchView, buildList, emit}
-use carafe_ui.theme.{T, tok}
+use carafe_ui.theme.{T, FieldPlain, tok}
 use carafe_ui.icon.{IconSpec, icon, iconSize, iconChevronDown, iconCheck, iconClose, iconSearch}
 use carafe_ui.a11y.{
     RovingForward, RovingVertical, RovingWrap, RovingClamp,
@@ -38,7 +38,7 @@ use carafe_ui.a11y.{
 use carafe_ui.overlay.installCarafeThemeBridge
 use carafe_ui.ui.{
     IntoView, intoView, DisableTarget, disabled, disabledVal,
-    textField, fieldInputTestId, fieldFocus
+    textField, fieldStyle, fieldInputTestId, fieldFocus
 }
 
 // ============================================================================
@@ -390,7 +390,7 @@ instance (Eq a) => IntoView (SelectSpec a) {
                 else th.colors.border
             ))
             |> focusVisibleRing
-            |> radius(T.radiusMd)
+            |> radius(T.radiusSm)
             |> cursor(() -> if ((sp.disabledFn)()) CursorNotAllowed else CursorPointer)
             |> opacity(() -> if ((sp.disabledFn)()) 0.5 else 1.0)
             |> onClick(() -> if (peek(openSig)) closeMenu() else openMenu())
@@ -600,7 +600,7 @@ instance (Eq a) => IntoView (ComboboxSpec a) {
                 else th.colors.border
             ))
             |> focusVisibleRing
-            |> radius(T.radiusMd)
+            |> radius(T.radiusSm)
             |> cursor(() -> if ((sp.disabledFn)()) CursorNotAllowed else CursorPointer)
             |> opacity(() -> if ((sp.disabledFn)()) 0.5 else 1.0)
             |> onClick(() -> if (peek(openSig)) closeMenu() else openMenu())
@@ -627,12 +627,18 @@ instance (Eq a) => IntoView (ComboboxSpec a) {
             let maxListH = maxFloat(80.0, minFloat(240.0, availH - 58.0));
             let searchBox = intoView(
                 textField(querySig, sp.searchPlaceholder)
+                    |> fieldStyle(FieldPlain)
                     |> fieldInputTestId(sp.searchTid)
             );
             let searchRow = row([
                 icon(iconSearch()) |> iconSize(14.0) |> ink(T.inkSubtle),
                 searchBox |> growW(1.0) |> minWidth(0.0),
-            ]) |> fillW |> gap(6.0) |> alignMid |> padTRBL(4.0, 4.0, 6.0, 4.0);
+            ])
+                |> fillW
+                |> gap(6.0)
+                |> alignMid
+                |> padTRBL(2.0, 6.0, 6.0, 8.0)
+                |> borderTRBL(0.0, 0.0, 1.0, 0.0, T.lineSubtle);
             let listView = switchView(querySig, q -> {
                 let filtered = filterSelectOptions(sp.options, q);
                 syncRoving(filtered);
@@ -856,7 +862,7 @@ instance (Eq a) => IntoView (MultiComboboxSpec a) {
                 else th.colors.border
             ))
             |> focusVisibleRing
-            |> radius(T.radiusMd)
+            |> radius(T.radiusSm)
             |> cursor(() -> if ((sp.disabledFn)()) CursorNotAllowed else CursorPointer)
             |> opacity(() -> if ((sp.disabledFn)()) 0.5 else 1.0)
             |> onClick(() -> if (peek(openSig)) closeMenu() else openMenu())
@@ -883,10 +889,15 @@ instance (Eq a) => IntoView (MultiComboboxSpec a) {
             let maxListH = maxFloat(80.0, minFloat(240.0, availH - 58.0));
             let searchRow = row([
                 icon(iconSearch()) |> iconSize(14.0) |> ink(T.inkSubtle),
-                intoView(textField(querySig, sp.searchPlaceholder) |> fieldInputTestId(sp.searchTid))
+                intoView(textField(querySig, sp.searchPlaceholder) |> fieldStyle(FieldPlain) |> fieldInputTestId(sp.searchTid))
                     |> growW(1.0)
                     |> minWidth(0.0),
-            ]) |> fillW |> gap(6.0) |> alignMid |> padTRBL(4.0, 4.0, 6.0, 4.0);
+            ])
+                |> fillW
+                |> gap(6.0)
+                |> alignMid
+                |> padTRBL(2.0, 6.0, 6.0, 8.0)
+                |> borderTRBL(0.0, 0.0, 1.0, 0.0, T.lineSubtle);
             let listView = switchView(querySig, q -> {
                 let filtered = filterSelectOptions(sp.options, q);
                 syncRoving(filtered);

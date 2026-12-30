@@ -34,7 +34,7 @@ use carafe.view.{
     onClick, onHover, onKey, testId
 }
 use carafe.dsl.{Build, empty, emptyBox, col, row, scrollBox, text, when, switchView, buildList, emit}
-use carafe_ui.theme.{T, tok, concentricRadius}
+use carafe_ui.theme.{T, FieldPlain, tok, concentricRadius}
 use carafe_ui.icon.{IconSpec, icon, iconSize, iconSearch}
 use carafe_ui.a11y.{
     RovingForward, RovingVertical, RovingWrap, RovingClamp,
@@ -44,7 +44,7 @@ use carafe_ui.a11y.{
 use carafe_ui.overlay.installCarafeThemeBridge
 use carafe_ui.select.selectContainsFold
 use carafe_ui.ui.{
-    IntoView, intoView, textField, fieldInputTestId, fieldFocus, fieldSubmitOnEnter
+    IntoView, intoView, textField, fieldStyle, fieldInputTestId, fieldFocus, fieldSubmitOnEnter, kbd
 }
 
 // ============================================================================
@@ -347,6 +347,7 @@ instance IntoView CommandPaletteSpec {
 
             let searchInput0 = intoView(
                 textField(querySig, sp.placeholder)
+                    |> fieldStyle(FieldPlain)
                     |> fieldFocus(fc)
                     |> fieldSubmitOnEnter
                     |> fieldInputTestId(sp.searchTid)
@@ -357,19 +358,10 @@ instance IntoView CommandPaletteSpec {
             let searchRow = row([
                 icon(iconSearch()) |> iconSize(15.0) |> ink(T.inkSubtle),
                 searchInput |> growW(1.0) |> minWidth(0.0),
-                row([
-                    text("ESC") |> size(10.5) |> mono |> weight(500) |> ink(T.inkSubtle),
-                ])
-                    |> height(20.0)
-                    |> padXY(6.0, 0.0)
-                    |> alignMid
-                    |> justifyMid
-                    |> bg(T.surfaceSubtle)
-                    |> border(1.0, T.line)
-                    |> radius(4.0),
+                kbd("Esc"),
             ])
                 |> fillW
-                |> padXY(12.0, 10.0)
+                |> padXY(12.0, 8.0)
                 |> gap(8.0)
                 |> alignMid
                 |> borderTRBL(0.0, 0.0, 1.0, 0.0, T.lineSubtle);
@@ -433,16 +425,7 @@ instance IntoView CommandPaletteSpec {
                                                     None -> empty(),
                                                 };
                                                 let scView = if (strLen(cmd.cmdShortcut) > 0) {
-                                                    row([
-                                                        text(cmd.cmdShortcut) |> size(11.0) |> mono |> weight(500) |> ink(T.inkSubtle),
-                                                    ])
-                                                        |> height(20.0)
-                                                        |> padXY(6.0, 0.0)
-                                                        |> alignMid
-                                                        |> justifyMid
-                                                        |> bg(T.surfaceSubtle)
-                                                        |> border(1.0, T.line)
-                                                        |> radius(4.0)
+                                                    kbd(cmd.cmdShortcut)
                                                 } else empty();
                                                 let r0 = row([
                                                     icView,
@@ -464,7 +447,7 @@ instance IntoView CommandPaletteSpec {
                                                     scView,
                                                 ])
                                                     |> fillW
-                                                    |> minHeight(38.0)
+                                                    |> minHeight(T.rowH)
                                                     |> padXY(10.0, 6.0)
                                                     |> gap(10.0)
                                                     |> alignMid

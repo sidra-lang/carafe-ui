@@ -21,8 +21,8 @@ use carafe.geom.{CursorPointer, CursorNotAllowed, Rect, maxFloat}
 use carafe.color.{Color, transparent}
 use carafe.paint.{Painter, drawLine}
 use carafe.reactive.Env
-use carafe.signal.{Signal, signal, get, set, peek, setEq, (:=)}
-use carafe.tree.{TreeNode, setNodeFocusable, setTreeFocusedId, setNodeCustomPaint, setNodeCustomPaintCacheable, markNodePaintDirty}
+use carafe.signal.{Signal, signal, get, set, peek, setEq, bindLive, withOwner, (:=)}
+use carafe.tree.{TreeNode, nodeEnsureOwner, setNodeFocusable, setTreeFocusedId, setNodeCustomPaint, setNodeCustomPaintCacheable, markNodePaintDirty}
 use carafe.view.{
     View, withNode,
     fillW, fillH, growW, width, height, minWidth, minHeight,
@@ -500,7 +500,10 @@ instance IntoView (TreeViewSpec a) {
                                 }
                             }));
                             setNodeCustomPaintCacheable(gn, false);
-                            markNodePaintDirty(gCanvas.tree, gCanvas.id)
+                            markNodePaintDirty(gCanvas.tree, gCanvas.id);
+                            withOwner(nodeEnsureOwner(gn), () ->
+                                bindLive(T.isDark, _ -> markNodePaintDirty(gCanvas.tree, gCanvas.id))
+                            )
                         })
                     } else empty();
                     let r0 = if (fr.rowIsGroup) {

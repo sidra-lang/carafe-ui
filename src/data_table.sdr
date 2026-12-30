@@ -34,11 +34,11 @@ use carafe.view.{
     onClick, onKey, testId
 }
 use carafe.dsl.{Build, empty, emptyBox, col, row, stack, text, when, switchView, buildList, emit}
-use carafe_ui.theme.{T, tok}
+use carafe_ui.theme.{T, tok, useTheme}
 use carafe_ui.icon.{IconSpec, icon, iconSize, iconChevronUp, iconChevronDown, iconChevronsUpDown, iconCheck}
 use carafe_ui.a11y.{ariaRole, ariaSelected, ariaChecked, ariaBusy, focusVisibleRing}
-use carafe_ui.feedback.{spinner, spinnerLabel}
-use carafe_ui.ui.{IntoView, intoView, emptyState, emptySubtitle}
+use carafe_ui.feedback.{spinner, spinnerLabel, progressIndeterminate, progressTrackHeight, progressNoTrackBg, progressTestId}
+use carafe_ui.ui.{IntoView, intoView, emptyState, emptySubtitle, delayedBool}
 
 // ============================================================================
 // Core Types
@@ -325,6 +325,7 @@ pub data DataTableSpec a k {
     multiSelSig: Option (Signal (List k)),
     showCheckboxes: Bool,
     rowH: Float,
+    customRowH: Option Float,
     headerH: Float,
     bodyH: Float,
     striped: Bool,
@@ -362,6 +363,7 @@ pub def (Eq a, Eq k, Hash k) => dataTableOn(
     multiSelSig: None,
     showCheckboxes: false,
     rowH: 38.0,
+    customRowH: None,
     headerH: 36.0,
     bodyH: 320.0,
     striped: false,
@@ -388,7 +390,7 @@ pub def tableShowCheckboxes(flag: Bool): DataTableSpec a k -> DataTableSpec a k 
     sp -> DataTableSpec { ..sp, showCheckboxes: flag }
 
 pub def tableRowHeight(h: Float): DataTableSpec a k -> DataTableSpec a k =
-    sp -> DataTableSpec { ..sp, rowH: maxFloat(24.0, h) }
+    sp -> DataTableSpec { ..sp, rowH: maxFloat(24.0, h), customRowH: Some(maxFloat(24.0, h)) }
 
 pub def tableHeaderHeight(h: Float): DataTableSpec a k -> DataTableSpec a k =
     sp -> DataTableSpec { ..sp, headerH: maxFloat(24.0, h) }
@@ -432,7 +434,7 @@ def renderCheckboxCell(checkedFn: () -> Bool, onToggle: () -> Void, ariaLbl: Str
         |> justifyMid
         |> bg(tok(th -> if (checkedFn()) th.colors.accent else th.colors.surface))
         |> border(1.0, tok(th -> if (checkedFn()) th.colors.accent else th.colors.borderStrong))
-        |> radius(3.5)
+        |> radius(5.0)
         |> cursor(CursorPointer)
         |> ariaLabel(ariaLbl)
         |> ariaRole("checkbox")
@@ -597,7 +599,15 @@ instance (Eq a, Eq k, Hash k) => IntoView (DataTableSpec a k) {
             };
             vecToList(out)
         };
-        let baseSpec = fixedVirtualListSpec(sp.rowH);
+        let effRowH = match sp.customRowH {
+            Some(h) -> h,
+            None -> (useTheme()).metrics.rowMinH,
+        };
+        let effRowHTok = tok(th -> match sp.customRowH {
+            Some(h) -> h,
+            None -> th.metrics.rowMinH,
+        });
+        let baseSpec = fixedVirtualListSpec(effRowH);
         let vlSpec = VirtualListSpec {
             ..baseSpec,
             shortPassThroughMax: 0,
@@ -633,7 +643,7 @@ instance (Eq a, Eq k, Hash k) => IntoView (DataTableSpec a k) {
                     let cellView = switchView(rowSig, ((_, item)) -> (c.colRender)(item));
                     let cellBox = row([cellView])
                         |> padXY(10.0, 0.0)
-                        |> height(sp.rowH)
+                        |> height(effRowHTok)
                         |> alignMid
                         |> dtApplyJustify(c.colAlign)
                         |> dtApplyColBox(c)
@@ -651,7 +661,7 @@ instance (Eq a, Eq k, Hash k) => IntoView (DataTableSpec a k) {
             );
             let rView = row(cells)
                 |> fillW
-                |> height(sp.rowH)
+                |> height(effRowHTok)
                 |> alignMid
                 |> bg(restBg)
                 |> hoverBg(tok(th ->
@@ -680,20 +690,38 @@ instance (Eq a, Eq k, Hash k) => IntoView (DataTableSpec a k) {
             } else rView
         };
 
+        // Anti-flash 100ms gate: avoids sub-100ms spinner/bar flashes on fast refreshes.
+        let delayedLoading = delayedBool(sp.loadingFn, 100);
+        let hasRowsFn = () -> len((sp.rowsFn)()) > 0;
+        let showRefreshBar = () -> get(delayedLoading) && hasRowsFn();
+        let refreshStrip = when(showRefreshBar, () ->
+            intoView(
+                progressIndeterminate()
+                    |> progressTrackHeight(2.0)
+                    |> progressNoTrackBg
+                    |> progressTestId(sp.tid + "-refresh-bar")
+            )
+        ) |> fillW;
+
+        // Refreshing existing rows keeps the table rendered intact (zero white flash);
+        // initial load with zero rows holds the loading slot (never flashes empty state while loading).
         let bodyStateSig = () -> {
-            if ((sp.loadingFn)()) 0
-            else if (len((sp.rowsFn)()) == 0) 1
-            else 2
+            if (hasRowsFn()) 2
+            else if ((sp.loadingFn)()) 0
+            else 1
         };
         let body = switchView(bodyStateSig, mode -> {
             if (mode == 0) {
                 row([
-                    intoView(spinner() |> spinnerLabel("Loading table")),
-                    text("Loading…") |> size(T.fontSm) |> ink(T.inkMuted),
+                    when(delayedLoading, () ->
+                        row([
+                            intoView(spinner() |> spinnerLabel("Loading table")),
+                            text("Loading…") |> size(T.fontSm) |> ink(T.inkMuted),
+                        ]) |> gap(8.0) |> alignMid
+                    ),
                 ])
                     |> fillW
                     |> height(sp.bodyH)
-                    |> gap(8.0)
                     |> alignMid
                     |> justifyMid
                     |> ariaBusy(() -> true)
@@ -721,7 +749,7 @@ instance (Eq a, Eq k, Hash k) => IntoView (DataTableSpec a k) {
             }
         }) |> fillW;
 
-        let root0 = col([headerRow, body])
+        let root0 = col([headerRow, refreshStrip, body])
             |> fillW
             |> alignStretch
             |> ariaRole("table")

@@ -103,11 +103,13 @@ pub use carafe_ui.markdown.{
 pub use carafe_ui.chart.{
     ChartTone, ToneAuto, ToneBlue, ToneGreen, ToneAmber, TonePurple, ToneRed, ToneOrange, ToneMuted, ToneMutedInk,
     ChartSeries, ChartItem, ScatterPoint, ScatterSeries, chartToneColor,
-    sparkline, dotMatrixChart, barChart, hbarChart, lineChart, areaChart, donutChart, scatterChart
+    sparkline, dotMatrixChart, barChart, hbarChart, lineChart, areaChart, donutChart, scatterChart,
+    SegmentItem, segmentItem, segmentPermilleInt, segmentedBar, inlineMetricBar
 }
 pub use carafe_ui.form.{
     Choice, Form, FormVal, tabs, choicePicker, form, choiceTag, choiceNames, hmrChoice,
-    FormFieldSpec, formField, formFieldLabel, formFieldRequired, formFieldHelper, formFieldHelperDyn, formFieldError, formFieldErrorDyn, formFieldTestId,
+    FormFieldSpec, formField, formFieldLabel, formFieldRequired, formFieldHelper, formFieldHelperDyn, formFieldError, formFieldErrorDyn,
+    formFieldValidateOnBlur, formFieldSubmitted, formFieldShowErrorWhen, formFieldRecoveryAction, formFieldTestId,
     PasswordFieldSpec, passwordField, passwordFieldDyn, passwordShowToggle, passwordRevealed, passwordRevealedSignal, passwordFieldStyle, passwordSubmitOnEnter, passwordEnterKeyHint, passwordOnSubmit, passwordFocus, passwordClearOnCleanup, passwordHeight, passwordFontSize, passwordInputTestId, passwordToggleTestId, passwordClampCursorChars, passwordSyncMaskedWithCursor, passwordSyncMasked,
     OTPInputSpec, otpInput, otpLength, otpInvalid, otpMask, otpOnComplete, otpTestId,
     otpClampFocus, otpAdvanceFocus, otpRetreatFocus, otpBackspaceFocus, otpPasteNextFocus, otpFilterDigits, otpApplyPaste
@@ -145,7 +147,8 @@ pub use carafe_ui.ui.{
     IconBtnSpec, iconButton, iconButtonDyn, iconActive, iconBtnDim, iconBtnRadius, iconBtnIconSize, iconBtnMinHit, iconBtnInk,
     TextFieldSpec, textField, textFieldDyn, searchField, bareTextInput,
     multiline, autoGrow, fieldStyle, fieldMono, fieldSubmitOnEnter, fieldEnterKeyHint, fieldOnSubmit, fieldFocus, clearable, onClear, leadingIcon, fieldInputTestId, fieldClearTestId, fieldMinH, fieldMaxH, fieldHeight, fieldFontSize,
-    ListRowSpec, listRow, listRowDyn, subtitle, subtitleDyn, metaText, metaTextDyn, rowBadge, rowBadgeDyn, leading, trailing, rowDivider, rowSelected, rowPress,
+    ListRowSpec, listRow, listRowDyn, subtitle, subtitleDyn, metaText, metaTextDyn, rowBadge, rowBadgeDyn, rowBadgePill, leading, trailing, rowActions, rowChevron, rowRoundedHover, rowDivider, rowSelected, rowPress,
+    metaColumns, pageShell, delayedBoolThresholdMs, delayedBool, inlineError,
     TabItem, tabItem, tabItemIcon, tabItemDyn, tabItemCount, tabItemWith, tabWithIcon, TabRenderState, headlessTabs, headlessTabsOn,
     SegmentedTabsSpec, segmentedTabs, segmentedTabsOn, tabStyle, tabFit, tabEqualWidth, tabCompact,
     section, sectionDyn, sectionWithTrailing, sectionDivider, countLabel,
@@ -187,6 +190,7 @@ pub use carafe_ui.feedback.{
 pub use carafe_ui.overlay.{
     installCarafeThemeBridge, themeFloatingSurface, floatingPillShadows, themeFloatingPillSurface,
     toastViewStyled, defaultToastView, defaultToastSurface, themedToastHost,
+    showUndoToast, showUndoToastWith, tooltipEstimateWidthPx,
     confirmCardView, menuItemsView,
     tooltipPlaceBelowInt, tooltipTopInt, menuScrollMaxHeightInt, popoverBodyMaxHeightInt,
     AnchoredPopoverTrigger, bindPopoverTrigger,
@@ -263,7 +267,8 @@ pub use carafe_ui.composer.{
     composerHeader, composerFooterLeft, composerFooterRight,
     composerMinH, composerMaxH, composerSubmitOnEnter, composerEnterKeyHint,
     composerFocus, composerDisabled, composerSendDisabled, composerSending,
-    composerTestId, composerInputTestId, composerSendTestId
+    composerTestId, composerInputTestId, composerSendTestId,
+    PromptChipItem, promptChip, promptChipIcon, promptChipTestId, promptChips
 }
 pub use carafe_ui.message_list.{
     scrollAtBottomInt, bottomAnchorOnScroll, bottomAnchorOnAppend, bottomAnchorJumpToBottom,
@@ -310,5 +315,6 @@ pub use carafe_ui.structure.{
     BreadcrumbSpec, breadcrumb, breadcrumbSeparator, breadcrumbMaxVisible, breadcrumbTestId,
     PaginationItem, PageNum, PageEllipsis,
     pageTotalFromItems, pageClamp, pageWindowStart, pageWindowEnd, pageRangeValid, paginationBuildItems,
-    PaginationSpec, pagination, paginationOn, paginationSiblings, paginationTestId
+    PaginationSpec, pagination, paginationOn, paginationSiblings, paginationTestId,
+    MetricStripItem, metricStripItem, metricStripDetail, metricStripProgress, metricStripItemTestId, metricStrip
 }

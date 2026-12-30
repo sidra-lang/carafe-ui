@@ -14,18 +14,19 @@ use carafe.geom.{
     Rect, Edges, rect, edgesAll, edgesZero, minFloat, maxFloat, clampFloat
 }
 use carafe.color.{Color, hex, transparent, withAlpha}
+use carafe.reactive.Env
 use carafe.signal.{Signal, signal, peek, (:=)}
 use carafe.tree.{TreeNode, treeGetGen, nodeScreenInnerRect, markNodePaintDirty, promoteNodeLayer, demoteNodeLayer}
 use carafe.text.{FontSpec, FontSans, FontMono}
 use carafe.elevation.drawFloatingSurface
 use carafe.paint.{Painter, drawQuad, drawFillRect, drawLine, drawTextRun, drawIcon, iconFlagFill}
-use carafe_ui.theme.{ThemeColors, theme}
-use carafe.dsl.{Build, col, row, spacer, text, canvas, buildList, emit}
+use carafe_ui.theme.{ThemeColors, T, theme, tok}
+use carafe.dsl.{Build, empty, emptyBox, col, row, spacer, text, canvas, buildList, emit}
 use carafe.view.{
     View,
-    fillW, width, height, padXY, gap, alignMid, alignStretch,
-    bg, border, radius, clip, size, weight, mono, ink,
-    onHover, onPointerMove, onDrag, onDragEnd, onDragCancel
+    fillW, growW, width, height, minWidth, padXY, gap, alignMid, alignStretch,
+    bg, border, radius, clip, size, weight, mono, tabularNums, maxLines, ink,
+    onHover, onPointerMove, onDrag, onDragEnd, onDragCancel, testId
 }
 
 // ============================================================================
@@ -1421,4 +1422,95 @@ pub def scatterChart(series: List ScatterSeries, xUnit: String, yUnit: String, h
         |> onDragCancel(() -> { setChartLayerPromoted(chartView, promoted, false); hovPt := None; markChart() });
     chartView <- Some(v);
     v
+}
+
+// ============================================================================
+// Inline Micro-Visualizations (`segmentedBar` & `inlineMetricBar`)
+// ============================================================================
+
+/// Single proportion segment for `segmentedBar` (e.g. cycle capacity / storage breakdown).
+pub data SegmentItem {
+    segLabel: String,
+    segValue: Float,
+    segTone: ChartTone,
+}
+
+/// Construct a `SegmentItem` for `segmentedBar`.
+pub def segmentItem(label: String, value: Float, tone: ChartTone): SegmentItem = SegmentItem {
+    segLabel: label,
+    segValue: maxFloat(0.0, value),
+    segTone: tone,
+}
+
+/// Verified non-negative proportion weight in permille (`[0, 1000]`) for segmented bar widths.
+pub verified def segmentPermilleInt(part: Int, total: Int): Int
+    requires part >= 0 && total >= 0 && part <= 1000000000 && total <= 1000000000
+    ensures pm -> pm >= 0 && pm <= 1000 && (total == 0 ==> pm == 0)
+= if (total <= 0 || part <= 0) 0
+  else if (part >= total) 1000
+  else (part * 1000) / total
+
+/// Compact single-row horizontal segmented proportion bar (zero gradients, crisp 2px gaps between segments).
+/// Replaces heavy donut/pie charts for capacity and breakdown metrics.
+pub def segmentedBar(segments: List SegmentItem, barH: Float): View / {Build, Env} = {
+    let h = maxFloat(4.0, barH);
+    let total = cell 0.0;
+    for s in segments {
+        if (s.segValue > 0.0) { total <- @total + s.segValue }
+    };
+    let totV = @total;
+    let bars = buildList(() -> {
+        let idx = cell 0;
+        for s in segments {
+            let i = @idx;
+            if (s.segValue > 0.0 && totV > 0.0) {
+                let w = maxFloat(0.001, s.segValue / totV);
+                let tone = s.segTone;
+                emit(
+                    emptyBox()
+                        |> growW(w)
+                        |> minWidth(2.0)
+                        |> height(h)
+                        |> radius(minFloat(3.0, h * 0.5))
+                        |> bg(tok(th -> chartToneColor(tone, i, th.isDark)))
+                )
+            };
+            idx <- i + 1
+        }
+    });
+    let track = match bars {
+        Nil -> emptyBox()
+            |> fillW
+            |> height(h)
+            |> radius(h * 0.5)
+            |> bg(tok(th -> withAlpha(th.colors.ink, if (th.isDark) 24 else 20))),
+        _ -> row(bars) |> fillW |> height(h) |> gap(2.0) |> alignMid,
+    };
+    track |> testId("ui-segmented-bar")
+}
+
+/// Inline table/list cell pairing a tabular numeric readout with a quiet `2.5px` horizontal micro-bar.
+pub def inlineMetricBar(label: String, ratio: Float, tone: ChartTone): View / {Build, Env} = {
+    let r = clampFloat(0.0, 1.0, ratio);
+    let barW = 48.0;
+    let fillWpx = maxFloat(if (r > 0.001) 2.0 else 0.0, r * barW);
+    row([
+        text(label)
+            |> maxLines(1)
+            |> size(T.fontSm)
+            |> tabularNums
+            |> ink(T.ink),
+        row([
+            emptyBox()
+                |> width(fillWpx)
+                |> height(2.5)
+                |> radius(1.25)
+                |> bg(tok(th -> chartToneColor(tone, 0, th.isDark))),
+        ])
+            |> width(barW)
+            |> height(2.5)
+            |> radius(1.25)
+            |> bg(tok(th -> withAlpha(th.colors.ink, if (th.isDark) 28 else 22)))
+            |> clip,
+    ]) |> gap(8.0) |> alignMid |> testId("ui-inline-metric-bar")
 }
