@@ -12,10 +12,10 @@
 // Zero host FFI; zero `carafe.flex`; zero L3 / CPS promotion; zero gradients; zero shadows on flat content.
 
 use std.option.{Option, Some, None}
-use std.control.{(|>)}
+use std.control.{(|>), len, lookup}
 use std.hash.Hash
 use std.math.isFinite
-use std.list.{listLen, listNth, listAppend}
+use std.list.listAppend
 use std.vec.{Vec, vecNew, vecPush, vecGet, vecSet, vecLen, vecToList}
 use std.str.intToStr
 use carafe.geom.{CursorPointer, CursorNotAllowed, maxFloat, minFloat}
@@ -210,11 +210,11 @@ pub def colTestId(tid: String): DataColumn x -> DataColumn x = c -> DataColumn {
 
 /// Stable O(N log N) iterative bottom-up merge sort honoring `SortState` and column bounds.
 pub def sortTableRows(rows: List a, cols: List (DataColumn a), st: SortState): List a = {
-    let colCount = listLen(cols);
+    let colCount = len(cols);
     if (colCount <= 0 || !(tableSortIndexValid(st, colCount))) rows
     else match st.dir {
         SortNone -> rows,
-        dir -> match listNth(cols, st.colIdx) {
+        dir -> match lookup(cols, st.colIdx) {
             Some(c) -> match c.colCompare {
                 None -> rows,
                 Some(cmp) -> {
@@ -444,7 +444,7 @@ def renderCheckboxCell(checkedFn: () -> Bool, onToggle: () -> Void, ariaLbl: Str
 
 instance (Eq a, Eq k, Hash k) => IntoView (DataTableSpec a k) {
     def intoView(sp: DataTableSpec a k): View / {Build, Env} = {
-        let colCount = listLen(sp.columns);
+        let colCount = len(sp.columns);
         let sortSig = match sp.externalSort { Some(s) -> s, None -> sp.sortSig };
         let sortedRowsFn = () -> sortTableRows((sp.rowsFn)(), sp.columns, get(sortSig));
         let isRowSelected = (rk: k) -> match sp.selectMode {
@@ -482,7 +482,7 @@ instance (Eq a, Eq k, Hash k) => IntoView (DataTableSpec a k) {
         let allSelectedFn = () -> match sp.multiSelSig {
             Some(sig) -> {
                 let rowsNow = (sp.rowsFn)();
-                let n = listLen(rowsNow);
+                let n = len(rowsNow);
                 if (n == 0) false
                 else {
                     let selNow = get(sig);
@@ -682,7 +682,7 @@ instance (Eq a, Eq k, Hash k) => IntoView (DataTableSpec a k) {
 
         let bodyStateSig = () -> {
             if ((sp.loadingFn)()) 0
-            else if (listLen((sp.rowsFn)()) == 0) 1
+            else if (len((sp.rowsFn)()) == 0) 1
             else 2
         };
         let body = switchView(bodyStateSig, mode -> {

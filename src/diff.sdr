@@ -7,8 +7,8 @@
 // Zero host FFI; zero `carafe.flex`; zero L3 / CPS promotion; zero gradients; zero shadows.
 
 use std.option.{Option, Some, None}
-use std.control.{(|>)}
-use std.list.{listLen, listRev}
+use std.control.{(|>), len}
+use std.list.listRev
 use std.str.{strTrim, strStartsWith, intToStr}
 use std.vec.{Vec, vecNew, vecPush, vecLen, vecGet}
 use carafe.geom.{CursorPointer, maxFloat}
@@ -254,7 +254,7 @@ pub def parseUnifiedDiff(raw: String): List DiffFile = {
     let curLines: Cell (List String) = cell Nil;
     let flush = () -> {
         let ls = listRev(@curLines);
-        if (listLen(ls) > 0) {
+        if (len(ls) > 0) {
             let joined = cell "";
             let first = cell true;
             let oldP = cell "";
@@ -282,7 +282,7 @@ pub def parseUnifiedDiff(raw: String): List DiffFile = {
         }
     };
     for line in rawLines {
-        if (strStartsWith(line, "diff --git ") && listLen(@curLines) > 0) {
+        if (strStartsWith(line, "diff --git ") && len(@curLines) > 0) {
             flush()
         };
         curLines <- Cons(line, @curLines)
@@ -384,7 +384,7 @@ def takeDiffLines(xs: List DiffLine, count: Int): List DiffLine = {
 def renderDiffFileCard(file: DiffFile, sp: DiffViewSpec, fileIdx: Int): View / {Build, Env} = {
     let expanded = signal(sp.defaultExpanded);
     let showAll = signal(false);
-    let totalLines = listLen(file.lines);
+    let totalLines = len(file.lines);
     let canFold = sp.foldAfterLines > 0 && totalLines > sp.foldAfterLines;
     let maxNo = cell 1;
     for l in file.lines {
@@ -594,7 +594,7 @@ pub def renderFramelessDiff(
     toggleTid: String
 ): View / {Build, Env} = {
     let copied = signal(false);
-    let totalLines = listLen(lines);
+    let totalLines = len(lines);
     let isLong = maxPreview > 0 && totalLines > maxPreview;
     let expanded = signal(false);
     let previewLines = if (isLong) takeDiffLines(lines, maxPreview) else lines;

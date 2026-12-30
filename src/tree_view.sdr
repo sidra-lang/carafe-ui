@@ -13,8 +13,8 @@
 // Zero host FFI; zero `carafe.flex`; zero L3 / CPS promotion; zero gradients; zero shadows.
 
 use std.option.{Option, Some, None}
-use std.control.{(|>)}
-use std.list.{listLen, listNth, listAppend}
+use std.control.{(|>), len, lookup}
+use std.list.listAppend
 use std.vec.{Vec, vecNew, vecPush, vecToList}
 use std.str.intToStr
 use carafe.geom.{CursorPointer, CursorNotAllowed, Rect, maxFloat}
@@ -206,11 +206,11 @@ def flattenInto(
     parentKey: Option String,
     out: Vec (FlatTreeRow a)
 ): Void = {
-    let total = listLen(nodes);
+    let total = len(nodes);
     let idx = cell 0;
     for n in nodes {
         let isLast = @idx == total - 1;
-        let hasKids = listLen(n.nodeChildren) > 0;
+        let hasKids = len(n.nodeChildren) > 0;
         let isExp = hasKids && strListContains(expandedKeys, n.nodeKey);
         vecPush(out, FlatTreeRow {
             rowKey: n.nodeKey,
@@ -258,7 +258,7 @@ def findFlatRowIdxByKey(rows: List (FlatTreeRow a), targetKey: String): Int = {
     @found
 }
 
-def flatRowEnabledAt(rows: List (FlatTreeRow a), idx: Int): Bool = match listNth(rows, idx) {
+def flatRowEnabledAt(rows: List (FlatTreeRow a), idx: Int): Bool = match lookup(rows, idx) {
     Some(r) -> !(r.rowDisabled),
     None -> false,
 }
@@ -348,14 +348,14 @@ instance IntoView (TreeViewSpec a) {
         };
         let handleKey = (key: String, _shift: Bool, _cmd: Bool) -> {
             let rows = curRows();
-            let count = listLen(rows);
+            let count = len(rows);
             if (count <= 0) false
             else {
                 rovingSetCount(rc, count);
                 rovingSetEnabledFn(rc, idx -> flatRowEnabledAt(rows, idx));
                 let curIdx = treeSafeIndex(rovingActiveIndex(rc), count);
                 if (key == "ArrowRight") {
-                    match listNth(rows, curIdx) {
+                    match lookup(rows, curIdx) {
                         Some(fr) if (fr.rowHasChildren && !(fr.rowExpanded)) -> {
                             set(sp.expandedSig, strListAdd(peek(sp.expandedSig), fr.rowKey));
                             true
@@ -367,7 +367,7 @@ instance IntoView (TreeViewSpec a) {
                         _ -> false,
                     }
                 } else if (key == "ArrowLeft") {
-                    match listNth(rows, curIdx) {
+                    match lookup(rows, curIdx) {
                         Some(fr) if (fr.rowHasChildren && fr.rowExpanded) -> {
                             set(sp.expandedSig, strListRemove(peek(sp.expandedSig), fr.rowKey));
                             true
@@ -384,7 +384,7 @@ instance IntoView (TreeViewSpec a) {
                         None -> false,
                     }
                 } else if (key == "Enter" || key == " ") {
-                    match listNth(rows, curIdx) {
+                    match lookup(rows, curIdx) {
                         Some(fr) if (!(fr.rowDisabled)) -> {
                             selectRow(fr);
                             true
@@ -405,7 +405,7 @@ instance IntoView (TreeViewSpec a) {
 
         let body = switchView(sp.expandedSig, expKeys -> {
             let flat = flattenTree(sp.roots, expKeys, sp.maxIndentDepth);
-            let total = listLen(flat);
+            let total = len(flat);
             rovingSetCount(rc, total);
             rovingSetEnabledFn(rc, idx -> flatRowEnabledAt(flat, idx));
             // Align active cursor with selected key if roaming hasn't picked one yet

@@ -10,9 +10,8 @@
 
 use std.option.{Option, Some, None}
 use std.hash.Hash
-use std.control.{(|>)}
+use std.control.{(|>), len}
 use std.str.intToStr
-use std.list.listLen
 use carafe.geom.{CursorPointer, maxFloat}
 use carafe.reactive.Env
 use carafe.signal.{Signal, Live, signal, get, peek, setEq, (:=), withOwner, bindLive}
@@ -152,7 +151,7 @@ pub def (Live s (List a), Eq a, Eq k, Hash k) => messageListWithController(
 ): View / {Build, Env} = {
     let effSpec = VirtualListSpec { ..spec, controller: Some(ctrl.scroll), anchorBottom: true };
     let vlist0 = virtualListWithController(items, keyFn, effSpec, ctrl.list, renderItem) |> fill;
-    let prevCount = cell listLen(liveReadPeek(items));
+    let prevCount = cell len(liveReadPeek(items));
     let scroller = withNode(vlist0, (n: TreeNode) -> withOwner(nodeEnsureOwner(n), () -> {
         // Track user scroll position -> pin/unpin state transitions.
         let snapSig = scrollSnapshot(ctrl.scroll);
@@ -172,7 +171,7 @@ pub def (Live s (List a), Eq a, Eq k, Hash k) => messageListWithController(
         });
         // Auto-follow bottom on appended items while pinned; accumulate unread when unpinned.
         bindLive(items, list -> {
-            let nextLen = listLen(list);
+            let nextLen = len(list);
             let delta = nextLen - @prevCount;
             prevCount <- nextLen;
             if (delta > 0) {

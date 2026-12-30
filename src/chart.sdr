@@ -5,8 +5,8 @@
 // reactive to `carafe_ui.theme.theme()`, with live hover/tap crosshair & inspection tooltips.
 
 use std.option.{Option, Some, None}
-use std.control.{(|>)}
-use std.list.{listLen, listRev}
+use std.control.{(|>), len}
+use std.list.listRev
 use std.str.{intToStr}
 use std.vec.{Vec, vecNew, vecPush, vecLen, vecGet}
 use std.math.{sin, cos, sqrt, atan2, abs, floor, ceil}
@@ -371,7 +371,7 @@ def paintTooltip(
 
 /// Compact inline flat sparkline drawn natively on Carafe's GPU DisplayList.
 pub def sparkline(values: List Float, tone: ChartTone, w: Float, h: Float): View / Build = {
-    let n = listLen(values);
+    let n = len(values);
     let minV = cell 999999999.0;
     let maxV = cell (-999999999.0);
     let c1 = cell values;
@@ -434,7 +434,7 @@ pub def dotMatrixChart(
     w: Float,
     h: Float
 ): View / Build = {
-    let cols = listLen(values);
+    let cols = len(values);
     let safeRows = if (rows < 2) 2 else if (rows > 10) 10 else rows;
     let maxV = cell 0.0001;
     let c1 = cell values;
@@ -544,9 +544,9 @@ def renderCategoryChart(
     unit: String,
     heightPx: Float
 ): View / Build = {
-    let nCatRaw = listLen(labels);
+    let nCatRaw = len(labels);
     let nCats = if (nCatRaw > 0) nCatRaw else 1;
-    let nSer = listLen(series);
+    let nSer = len(series);
     let showLegend = nSer > 1;
     let legendH = if (showLegend) 24.0 else 0.0;
     let padL = 46.0;
@@ -906,7 +906,7 @@ pub def donutChart(items: List ChartItem, centerLabel: String, isDonut: Bool, he
         }
     };
     let tot = @total;
-    let nItems = listLen(items);
+    let nItems = len(items);
     let h = maxFloat(156.0, maxFloat(heightPx, 24.0 + intToFloat(nItems) * 22.0 + 16.0));
     let hoverIdx: Signal Int = signal(-1);
     let chartView: Cell (Option View) = cell None;

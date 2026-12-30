@@ -11,8 +11,8 @@
 // Zero host FFI; zero `carafe.flex`; zero L3 / CPS promotion; zero gradients.
 
 use std.option.{Option, Some, None}
-use std.control.{(|>)}
-use std.list.{listLen, listNth, listRev}
+use std.control.{(|>), len, lookup}
+use std.list.listRev
 use std.str.{strStartsWith, intToStr}
 use carafe.geom.{
     Rect, CursorPointer, PinchEvent, PinchMove,
@@ -268,10 +268,10 @@ pub def lightboxOpen(ctrl: LightboxController, url: String, title: String): Void
 
 /// Open a multi-image gallery at `index` in the Lightbox.
 pub def lightboxOpenGallery(ctrl: LightboxController, items: List LightboxItem, index: Int): Void = {
-    let n = listLen(items);
+    let n = len(items);
     if (n > 0) {
         let clamped = lightboxClampIndexInt(index, n);
-        let chosen = match listNth(items, clamped) {
+        let chosen = match lookup(items, clamped) {
             Some(it) -> it,
             None -> lightboxItem("", ""),
         };
@@ -291,7 +291,7 @@ pub def lightboxOpenGallery(ctrl: LightboxController, items: List LightboxItem, 
 /// Step to the previous (`delta = -1`) or next (`delta = 1`) image in the gallery.
 pub def lightboxStep(ctrl: LightboxController, delta: Int): Void = {
     let items = peek(ctrl.gallery);
-    let n = listLen(items);
+    let n = len(items);
     if (n > 1) {
         let nextIdx = lightboxStepIndexInt(peek(ctrl.index), delta, n);
         lightboxOpenGallery(ctrl, items, nextIdx)
@@ -499,7 +499,7 @@ pub def lightboxOverlayView(sp: LightboxOverlaySpec): View / {Build, Env} = {
                             withEnvFrameInReactor(compatReactor(), capturedEnv, () ->
                                 runBuildViewAndAttach(root.tree, root.id, rnOwn, true, false, () -> {
                                     let mobile = (sp.mobileFn)();
-                                    let galleryCountFn = () -> listLen(get(ctrl.gallery));
+                                    let galleryCountFn = () -> len(get(ctrl.gallery));
                                     let vpMetricsFn = () -> {
                                         let (winW, winH) = (sp.viewportFn)();
                                         let (st, sr, sb, sl) = (sp.safeAreaFn)();
@@ -814,7 +814,7 @@ pub def imageGalleryGridView(
     onOpenAt: Int -> Void,
     tidPrefix: String
 ): View / {Build, Env} = {
-    let n = listLen(items);
+    let n = len(items);
     if (n == 0) empty()
     else if (n == 1) {
         match items {

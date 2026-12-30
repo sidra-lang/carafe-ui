@@ -8,8 +8,7 @@
 // Spec-First `verified def` kernels for step quantization, boundary clamping, and `low <= high`.
 
 use std.option.{Option, Some, None}
-use std.control.{(|>)}
-use std.list.{listLen, listNth}
+use std.control.{(|>), len, lookup}
 use std.math.{isFinite}
 use std.str.{intToStr, floatToStr}
 use carafe.geom.{CursorPointer, CursorNotAllowed, CursorColResize, Rect, maxFloat, minFloat, clampFloat}
@@ -330,10 +329,10 @@ def (Eq a) => findRadioIdx(options: List (RadioOption a), cur: a): Int = {
 
 instance (Eq a) => IntoView (RadioGroupSpec a) {
     def intoView(sp: RadioGroupSpec a): View / {Build, Env} = {
-        let total = listLen(sp.options);
+        let total = len(sp.options);
         let isOptEnabled = (i: Int) -> {
             if ((sp.disabledFn)()) false
-            else match listNth(sp.options, i) {
+            else match lookup(sp.options, i) {
                 Some(o) -> !(o.radioIsDisabled),
                 None -> false,
             }
@@ -342,7 +341,7 @@ instance (Eq a) => IntoView (RadioGroupSpec a) {
         let rc = rovingController(total, sp.orientation, RovingWrap);
         rovingSetEnabledFn(rc, isOptEnabled);
         if (initIdx >= 0) { rovingSetActive(rc, initIdx) };
-        let selectAt = (idx: Int) -> match listNth(sp.options, idx) {
+        let selectAt = (idx: Int) -> match lookup(sp.options, idx) {
             Some(opt) -> {
                 if (!(opt.radioIsDisabled) && !((sp.disabledFn)())) {
                     rovingSetActive(rc, idx);

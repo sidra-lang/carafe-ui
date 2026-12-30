@@ -9,9 +9,9 @@
 // Zero host FFI; zero `carafe.flex`; zero L3 / CPS promotion; zero gradients; zero shadows.
 
 use std.option.{Option, Some, None}
-use std.control.{(|>)}
+use std.control.{(|>), len, lookup}
 use std.math.{sin, cos, pi}
-use std.list.{listLen, listNth, listAppend}
+use std.list.listAppend
 use std.vec.{Vec, vecNew, vecPush, vecToList}
 use std.str.intToStr
 use carafe.geom.{CursorPointer, CursorNotAllowed, Rect, maxFloat}
@@ -200,7 +200,7 @@ instance IntoView AccordionSpec {
                 None -> (),
             },
         };
-        let nItems = listLen(sp.items);
+        let nItems = len(sp.items);
         let panels = buildList(() -> {
             let idx = cell 0;
             for item in sp.items {
@@ -554,7 +554,7 @@ pub def avatarGroupTestId(tid: String): AvatarGroupSpec -> AvatarGroupSpec =
 
 instance IntoView AvatarGroupSpec {
     def intoView(sp: AvatarGroupSpec): View / {Build, Env} = {
-        let total = listLen(sp.items);
+        let total = len(sp.items);
         let vis = avatarVisibleCount(total, sp.maxVisible);
         let ov = avatarOverflowCount(total, sp.maxVisible);
         let px = avatarPx(sp.groupSize);
@@ -807,7 +807,7 @@ pub def breadcrumbTestId(tid: String): BreadcrumbSpec -> BreadcrumbSpec =
 
 instance IntoView BreadcrumbSpec {
     def intoView(sp: BreadcrumbSpec): View / {Build, Env} = {
-        let total = listLen(sp.items);
+        let total = len(sp.items);
         let collapse = sp.maxVisible >= 2 && breadcrumbShouldCollapse(total, sp.maxVisible);
         let tailStart = if (collapse) breadcrumbTailStart(total, sp.maxVisible) else 0;
         let nodes = buildList(() -> {
@@ -854,7 +854,7 @@ instance IntoView BreadcrumbSpec {
                 emitted <- @emitted + 1
             };
             if (collapse && total > 0) {
-                match listNth(sp.items, 0) {
+                match lookup(sp.items, 0) {
                     Some(first) -> emitItem(first, false, 0),
                     None -> (),
                 };
@@ -869,7 +869,7 @@ instance IntoView BreadcrumbSpec {
                 emitted <- @emitted + 1;
                 let i = cell tailStart;
                 while (@i < total) {
-                    match listNth(sp.items, @i) {
+                    match lookup(sp.items, @i) {
                         Some(it) -> emitItem(it, @i == total - 1, @i),
                         None -> (),
                     };

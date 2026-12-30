@@ -13,8 +13,7 @@
 // Zero host FFI; zero `carafe.flex`; zero L3 / CPS promotion; zero gradients.
 
 use std.option.{Option, Some, None}
-use std.control.{(|>)}
-use std.list.{listLen, listNth}
+use std.control.{(|>), len, lookup}
 use std.vec.{Vec, vecNew, vecPush, vecToList}
 use std.str.intToStr
 use carafe.geom.{CursorPointer, CursorNotAllowed, maxFloat, minFloat}
@@ -143,13 +142,13 @@ pub def buildPaletteEntries(filtered: List CommandItem): List PaletteEntry = {
     vecToList(out)
 }
 
-def cmdEnabledAt(items: List CommandItem, idx: Int): Bool = match listNth(items, idx) {
+def cmdEnabledAt(items: List CommandItem, idx: Int): Bool = match lookup(items, idx) {
     Some(c) -> !(c.cmdDisabled),
     None -> false,
 }
 
 def cmdFirstEnabled(items: List CommandItem): Int =
-    match rovingFindEnabled(-1, listLen(items), RovingForward, RovingClamp, idx -> cmdEnabledAt(items, idx)) {
+    match rovingFindEnabled(-1, len(items), RovingForward, RovingClamp, idx -> cmdEnabledAt(items, idx)) {
         Some(i) -> i,
         None -> -1,
     }
@@ -278,7 +277,7 @@ instance IntoView CommandPaletteSpec {
     def intoView(sp: CommandPaletteSpec): View / {Build, Env} = {
         installCarafeThemeBridge();
         let querySig = signal("");
-        let rc = rovingController(listLen(sp.items), RovingVertical, RovingWrap);
+        let rc = rovingController(len(sp.items), RovingVertical, RovingWrap);
         let fc = focusController();
         let baseSpec = modalSpec("");
         let mSpec = ModalSpec {
@@ -297,7 +296,7 @@ instance IntoView CommandPaletteSpec {
         }, (close, _cw, _ch) -> {
             let _ = setEq(querySig, "");
             let initFirst = cmdFirstEnabled(sp.items);
-            rovingSetCount(rc, listLen(sp.items));
+            rovingSetCount(rc, len(sp.items));
             rovingSetEnabledFn(rc, idx -> cmdEnabledAt(sp.items, idx));
             rovingSetActive(rc, initFirst);
 
@@ -312,7 +311,7 @@ instance IntoView CommandPaletteSpec {
             };
             let handleKey = (key: String, _shift: Bool, _cmd: Bool) -> {
                 let filtered = filterCommandItems(sp.items, peek(querySig));
-                let count = listLen(filtered);
+                let count = len(filtered);
                 if (key == "Escape") {
                     let _ = setEq(querySig, "");
                     close();
@@ -321,7 +320,7 @@ instance IntoView CommandPaletteSpec {
                     if (count <= 0) false
                     else {
                         let idx = paletteClampActiveIdx(rovingActiveIndex(rc), count);
-                        match listNth(filtered, idx) {
+                        match lookup(filtered, idx) {
                             Some(c) if (!(c.cmdDisabled)) -> {
                                 runCommand(c);
                                 true
@@ -403,7 +402,7 @@ instance IntoView CommandPaletteSpec {
                         ]) |> fillW |> padXY(16.0, 24.0) |> alignMid |> justifyMid |> testId(sp.panelTid + "-error")
                     } else {
                         let filtered = filterCommandItems(sp.items, q);
-                        let total = listLen(filtered);
+                        let total = len(filtered);
                         rovingSetCount(rc, total);
                         rovingSetEnabledFn(rc, idx -> cmdEnabledAt(filtered, idx));
                         rovingSetActive(rc, cmdFirstEnabled(filtered));

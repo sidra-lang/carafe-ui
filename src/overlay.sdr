@@ -11,8 +11,7 @@
 // strictly on floating surfaces; Spec-First `verified def` kernels for menu activation and tooltip placement.
 
 use std.option.{Option, Some, None}
-use std.control.{(|>)}
-use std.list.{listLen, listNth}
+use std.control.{(|>), len, lookup}
 use carafe.geom.{CursorPointer, CursorNotAllowed, Rect, edgesZero, minFloat, maxFloat, clampFloat}
 use carafe.color.{Color, rgba, transparent, withAlpha}
 use carafe.paint.{Shadow, shadow}
@@ -756,14 +755,14 @@ pub def menuItemEnabled(item: MenuItem): Bool = match item {
     MenuLabel(_) -> false,
 }
 
-def menuEnabledAt(items: List MenuItem, idx: Int): Bool = match listNth(items, idx) {
+def menuEnabledAt(items: List MenuItem, idx: Int): Bool = match lookup(items, idx) {
     Some(it) -> menuItemEnabled(it),
     None -> false,
 }
 
 /// Return the index of the first enabled interactive item in `items`, or `-1` if none.
 pub def menuFirstInteractive(items: List MenuItem): Int = {
-    let n = listLen(items);
+    let n = len(items);
     match rovingFindEnabled(-1, n, RovingForward, RovingClamp, idx -> menuEnabledAt(items, idx)) {
         Some(i) -> i,
         None -> -1,
@@ -777,7 +776,7 @@ pub def menuNavigate(items: List MenuItem, cur: Int, key: String): Option Int =
         RovingVertical,
         RovingWrap,
         cur,
-        listLen(items),
+        len(items),
         idx -> menuEnabledAt(items, idx),
         key
     )
@@ -1009,7 +1008,7 @@ def buildMenuPanel(
                 None -> false,
             }
         } else if (key == "ArrowRight") {
-            match listNth(activeList, cur) {
+            match lookup(activeList, cur) {
                 Some(MenuSubmenu { menuLabel, menuIconSpec: _, menuIsDisabled, menuItemTestId: _, menuChildren }) -> {
                     if (menuCanActivate(true, menuIsDisabled)) {
                         openSub(menuLabel, menuChildren);
@@ -1019,7 +1018,7 @@ def buildMenuPanel(
                 _ -> false,
             }
         } else if (key == "Enter" || key == " ") {
-            match listNth(activeList, cur) {
+            match lookup(activeList, cur) {
                 Some(it) -> {
                     if (menuItemEnabled(it)) {
                         activateItem(it);

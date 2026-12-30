@@ -7,8 +7,8 @@
 //   - `carafe_ui.markdown`: AST/parser re-exports, flat minimalist renderer, lists/tasks/callouts/tables/math/hooks/Env
 //   - `carafe_ui.chart`: GPU DisplayList charts (sparkline, bar, hbar, line, area, donut, scatter), hover tooltip
 
-use std.control.{(|>)}
-use std.list.{listAny, listLen, listAppend}
+use std.control.{(|>), any, len}
+use std.list.listAppend
 use std.option.{Option, Some, None}
 use std.str.{intToStr, strContains}
 use std.vec.{vecLen, vecGet}
@@ -574,8 +574,8 @@ def testMarkdownParserAndRenderer(): Void = {
     );
     let _ = testerStep(mt);
     assert(@blockMathCalls == ["E = mc^2"]);
-    assert(listAny(@inlineMathCalls, (s: String) -> s == "N=1600"));
-    assert(listAny(@inlineMathCalls, (s: String) -> s == "O(N^2)"));
+    assert(any(@inlineMathCalls, (s: String) -> s == "N=1600"));
+    assert(any(@inlineMathCalls, (s: String) -> s == "O(N^2)"));
     assert(testerHasDrawnText(mt, "Price $28k stays literal."));
     let htmlOut = markdownToHtmlWith(mathMd, opts);
     assert(strContains(htmlOut, "<span class=\"math-inline\">N=1600</span>"));
@@ -1696,7 +1696,7 @@ def testWave2SelectAndCombobox(): Void = {
     ];
     assert(selectContainsFold("United States", "states"));
     assert(!selectContainsFold("Japan", "germ"));
-    assert(std.list.listLen(filterSelectOptions(opts, "an")) == 2); // Japan, Germany
+    assert(std.control.len(filterSelectOptions(opts, "an")) == 2); // Japan, Germany
 
     let selSig: Signal (Option String) = signal(None);
     let comboSig: Signal (Option String) = signal(None);
@@ -1745,7 +1745,7 @@ def testWave2SelectAndCombobox(): Void = {
     let _ = testerSettleAnims(scT);
     assert(testerClickTag(scT, "opt-jp"));
     let _ = testerStep(scT);
-    assert(std.list.listLen(get(multiSig)) == 2);
+    assert(std.control.len(get(multiSig)) == 2);
     testerKey(scT, "Escape", false, false);
     let _ = testerSettleAnims(scT);
     assert(testerClickTag(scT, "w2-mcmb-chip-0-remove"));
@@ -2045,10 +2045,10 @@ def testWave3DataTable(): Void = {
     // Select-all toggle
     assert(testerClickTag(dtT, "w3-dt-select-all"));
     let _ = testerStep(dtT);
-    assert(std.list.listLen(get(selSig)) == 200);
+    assert(std.control.len(get(selSig)) == 200);
     assert(testerClickTag(dtT, "w3-dt-select-all"));
     let _ = testerStep(dtT);
-    assert(std.list.listLen(get(selSig)) == 0);
+    assert(std.control.len(get(selSig)) == 0);
 
     // Loading state keeps header visible
     loadSig := true;
@@ -2090,9 +2090,9 @@ def testWave3TreeView(): Void = {
         treeLeaf("readme", "README.md", "readme") |> treeNodeIcon(iconFile()),
     ];
     let f0 = flattenTree(roots, Nil, 10);
-    assert(std.list.listLen(f0) == 2);
+    assert(std.control.len(f0) == 2);
     let f1 = flattenTree(roots, ["src"], 10);
-    assert(std.list.listLen(f1) == 5);
+    assert(std.control.len(f1) == 5);
 
     let expSig: Signal (List String) = signal(Nil);
     let selSig: Signal (Option String) = signal(None);
@@ -2157,9 +2157,9 @@ def testWave3CommandPalette(): Void = {
             |> cmdKeywords("appearance light"),
     ];
     let f1 = filterCommandItems(cmds, "APPEAR");
-    assert(std.list.listLen(f1) == 1);
+    assert(std.control.len(f1) == 1);
     let entries = buildPaletteEntries(cmds);
-    assert(std.list.listLen(entries) == 5); // 2 headers + 3 commands
+    assert(std.control.len(entries) == 5); // 2 headers + 3 commands
 
     let openSig = signal(false);
     let cpT = testerNewDsl(700.0, 500.0, () ->
@@ -2338,7 +2338,7 @@ def testWave3StructureWidgets(): Void = {
 
 def testWave4IconsAndA11yThemes(): Void = {
     let all = carafe_ui.icon.allBuiltinIcons();
-    let total = listLen(all);
+    let total = len(all);
     assert(total >= 150);
 
     // Ensure unique names and non-empty SVG path strings across all built-in icons.
@@ -2362,11 +2362,11 @@ def testWave4IconsAndA11yThemes(): Void = {
     assert(lhc.highContrast);
     assert(lhc.colors.ink != lhc.colors.canvas);
     assert(lhc.floating.panelBorderWidth >= 1.0);
-    assert(listLen(lhc.floating.panelShadows) == 0);
+    assert(len(lhc.floating.panelShadows) == 0);
     assert(dhc.isDark);
     assert(dhc.highContrast);
     assert(dhc.colors.ink != dhc.colors.canvas);
-    assert(listLen(dhc.floating.panelShadows) == 0);
+    assert(len(dhc.floating.panelShadows) == 0);
 
     // reducedMotion lens keeps Theme.reducedMotion and Theme.motion.reducedMotion synchronized.
     let rmTh = lhc |> carafe_ui.theme.withReducedMotion(true);
@@ -2556,7 +2556,7 @@ def testWave1LoomReady(): Void = {
     assert(ca == 0 && cb == 10);
     let pal = syntaxPaletteForTheme(defaultThemeDark());
     let spans = highlightCode("sidra", "pub def hello(): Int = 42 // comment", pal);
-    assert(listLen(spans) >= 4);
+    assert(len(spans) >= 4);
 
     // 2. Pure unified diff kernels
     assert(diffAdvanceLineNos(0, 10, 20) == (11, 21));
@@ -2566,7 +2566,7 @@ def testWave1LoomReady(): Void = {
     assert(diffClampFoldLines(100, 40) == 40);
     assert(diffClampFoldLines(12, 40) == 12);
     let files = parseUnifiedDiff("diff --git a/foo.sdr b/foo.sdr\n--- a/foo.sdr\n+++ b/foo.sdr\n@@ -10,3 +10,4 @@\n ctx\n-old\n+new1\n+new2\n");
-    assert(listLen(files) == 1);
+    assert(len(files) == 1);
     match files {
         Cons(f, Nil) -> {
             assert(f.path == "foo.sdr");
@@ -2880,12 +2880,12 @@ def testWave2LoomPrimitives(): Void = {
     assert(normalizeHighlightLang("tsx") == LangJsTs);
     assert(normalizeHighlightLang("unknown") == LangPlain);
     let toks = highlightTokens("sidra", "pub def add(a: Int): Int = a + 1 // ok");
-    assert(listLen(toks) > 4);
+    assert(len(toks) > 4);
     let toks2 = highlightTokens("sidra", "pub def add(a: Int): Int = a + 1 // ok");
-    assert(listLen(toks2) == listLen(toks));
+    assert(len(toks2) == len(toks));
     let sp = syntaxPaletteForTheme(defaultThemeLight());
     let spans = tokensToSyntaxSpans(toks, sp);
-    assert(listLen(spans) == listLen(toks));
+    assert(len(spans) == len(toks));
 
     // 2. Frameless code block, copyChipEx, toastViewStyled, confirmCardView, menuItemsView,
     //    bareTextInput, passwordFieldDyn(revealedSig + clearOnCleanup), badgeColors, alertCustomColors,

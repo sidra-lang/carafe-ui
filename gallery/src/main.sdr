@@ -8,9 +8,9 @@
 //   - Zero gradients, zero flat shadows, zero host FFI, zero horizontal overflow (375px–1440px+)
 
 use std.option.{Option, Some, None}
-use std.control.{(|>)}
+use std.control.{(|>), len, lookup}
 use std.str.{intToStr}
-use std.list.{listLen, listNth, listAppend}
+use std.list.listAppend
 use std.vec.{Vec, vecNew, vecPush, vecGet, vecLen, vecToList}
 use std.show.{Show}
 use carafe.{
@@ -695,14 +695,14 @@ def toggleScale(): Void = {
 
 def chunkList(items: List a, cols: Int): List (List a) = {
     let effCols = if (cols < 1) 1 else cols;
-    let n = listLen(items);
+    let n = len(items);
     let outRows: Vec (List a) = vecNew();
     let i = cell 0;
     while (@i < n) {
         let rowBuf: Vec a = vecNew();
         let j = cell 0;
         while (@j < effCols && (@i + @j) < n) {
-            match listNth(items, @i + @j) {
+            match lookup(items, @i + @j) {
                 Some(it) -> vecPush(rowBuf, it),
                 None -> (),
             };
@@ -716,7 +716,7 @@ def chunkList(items: List a, cols: Int): List (List a) = {
 
 def wrapRow(items: List (Float, View), maxW: Float, gapPx: Float): View / {Build, Env} = {
     let safeMax = maxFloat(120.0, maxW);
-    let n = listLen(items);
+    let n = len(items);
     let rowStarts: Vec Int = vecNew();
     let rowEnds: Vec Int = vecNew();
     let startIdx = cell 0;
@@ -724,7 +724,7 @@ def wrapRow(items: List (Float, View), maxW: Float, gapPx: Float): View / {Build
     let curCount = cell 0;
     let i = cell 0;
     while (@i < n) {
-        let itemW = match listNth(items, @i) { Some((w, _)) -> w, None -> 80.0 };
+        let itemW = match lookup(items, @i) { Some((w, _)) -> w, None -> 80.0 };
         let needed = if (@curCount == 0) itemW else @curW + gapPx + itemW;
         if (@curCount > 0 && needed > safeMax) {
             vecPush(rowStarts, @startIdx);
@@ -751,7 +751,7 @@ def wrapRow(items: List (Float, View), maxW: Float, gapPx: Float): View / {Build
             let rViews = buildList(() -> {
                 let k = cell s;
                 while (@k < e) {
-                    match listNth(items, @k) {
+                    match lookup(items, @k) {
                         Some((_, v)) -> emit(v),
                         None -> (),
                     };
@@ -767,7 +767,7 @@ def wrapRow(items: List (Float, View), maxW: Float, gapPx: Float): View / {Build
 
 def wrapRowCentered(items: List (Float, View), maxW: Float, gapPx: Float): View / {Build, Env} = {
     let safeMax = maxFloat(120.0, maxW);
-    let n = listLen(items);
+    let n = len(items);
     let rowStarts: Vec Int = vecNew();
     let rowEnds: Vec Int = vecNew();
     let startIdx = cell 0;
@@ -775,7 +775,7 @@ def wrapRowCentered(items: List (Float, View), maxW: Float, gapPx: Float): View 
     let curCount = cell 0;
     let i = cell 0;
     while (@i < n) {
-        let itemW = match listNth(items, @i) { Some((w, _)) -> w, None -> 80.0 };
+        let itemW = match lookup(items, @i) { Some((w, _)) -> w, None -> 80.0 };
         let needed = if (@curCount == 0) itemW else @curW + gapPx + itemW;
         if (@curCount > 0 && needed > safeMax) {
             vecPush(rowStarts, @startIdx);
@@ -802,7 +802,7 @@ def wrapRowCentered(items: List (Float, View), maxW: Float, gapPx: Float): View 
             let rViews = buildList(() -> {
                 let k = cell s;
                 while (@k < e) {
-                    match listNth(items, @k) {
+                    match lookup(items, @k) {
                         Some((_, v)) -> emit(v),
                         None -> (),
                     };
@@ -1134,7 +1134,7 @@ def renderMiniWorkspace(st: GalleryState, isMobile: Bool, availW: Float): View /
         ], st.miniFilter),
         spacer(),
         if (!isMobile)
-            text(() -> intToStr(listLen(get(st.miniIssues))) + " issues · click row to inspect")
+            text(() -> intToStr(len(get(st.miniIssues))) + " issues · click row to inspect")
                 |> maxLines(1) |> size(11.0) |> ink(T.inkSubtle)
         else empty(),
         if (isMobile)
@@ -1200,7 +1200,7 @@ def renderMiniWorkspace(st: GalleryState, isMobile: Bool, availW: Float): View /
                 emit(rowV)
             }
         });
-        if (listLen(rows) == 0) {
+        if (len(rows) == 0) {
             col([text("No issues in this view") |> size(if (isMobile) 14.0 else 12.0) |> ink(T.inkSubtle)])
                 |> fillW |> pad(28.0) |> alignMid |> justifyMid
         } else {
@@ -2064,7 +2064,7 @@ def renderDataStructure(st: GalleryState, isMobile: Bool, stageW: Float): View /
                 wrapRow([
                     (170.0, toggle("Borderless", st.tableBorderlessOn)),
                     (150.0, toggle("Striped rows", st.tableStripedOn)),
-                    (140.0, row([text("Selected") |> size(11.5) |> ink(T.inkSubtle), countLabel(() -> intToStr(listLen(get(st.tableMulti))))]) |> gap(5.0) |> alignMid),
+                    (140.0, row([text("Selected") |> size(11.5) |> ink(T.inkSubtle), countLabel(() -> intToStr(len(get(st.tableMulti))))]) |> gap(5.0) |> alignMid),
                 ], stageW, 12.0),
                 switchView(() -> (get(st.tableBorderlessOn), get(st.tableStripedOn)), opts -> {
                     let (isBorderless, isStriped) = opts;
@@ -2438,7 +2438,7 @@ def iconCategories(): List String = [
 
 def renderIcons(st: GalleryState, isMobile: Bool, stageW: Float): View / {Build, Env} = {
     let all = allBuiltinIcons();
-    let totalCount = listLen(all);
+    let totalCount = len(all);
     let cols = if (stageW < 360.0) 3 else if (stageW < 540.0) 4 else if (stageW < 720.0) 6 else 7;
     let catItems = buildList(() -> {
         for c in iconCategories() {
@@ -2490,7 +2490,7 @@ def renderIcons(st: GalleryState, isMobile: Bool, stageW: Float): View / {Build,
                             if (matchCat && matchQ) { emit(item) }
                         }
                     });
-                    let matchCount = listLen(filtered);
+                    let matchCount = len(filtered);
                     if (matchCount == 0) {
                         intoView(
                             emptyState("No matching icons")
@@ -2530,7 +2530,7 @@ def renderIcons(st: GalleryState, isMobile: Bool, stageW: Float): View / {Build,
                                         )
                                     }
                                 });
-                                let rem = cols - listLen(gr);
+                                let rem = cols - len(gr);
                                 let pads = buildList(() -> {
                                     let p = cell 0;
                                     while (@p < rem) {

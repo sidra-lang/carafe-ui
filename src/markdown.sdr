@@ -6,10 +6,10 @@
 
 use std.option.{Option, Some, None}
 use std.bytes.{Bytes, bytesNew, bytesPushStr, bytesToString}
-use std.list.{listLen, listRev}
+use std.list.listRev
 use std.map.{Map, mapNew, mapGet, mapInsert}
 use std.str.{strTrim, strStartsWith, intToStr}
-use std.control.{(|>)}
+use std.control.{(|>), len}
 use carafe.geom.{Rect, CursorPointer, minFloat, maxFloat, absFloat, clampInt}
 use carafe.color.{Color, hex, transparent}
 use carafe.paint.{FitContain}
@@ -960,7 +960,7 @@ def renderMdTable(
     styleFn: () -> MdStyle,
     hooks: MdHooks
 ): View / Build = {
-    let colCount = listLen(headers);
+    let colCount = len(headers);
     if (colCount <= 0) empty()
     else {
         let s = styleFn();
@@ -1075,7 +1075,7 @@ def renderMdTable(
         let headerRow = row(headerCells)
             |> borderTRBL(0.0, 0.0, 1.0, 0.0, () -> styleFn().tableBorder)
             |> alignStretch;
-        let totalRows = listLen(rows);
+        let totalRows = len(rows);
         let bodyRows = buildList(() -> {
             let rc = cell rows;
             let rIdx = cell 0;
@@ -1155,7 +1155,7 @@ def renderMdList(
     hooks: MdHooks,
     inQuote: Bool
 ): View / Build = {
-    let totalItems = listLen(items);
+    let totalItems = len(items);
     let maxNum = startNum + (if (totalItems > 0) totalItems - 1 else 0);
     let orderedMarkerW = if (maxNum >= 100) 34.0 else if (maxNum >= 10) 27.0 else 22.0;
     let st = styleFn();
@@ -1382,7 +1382,7 @@ def renderMdBlockList(
                                     let (_, _, fg) = calloutColors(kind, styleFn());
                                     fg
                                 });
-                            let children = if (listLen(innerBlocks) > 0) {
+                            let children = if (len(innerBlocks) > 0) {
                                 Cons(titleV, renderMdBlockList(innerBlocks, styleFn, hooks, depth + 1, false, None, quoteDepth + 1))
                             } else {
                                 [titleV]
