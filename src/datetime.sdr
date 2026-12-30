@@ -8,27 +8,26 @@
 
 use std.option.{Option, Some, None}
 use std.control.{(|>)}
-use std.str.{intToStr}
-use carafe.geom.{CursorPointer, CursorNotAllowed, maxFloat}
+use std.str.intToStr
+use carafe.geom.{CursorPointer, CursorNotAllowed}
 use carafe.color.transparent
 use carafe.reactive.Env
-use carafe.signal.{Signal, signal, get, set, peek, setEq, (:=)}
+use carafe.signal.{Signal, signal, get, peek, setEq}
 use carafe.overlay.{PopoverSpec, popoverSpec, popover}
-use carafe.tree.{TreeNode, setNodeFocusable, setTreeFocusedId}
 use carafe.view.{
-    View, PopoverAnchor, PopoverAlign, PopoverStart, popoverAnchor, bindAnchor, withNode,
-    fillW, growW, width, height, minWidth, maxHeight, pad, padXY, padTRBL, gap,
-    alignMid, alignStart, alignStretch, justifyMid, justifyBetween, clip,
+    View, popoverAnchor,
+    fillW, growW, width, height, minWidth, pad, padXY, padTRBL, gap,
+    alignMid, alignStretch, justifyMid, justifyBetween,
     bg, hoverBg, border, radius, opacity,
     size, weight, tabularNums, maxLines, ink, cursor, ariaLabel,
     onClick, onKey, testId
 }
-use carafe.dsl.{Build, empty, emptyBox, col, row, stack, text, switchView, buildList, emit}
+use carafe.dsl.{Build, emptyBox, col, row, stack, text, switchView, buildList, emit}
 use carafe_ui.theme.{T, tok}
-use carafe_ui.icon.{IconSpec, icon, iconSize, iconCalendar, iconClock, iconChevronLeft, iconChevronRight}
-use carafe_ui.a11y.{ariaRole, ariaExpanded, ariaSelected, focusVisibleRing}
-use carafe_ui.overlay.installCarafeThemeBridge
-use carafe_ui.ui.{IntoView, DisableTarget, disabled, disabledVal}
+use carafe_ui.icon.{icon, iconSize, iconCalendar, iconClock, iconChevronLeft, iconChevronRight}
+use carafe_ui.a11y.{ariaRole, ariaSelected}
+use carafe_ui.overlay.{installCarafeThemeBridge, popoverFieldTrigger, focusableOverlayPanel}
+use carafe_ui.ui.{IntoView, DisableTarget}
 
 // ============================================================================
 // Pure Data Types & Spec-First Verified Gregorian Calendar Kernels
@@ -368,44 +367,27 @@ instance IntoView DatePickerSpec {
             None -> sp.placeholder,
         };
         let hasDate = () -> match get(sp.valueSig) { Some(_) -> true, None -> false };
-        let trigger = row([
-            text(triggerText)
-                |> growW(1.0)
-                |> minWidth(0.0)
-                |> maxLines(1)
-                |> size(T.fontMd)
-                |> tabularNums
-                |> ink(tok(th -> if (hasDate()) th.colors.ink else th.colors.inkSubtle)),
-            icon(iconCalendar()) |> iconSize(15.0) |> ink(T.inkSubtle),
-        ])
-            |> fillW
-            |> height(T.fieldH)
-            |> padXY(12.0, 0.0)
-            |> gap(8.0)
-            |> alignMid
-            |> bg(T.surface)
-            |> hoverBg(tok(th -> if ((sp.disabledFn)()) th.colors.surface else th.colors.surfaceHover))
-            |> border(1.0, tok(th ->
-                if ((sp.invalidFn)()) th.colors.danger
-                else if (get(openSig)) th.surfaces.focusBorder
-                else th.colors.border
-            ))
-            |> focusVisibleRing
-            |> radius(T.radiusMd)
-            |> cursor(() -> if ((sp.disabledFn)()) CursorNotAllowed else CursorPointer)
-            |> opacity(() -> if ((sp.disabledFn)()) 0.5 else 1.0)
-            |> onClick(() -> if (peek(openSig)) closeCal() else openCal())
-            |> onKey((key, _sh, _cm) -> {
+        let trigger = popoverFieldTrigger(
+            [
+                text(triggerText)
+                    |> growW(1.0)
+                    |> minWidth(0.0)
+                    |> maxLines(1)
+                    |> size(T.fontMd)
+                    |> tabularNums
+                    |> ink(tok(th -> if (hasDate()) th.colors.ink else th.colors.inkSubtle)),
+                icon(iconCalendar()) |> iconSize(15.0) |> ink(T.inkSubtle),
+            ],
+            openSig, anchor, sp.disabledFn, sp.invalidFn,
+            true, true, "button", sp.ariaLbl, sp.triggerTid,
+            () -> if (peek(openSig)) closeCal() else openCal(),
+            (key, _sh, _cm) -> {
                 if (!((sp.disabledFn)()) && (key == "Enter" || key == " " || key == "ArrowDown")) {
                     openCal();
                     true
                 } else false
-            })
-            |> bindAnchor(anchor)
-            |> ariaLabel(sp.ariaLbl)
-            |> ariaRole("button")
-            |> ariaExpanded(() -> get(openSig))
-            |> testId(sp.triggerTid);
+            }
+        );
 
         let basePop = popoverSpec();
         let pSpec = PopoverSpec {
@@ -578,11 +560,7 @@ instance IntoView DatePickerSpec {
                 |> alignStretch
                 |> onKey(handleCalKey)
                 |> ariaRole("dialog");
-            let panel1 = if (strLen(sp.panelTid) > 0) panel0 |> testId(sp.panelTid) else panel0;
-            withNode(panel1, (n: TreeNode) -> {
-                setNodeFocusable(n, true);
-                setTreeFocusedId(panel1.tree, panel1.id)
-            })
+            focusableOverlayPanel(panel0, sp.panelTid)
         });
         stack([trigger, overlay]) |> fillW
     }
@@ -668,44 +646,27 @@ instance IntoView TimePickerSpec {
                 true
             } else false
         };
-        let trigger = row([
-            text(() -> formatTimeHm(get(sp.valueSig)))
-                |> growW(1.0)
-                |> minWidth(0.0)
-                |> maxLines(1)
-                |> size(T.fontMd)
-                |> tabularNums
-                |> ink(T.ink),
-            icon(iconClock()) |> iconSize(15.0) |> ink(T.inkSubtle),
-        ])
-            |> fillW
-            |> height(T.fieldH)
-            |> padXY(12.0, 0.0)
-            |> gap(8.0)
-            |> alignMid
-            |> bg(T.surface)
-            |> hoverBg(tok(th -> if ((sp.disabledFn)()) th.colors.surface else th.colors.surfaceHover))
-            |> border(1.0, tok(th ->
-                if ((sp.invalidFn)()) th.colors.danger
-                else if (get(openSig)) th.surfaces.focusBorder
-                else th.colors.border
-            ))
-            |> focusVisibleRing
-            |> radius(T.radiusMd)
-            |> cursor(() -> if ((sp.disabledFn)()) CursorNotAllowed else CursorPointer)
-            |> opacity(() -> if ((sp.disabledFn)()) 0.5 else 1.0)
-            |> onClick(() -> if (!((sp.disabledFn)())) { let _ = setEq(openSig, !(peek(openSig))); () })
-            |> onKey((key, _sh, _cm) -> {
+        let trigger = popoverFieldTrigger(
+            [
+                text(() -> formatTimeHm(get(sp.valueSig)))
+                    |> growW(1.0)
+                    |> minWidth(0.0)
+                    |> maxLines(1)
+                    |> size(T.fontMd)
+                    |> tabularNums
+                    |> ink(T.ink),
+                icon(iconClock()) |> iconSize(15.0) |> ink(T.inkSubtle),
+            ],
+            openSig, anchor, sp.disabledFn, sp.invalidFn,
+            true, true, "button", sp.ariaLbl, sp.triggerTid,
+            () -> if (!((sp.disabledFn)())) { let _ = setEq(openSig, !(peek(openSig))); () },
+            (key, _sh, _cm) -> {
                 if (!((sp.disabledFn)()) && (key == "Enter" || key == " " || key == "ArrowDown")) {
                     let _ = setEq(openSig, true);
                     true
                 } else false
-            })
-            |> bindAnchor(anchor)
-            |> ariaLabel(sp.ariaLbl)
-            |> ariaRole("button")
-            |> ariaExpanded(() -> get(openSig))
-            |> testId(sp.triggerTid);
+            }
+        );
 
         let basePop = popoverSpec();
         let pSpec = PopoverSpec {
@@ -778,11 +739,7 @@ instance IntoView TimePickerSpec {
                 |> alignStretch
                 |> onKey(handleKey)
                 |> ariaRole("dialog");
-            let panel1 = if (strLen(sp.panelTid) > 0) panel0 |> testId(sp.panelTid) else panel0;
-            withNode(panel1, (n: TreeNode) -> {
-                setNodeFocusable(n, true);
-                setTreeFocusedId(panel1.tree, panel1.id)
-            })
+            focusableOverlayPanel(panel0, sp.panelTid)
         });
         stack([trigger, overlay]) |> fillW
     }

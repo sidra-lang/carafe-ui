@@ -15,28 +15,27 @@ use std.option.{Option, Some, None}
 use std.control.{(|>), len, lookup}
 use std.hash.Hash
 use std.math.isFinite
-use std.list.listAppend
 use std.vec.{Vec, vecNew, vecPush, vecGet, vecSet, vecLen, vecToList}
 use std.str.intToStr
-use carafe.geom.{CursorPointer, CursorNotAllowed, maxFloat, minFloat}
+use carafe.geom.{CursorPointer, maxFloat}
 use carafe.color.transparent
 use carafe.reactive.Env
-use carafe.signal.{Signal, signal, get, set, peek, setEq, (:=)}
+use carafe.signal.{Signal, signal, get, set, peek, setEq}
 use carafe.list.{VirtualListSpec, fixedVirtualListSpec, virtualList}
 use carafe.tree.{TreeNode, setNodeFocusable}
 use carafe.view.{
     View, ScrollController, withNode,
-    fill, fillW, growW, width, height, minWidth, minHeight, maxHeight,
-    pad, padXY, padTRBL, gap, alignStart, alignMid, alignEnd, alignStretch,
+    fillW, growW, width, height, minWidth,
+    padXY, gap, alignMid, alignStretch,
     justifyStart, justifyMid, justifyEnd, clip,
-    bg, hoverBg, activeBg, border, borderTRBL, radius, opacity,
-    size, weight, maxLines, tabularNums, ink, cursor, ariaLabel,
+    bg, hoverBg, border, borderTRBL, radius,
+    size, weight, maxLines, ink, cursor, ariaLabel,
     onClick, onKey, testId
 }
-use carafe.dsl.{Build, empty, emptyBox, col, row, stack, text, when, switchView, buildList, emit}
+use carafe.dsl.{Build, empty, emptyBox, col, row, text, when, switchView, buildList, emit}
 use carafe_ui.theme.{T, tok, useTheme}
-use carafe_ui.icon.{IconSpec, icon, iconSize, iconChevronUp, iconChevronDown, iconChevronsUpDown, iconCheck}
-use carafe_ui.a11y.{ariaRole, ariaSelected, ariaChecked, ariaBusy, focusVisibleRing}
+use carafe_ui.icon.{icon, iconSize, iconChevronUp, iconChevronDown, iconChevronsUpDown, iconCheck}
+use carafe_ui.a11y.{rovingClampIndex, ariaRole, ariaSelected, ariaChecked, ariaBusy, focusVisibleRing, listContainsEq, listToggleEq}
 use carafe_ui.feedback.{spinner, spinnerLabel, progressIndeterminate, progressTrackHeight, progressNoTrackBg, progressTestId}
 use carafe_ui.ui.{IntoView, intoView, emptyState, emptySubtitle, delayedBool}
 
@@ -92,17 +91,8 @@ pub data DataColumn a {
 pub def sortStateNone(): SortState = SortState { colIdx: -1, dir: SortNone }
 
 /// Clamp a column index into `[0, colCount - 1]`, or `-1` when `colCount == 0`.
-pub verified def tableClampColIdx(idx: Int, colCount: Int): Int
-    requires colCount >= 0
-    ensures r -> (colCount == 0 ==> r == -1)
-        && (colCount > 0 ==> r >= 0 && r < colCount)
-        && (colCount > 0 && idx >= 0 && idx < colCount ==> r == idx)
-        && (colCount > 0 && idx < 0 ==> r == 0)
-        && (colCount > 0 && idx >= colCount ==> r == colCount - 1)
-= if (colCount <= 0) -1
-  else if (idx < 0) 0
-  else if (idx >= colCount) colCount - 1
-  else idx
+pub def tableClampColIdx(idx: Int, colCount: Int): Int =
+    rovingClampIndex(idx, colCount)
 
 /// Check the structural sort-state invariant:
 /// `SortNone` carries `colIdx == -1`; `SortAsc`/`SortDesc` carry `0 <= colIdx < colCount`.
@@ -289,26 +279,6 @@ def dtApplyJustify(a: TableAlign): View -> View = (v: View) -> match a {
     TableRight -> v |> justifyEnd,
 }
 
-def (Eq k) => dtListContains(xs: List k, target: k): Bool = {
-    let found = cell false;
-    for x in xs {
-        if (x == target) { found <- true }
-    };
-    @found
-}
-
-def (Eq k) => dtListRemove(xs: List k, target: k): List k = {
-    let out: Vec k = vecNew();
-    for x in xs {
-        if (!(x == target)) { vecPush(out, x) }
-    };
-    vecToList(out)
-}
-
-def (Eq k) => dtListToggle(xs: List k, target: k): List k =
-    if (dtListContains(xs, target)) dtListRemove(xs, target)
-    else listAppend(xs, [target])
-
 // ============================================================================
 // DataTable Pipeable Builder & Rendering
 // ============================================================================
@@ -456,7 +426,7 @@ instance (Eq a, Eq k, Hash k) => IntoView (DataTableSpec a k) {
                 None -> false,
             },
             SelectMulti -> match sp.multiSelSig {
-                Some(sig) -> dtListContains(get(sig), rk),
+                Some(sig) -> listContainsEq(get(sig), rk),
                 None -> false,
             },
         };
@@ -475,7 +445,7 @@ instance (Eq a, Eq k, Hash k) => IntoView (DataTableSpec a k) {
             },
             SelectMulti -> match sp.multiSelSig {
                 Some(sig) -> {
-                    let next = dtListToggle(peek(sig), rk);
+                    let next = listToggleEq(peek(sig), rk);
                     set(sig, next)
                 },
                 None -> (),
@@ -490,7 +460,7 @@ instance (Eq a, Eq k, Hash k) => IntoView (DataTableSpec a k) {
                     let selNow = get(sig);
                     let allOk = cell true;
                     for r in rowsNow {
-                        if (!(dtListContains(selNow, (sp.keyFn)(r)))) { allOk <- false }
+                        if (!(listContainsEq(selNow, (sp.keyFn)(r)))) { allOk <- false }
                     };
                     @allOk
                 }

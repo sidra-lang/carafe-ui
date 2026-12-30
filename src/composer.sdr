@@ -10,18 +10,17 @@
 use std.option.{Option, Some, None}
 use std.control.{(|>)}
 use carafe.geom.{CursorPointer, CursorNotAllowed, EnterKeyHint, EnterKeySend, maxFloat}
-use carafe.color.{transparent, withAlpha}
+use carafe.color.withAlpha
 use carafe.reactive.Env
 use carafe.signal.{Signal, get, peek}
-use carafe.tree.{TreeNode, setNodeFocusBorderColor}
 use carafe.dsl.{Build, empty, spacer, col, row, text, buildList, emit}
 use carafe.view.{
     View, FocusController, focusController, focusInputEnd,
-    fillW, growW, width, height, minWidth, minHeight, padXY, padTRBL, gap,
+    fillW, growW, width, height, minWidth, padXY, padTRBL, gap,
     alignMid, alignStretch, justifyMid, clip,
     bg, hoverBg, activeBg, border, focusBorder, focusWithin, radius, opacity, size, weight, maxLines, ink, cursor, onClick, ariaLabel, testId
 }
-use carafe_ui.theme.{T, FieldPlain, useTheme, isTouchScale, tok}
+use carafe_ui.theme.{T, FieldPlain, isTouchScale, tok}
 use carafe_ui.icon.{IconSpec, icon, iconSize, iconArrowUp}
 use carafe_ui.ui.{
     IntoView, intoView, textField, multiline, autoGrow, fieldStyle,

@@ -5,10 +5,11 @@
 // into hot paths (`DropdownMenu`, `ContextMenu`, `segmentedTabs`, and consumer controls).
 
 use std.option.{Option, Some, None}
+use std.list.listAppend
 use std.map.{Map, mapNew, mapGet, mapInsert, mapRemove}
+use std.vec.{Vec, vecNew, vecPush, vecToList}
 use std.control.{(|>)}
 use carafe.color.Color
-use carafe.reactive.Env
 use carafe.signal.{
     Signal, Live, SlotKey, compatReactor, slotKeyNew, reactorSlot,
     signal, get, peek, setEq, bindLive, withOwner, onCleanup
@@ -18,7 +19,7 @@ use carafe.tree.{
     setNodeFocusable, markNodePaintDirty
 }
 use carafe.view.{View, withNode, focusBorder, focusWithin}
-use carafe_ui.theme.{T}
+use carafe_ui.theme.T
 
 // ============================================================================
 // Spec-First Verified Roving Navigation Kernels
@@ -212,8 +213,9 @@ pub def rovingFindEnabled(
         while (!(@done)) {
             let p = @pos;
             let st = @steps;
-            let decision = rovingScanDecision(p, st, count, isEnabled(p), forward, scanMode);
-            if (isEnabled(p)) {
+            let enabled = isEnabled(p);
+            let decision = rovingScanDecision(p, st, count, enabled, forward, scanMode);
+            if (enabled) {
                 result <- Some(p);
                 done <- true
             } else if (decision < 0) {
@@ -532,3 +534,34 @@ pub def (Live s Bool) => ariaBusy(src: s): View -> View = (v: View) ->
             markNodePaintDirty(v.tree, v.id)
         })
     ))
+
+// ============================================================================
+// Internal Shared List Set Helpers (Used by Select, TreeView, DataTable, Structure)
+// ============================================================================
+
+/// Linear membership check for small UI selection/expansion lists.
+pub def (Eq a) => listContainsEq(xs: List a, target: a): Bool = {
+    let found = cell false;
+    for x in xs {
+        if (x == target) { found <- true }
+    };
+    @found
+}
+
+/// Remove all elements equal to `target`, preserving order.
+pub def (Eq a) => listRemoveEq(xs: List a, target: a): List a = {
+    let out: Vec a = vecNew();
+    for x in xs {
+        if (!(x == target)) { vecPush(out, x) }
+    };
+    vecToList(out)
+}
+
+/// Append `target` if not already present.
+pub def (Eq a) => listAddEq(xs: List a, target: a): List a =
+    if (listContainsEq(xs, target)) xs else listAppend(xs, [target])
+
+/// Toggle membership of `target` in `xs`.
+pub def (Eq a) => listToggleEq(xs: List a, target: a): List a =
+    if (listContainsEq(xs, target)) listRemoveEq(xs, target)
+    else listAppend(xs, [target])

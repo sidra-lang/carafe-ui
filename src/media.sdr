@@ -14,17 +14,14 @@ use std.option.{Option, Some, None}
 use std.control.{(|>), len, lookup}
 use std.list.listRev
 use std.str.{strStartsWith, intToStr}
-use carafe.geom.{
-    Rect, CursorPointer, PinchEvent, PinchMove,
-    minFloat, maxFloat, clampFloat, absFloat
-}
-use carafe.color.{Color, hex, rgba, transparent}
-use carafe.paint.{Painter, ImageFit, FitContain, FitCover, drawImage}
+use carafe.geom.{CursorPointer, PinchEvent, PinchMove, minFloat, maxFloat, clampFloat}
+use carafe.color.{hex, rgba, transparent}
+use carafe.paint.{FitContain, FitCover}
 use carafe.reactive.{Env, reactorEnvFrame, withEnvFrameInReactor}
-use carafe.signal.{Signal, signal, get, peek, setEq, batch, effect, compatReactor, untracked, (:=)}
+use carafe.signal.{Signal, signal, get, peek, batch, compatReactor, untracked, (:=)}
 use carafe.anim.{Anim, Instant, easeOut, reducedMotion}
 use carafe.focus.{keyChord, scopedShortcut}
-use carafe.tree.{TreeNode, nodeEnsureOwner, markNodePaintDirty}
+use carafe.tree.{TreeNode, nodeEnsureOwner}
 use carafe.dsl.{Build, empty, emptyBox, spacer, col, row, stack, text, image, when, switchView, buildList, emit, runBuildViewAndAttach}
 use carafe.view.{
     View, withNode, withBuildScope, presentOverlayWithPriority, imageFit,
@@ -33,9 +30,9 @@ use carafe.view.{
     bg, hoverBg, activeBg, border, radius, opacity, scale, offsetX, offsetY, layer,
     pointerEvents, pointerPassThrough,
     size, weight, tabularNums, maxLines, ink, cursor, ariaLabel,
-    onClick, onDoubleTap, onPinch, onDrag, onWheel, onPaint, testId
+    onClick, onDoubleTap, onPinch, onDrag, onWheel, testId
 }
-use carafe_ui.theme.{T, useTheme, themeReducedMotion}
+use carafe_ui.theme.{T, themeReducedMotion}
 use carafe_ui.icon.{
     IconSpec, icon, iconSize, iconClose, iconArrowLeft, iconArrowRight,
     iconImage, iconRefresh, iconZoomIn, iconZoomOut

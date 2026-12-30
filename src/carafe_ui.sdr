@@ -102,7 +102,7 @@ pub use carafe_ui.markdown.{
 }
 pub use carafe_ui.chart.{
     ChartTone, ToneAuto, ToneBlue, ToneGreen, ToneAmber, TonePurple, ToneRed, ToneOrange, ToneMuted, ToneMutedInk,
-    ChartSeries, ChartItem, ScatterPoint, ScatterSeries, chartToneColor,
+    ChartSeries, ChartItem, ScatterPoint, ScatterSeries, chartToneColor, fmtNum, approxTextW,
     sparkline, dotMatrixChart, barChart, hbarChart, lineChart, areaChart, donutChart, scatterChart,
     SegmentItem, segmentItem, segmentPermilleInt, segmentedBar, inlineMetricBar
 }
@@ -189,7 +189,7 @@ pub use carafe_ui.feedback.{
 }
 pub use carafe_ui.overlay.{
     installCarafeThemeBridge, themeFloatingSurface, floatingPillShadows, themeFloatingPillSurface,
-    toastViewStyled, defaultToastView, defaultToastSurface, themedToastHost,
+    toastViewStyled, defaultToastView, themedToastHost,
     showUndoToast, showUndoToastWith, tooltipEstimateWidthPx,
     confirmCardView, menuItemsView,
     tooltipPlaceBelowInt, tooltipTopInt, menuScrollMaxHeightInt, popoverBodyMaxHeightInt,

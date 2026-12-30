@@ -1,4 +1,3 @@
-use carafe.tree.{NodeIcon}
 // Carafe Layer 4 (`carafe_ui.icon`):
 // First-class cross-platform 1.5px optical-stroke vector icons rendered via `OP_ICON`.
 // All built-in paths live on a clean 24x24 optical grid and rasterize synchronously at
@@ -7,7 +6,7 @@ use carafe.tree.{NodeIcon}
 
 use std.control.{(|>)}
 use std.math.isFinite
-use carafe.geom.{SizeFixed}
+use carafe.geom.SizeFixed
 use carafe.signal.{Live, withOwner, bindLive, effect}
 use carafe.paint.{iconFlagStroke, iconFlagFill, iconFlagFillStroke}
 use carafe.tree.{NodeIcon, TreeNode, nodeCustomTextColor, nodeEnsureOwner, nodeHeight, nodeIcon, nodeTextColor, nodeWidth, setNodeHeight, setNodeIcon, setNodeTextColor, setNodeWidth, markNodeLayoutDirty, markNodePaintDirty}

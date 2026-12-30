@@ -29,20 +29,20 @@ use carafe.view.{
     View, FocusController, focusController, bindFocus, focusInput, focusInputEnd,
     withNode, minHitTarget,
     fill, fillW, fillH, growW, width, height, minWidth, minHeight, maxWidth, maxHeight, pad, padXY, padTRBL, gap,
-    alignStart, alignMid, alignStretch, justifyMid, clip, layer, pointerEvents,
-    opacity, offsetX, scale, bg, hoverBg, activeBg, border, borderTRBL, focusBorder, focusWithin, radius,
-    size, lineHeight, weight, bold, tracking, mono, tabularNums, wrap, maxLines, selectable, ink,
-    onClick, onDrag, onHover, onPressChange, onKey, cursor, ariaLabel, testId
+    alignStart, alignMid, alignStretch, justifyMid, clip, pointerEvents,
+    offsetX, bg, hoverBg, activeBg, border, borderTRBL, focusBorder, focusWithin, radius,
+    size, lineHeight, weight, tracking, mono, tabularNums, wrap, maxLines, selectable, ink,
+    onClick, onDrag, onDragEnd, onDragCancel, onHover, onPressChange, onKey, cursor, ariaLabel, testId
 }
 use carafe.dsl.{Build, empty, emptyBox, spacer, col, row, stack, text, when, switchView, buildList, emit}
-use carafe.motion.{transitionSpec, crossfadeReveal, collapsibleReveal}
+use carafe.motion.{transitionSpec, collapsibleReveal}
 use carafe_ui.icon.{IconSpec, icon, iconSize, strokeWidth, iconSearch, iconClose, iconCheck, iconChevronRight}
 use carafe_ui.a11y.{RovingHorizontal, RovingWrap, rovingHandleKey, ariaRole, ariaChecked, ariaSelected}
 use carafe_ui.theme.{
     T, Theme, TabStyle, TabUnderline, TabPill, TabBoxed, TabGhostPill,
-    RowStyle, RowHairline, RowNone, RowInset,
+    RowHairline, RowInset,
     FieldStyle, FieldPlain, FieldSubtle, FieldOutlined, FieldUnderline,
-    useTheme, peekTheme, themeReducedMotion, tok, provideThemeOverride, isTouchScale, touchTargetMinPx, concentricRadius
+    useTheme, peekTheme, themeReducedMotion, tok, isTouchScale, touchTargetMinPx, concentricRadius
 }
 use std.str.floatToStr
 
@@ -558,25 +558,8 @@ pub data ButtonSpec {
 }
 
 /// Construct a modern Token-driven `button` (`button("Save", onSave) |> primary |> sm |> intoView`).
-pub def button(label: String, onPress: () -> Void): ButtonSpec = ButtonSpec {
-    labelFn: () -> label,
-    onPressFn: onPress,
-    variant: BtnSubtle,
-    ctrlSize: SizeMd,
-    leadIcon: None,
-    disabledFn: () -> false,
-    loadingFn: () -> false,
-    ariaLbl: "",
-    customH: None,
-    customPadX: None,
-    customFs: None,
-    customWeight: None,
-    borderless: false,
-    customFgFn: None,
-    customBgFn: None,
-    customHoverFn: None,
-    customActiveFn: None,
-}
+pub def button(label: String, onPress: () -> Void): ButtonSpec =
+    buttonDyn(() -> label, onPress)
 
 /// Construct a modern `button` with a reactive label callback.
 pub def buttonDyn(label: () -> String, onPress: () -> Void): ButtonSpec = ButtonSpec {
@@ -641,8 +624,6 @@ instance IntoView ButtonSpec {
     def intoView(sp: ButtonSpec): View / {Build, Env} = {
         let fgTok = tok(th -> if (sp.disabledFn()) (if (th.isDark) withAlpha(th.colors.inkSubtle, 190) else withAlpha(th.colors.inkSubtle, 200)) else match sp.customFgFn { Some(f) -> f(), None -> btnFgOf(th, sp.variant) });
         let bgTok = tok(th -> if (sp.disabledFn()) (match sp.variant { BtnGhost -> transparent(), _ -> if (th.isDark) th.colors.surfaceAlt else th.colors.surfaceHover }) else match sp.customBgFn { Some(f) -> f(), None -> btnBgOf(th, sp.variant) });
-        let hovTok = tok(th -> match sp.customHoverFn { Some(f) -> f(), None -> btnHoverOf(th, sp.variant) });
-        let actTok = tok(th -> match sp.customActiveFn { Some(f) -> f(), None -> btnActiveOf(th, sp.variant) });
         let borderWTok = tok(th -> if (sp.borderless) 0.0 else match sp.variant { BtnGhost -> 0.0, _ -> th.style.buttonBorderWidth });
         let borderTok = tok(th -> if (sp.borderless) transparent() else if (sp.disabledFn()) (match sp.variant { BtnGhost -> transparent(), _ -> th.surfaces.borderSubtle }) else btnBorderOf(th, sp.variant));
         let hTok = tok(th -> match sp.customH { Some(h) -> h, None -> btnHOf(th, sp.ctrlSize) });
@@ -692,7 +673,6 @@ instance IntoView ButtonSpec {
                     }
                 })
                 |> dimAlphaOpacity(() -> if (sp.loadingFn()) 0.88 else 1.0);
-            let _ = (hovTok, actTok);
             withNode(btnRow, (n: TreeNode) -> withOwner(nodeEnsureOwner(n), () -> {
                 bindLive(padXTok, px -> {
                     let nextPad = edgesTRBL(0.0, px, 0.0, px);
@@ -728,20 +708,8 @@ pub data IconBtnSpec {
 }
 
 /// Construct a modern Token-driven `iconButton` (`iconButton(iconClose(), onClose) |> ghost |> ariaLabelOf("Close") |> intoView`).
-pub def iconButton(spec: IconSpec, onPress: () -> Void): IconBtnSpec = IconBtnSpec {
-    iconFn: () -> spec,
-    onPressFn: onPress,
-    variant: BtnGhost,
-    ctrlSize: SizeMd,
-    disabledFn: () -> false,
-    activeFn: () -> false,
-    ariaLbl: "",
-    customDim: None,
-    customRadius: None,
-    customIconPx: None,
-    customMinHit: None,
-    customInkFn: None,
-}
+pub def iconButton(spec: IconSpec, onPress: () -> Void): IconBtnSpec =
+    iconButtonDyn(() -> spec, onPress)
 
 /// Construct a modern Token-driven `iconButton` with a reactive `() -> IconSpec`.
 pub def iconButtonDyn(specFn: () -> IconSpec, onPress: () -> Void): IconBtnSpec = IconBtnSpec {
@@ -1131,22 +1099,8 @@ pub data ListRowSpec {
 }
 
 /// Construct a modern Token-driven `listRow` (`listRow("Title") |> subtitle("Sub") |> rowPress(cb) |> intoView`).
-pub def listRow(title: String): ListRowSpec = ListRowSpec {
-    titleFn: () -> title,
-    subtitleFn: () -> "",
-    metaFn: () -> "",
-    badgeFn: () -> "",
-    badgePill: false,
-    leadFn: None,
-    trailFn: None,
-    actionsFn: None,
-    showChevron: false,
-    roundedHover: true,
-    showDivider: true,
-    selectedFn: () -> false,
-    disabledFn: () -> false,
-    onPressFn: None,
-}
+pub def listRow(title: String): ListRowSpec =
+    listRowDyn(() -> title)
 
 /// Construct a modern Token-driven `listRow` with a reactive `() -> String` title.
 pub def listRowDyn(titleFn: () -> String): ListRowSpec = ListRowSpec {
@@ -1303,15 +1257,7 @@ pub data SegmentedTabsSpec a {
 
 /// Construct modern Token-driven `segmentedTabs` bound to `Signal a`.
 pub def (Eq a) => segmentedTabs(items: List (TabItem a), selected: Signal a): SegmentedTabsSpec a =
-    SegmentedTabsSpec {
-        items: items,
-        selectedFn: () -> get(selected),
-        onSelectFn: v -> selected := v,
-        styleOverride: None,
-        fitWidth: false,
-        equalWidth: false,
-        compact: false,
-    }
+    segmentedTabsOn(items, () -> get(selected), v -> selected := v)
 
 /// Construct controlled modern Token-driven `segmentedTabs`.
 pub def (Eq a) => segmentedTabsOn(items: List (TabItem a), selected: () -> a, onSelect: a -> Void): SegmentedTabsSpec a =
@@ -1350,6 +1296,82 @@ def (Eq a) => tabIdxOf(items: List (TabItem a), cur: a): Int = {
     @found
 }
 
+data SlidingPillTracker {
+    itemXs: Vec Float,
+    itemWs: Vec Float,
+    barInnerX: Cell Float,
+    hasGeom: Signal Bool,
+    pillX: Anim Float,
+    pillW: Anim Float,
+    inited: Cell Bool,
+    pillNodeRef: Cell (Option (carafe.tree.UiTree, Int)),
+    slideGen: Cell Int,
+    selectedIdxFn: () -> Int,
+}
+
+def slidingPillTrackerNew(total: Int, selectedIdxFn: () -> Int): SlidingPillTracker = {
+    let xs: Vec Float = vecNew();
+    let ws: Vec Float = vecNew();
+    let i = cell 0;
+    while (@i < total) {
+        vecPush(xs, 0.0);
+        vecPush(ws, 0.0);
+        i <- @i + 1
+    };
+    SlidingPillTracker {
+        itemXs: xs,
+        itemWs: ws,
+        barInnerX: cell 0.0,
+        hasGeom: signal(false),
+        pillX: animValue(0.0),
+        pillW: animValue(0.0),
+        inited: cell false,
+        pillNodeRef: cell None,
+        slideGen: cell 0,
+        selectedIdxFn: selectedIdxFn,
+    }
+}
+
+def slidingPillSync(tr: SlidingPillTracker, animateMove: Bool): Void = {
+    let curIdx = (tr.selectedIdxFn)();
+    if (curIdx >= 0 && curIdx < vecLen(tr.itemWs)) {
+        let tw = match vecGet(tr.itemWs, curIdx) { Some(v) -> v, None -> 0.0 };
+        if (tw > 0.5) {
+            let tx = match vecGet(tr.itemXs, curIdx) { Some(v) -> v, None -> 0.0 };
+            let relX = maxFloat(0.0, tx - @(tr.barInnerX));
+            let useAnim = animateMove && @(tr.inited) && !(reducedMotion()) && !(themeReducedMotion());
+            if (useAnim) {
+                let gen = @(tr.slideGen) + 1;
+                tr.slideGen <- gen;
+                match @(tr.pillNodeRef) { Some((t, pid)) -> promoteNodeLayer(t, pid), None -> () };
+                let mot = motionSpring(0.22, 0.05);
+                animTo(tr.pillW, tw, mot);
+                animToThen(tr.pillX, relX, mot, () -> {
+                    if (@(tr.slideGen) == gen) {
+                        match @(tr.pillNodeRef) { Some((t, pid)) -> demoteNodeLayer(t, pid), None -> () }
+                    }
+                })
+            } else {
+                animTo(tr.pillX, relX, Instant);
+                animTo(tr.pillW, tw, Instant)
+            };
+            tr.inited <- true;
+            let _ = setEq(tr.hasGeom, true);
+            ()
+        }
+    }
+}
+
+def slidingPillRecordItem(tr: SlidingPillTracker, idx: Int, n: TreeNode): Void =
+    setNodeOnAfterLayout(n, Some((_w, _h) -> {
+        let lr = nodeLayoutRect(n);
+        if (idx < vecLen(tr.itemXs)) {
+            vecSet(tr.itemXs, idx, lr.x);
+            vecSet(tr.itemWs, idx, lr.w);
+            if ((tr.selectedIdxFn)() == idx) { slidingPillSync(tr, false) }
+        }
+    }))
+
 instance (Eq a) => IntoView (SegmentedTabsSpec a) {
     def intoView(sp: SegmentedTabsSpec a): View / {Build, Env} = {
         let total = len(sp.items);
@@ -1372,51 +1394,7 @@ instance (Eq a) => IntoView (SegmentedTabsSpec a) {
                 }
             }
         };
-        // Per-tab geometry tracking for zero-Base-repaint sliding active pill (`TabPill` / `TabGhostPill`)
-        let tabXs: Vec Float = vecNew();
-        let tabWs: Vec Float = vecNew();
-        let initI = cell 0;
-        while (@initI < total) {
-            vecPush(tabXs, 0.0);
-            vecPush(tabWs, 0.0);
-            initI <- @initI + 1
-        };
-        let barInnerX = cell 0.0;
-        let hasGeom = signal(false);
-        let indicatorX = animValue(0.0);
-        let indicatorW = animValue(0.0);
-        let indicatorInit = cell false;
-        let pillNodeRef: Cell (Option (carafe.tree.UiTree, Int)) = cell None;
-        let slideGen = cell 0;
-        let syncIndicator = (animateMove: Bool) -> {
-            let curIdx = tabIdxOf(sp.items, (sp.selectedFn)());
-            if (curIdx >= 0 && curIdx < vecLen(tabWs)) {
-                let tw = match vecGet(tabWs, curIdx) { Some(v) -> v, None -> 0.0 };
-                if (tw > 0.5) {
-                    let tx = match vecGet(tabXs, curIdx) { Some(v) -> v, None -> 0.0 };
-                    let relX = maxFloat(0.0, tx - @barInnerX);
-                    let useAnim = animateMove && @indicatorInit && !(reducedMotion()) && !(themeReducedMotion());
-                    if (useAnim) {
-                        let gen = @slideGen + 1;
-                        slideGen <- gen;
-                        match @pillNodeRef { Some((t, pid)) -> promoteNodeLayer(t, pid), None -> () };
-                        let mot = motionSpring(0.22, 0.05);
-                        animTo(indicatorW, tw, mot);
-                        animToThen(indicatorX, relX, mot, () -> {
-                            if (@slideGen == gen) {
-                                match @pillNodeRef { Some((t, pid)) -> demoteNodeLayer(t, pid), None -> () }
-                            }
-                        })
-                    } else {
-                        animTo(indicatorX, relX, Instant);
-                        animTo(indicatorW, tw, Instant)
-                    };
-                    indicatorInit <- true;
-                    let _ = setEq(hasGeom, true);
-                    ()
-                }
-            }
-        };
+        let pill = slidingPillTrackerNew(total, () -> tabIdxOf(sp.items, (sp.selectedFn)()));
 
         let buildTab = (item: TabItem a, idx: Int) -> {
             let val = item.tabValue;
@@ -1424,8 +1402,8 @@ instance (Eq a) => IntoView (SegmentedTabsSpec a) {
             let fgTok = tok(th -> if (isSel()) th.colors.ink else th.colors.inkSubtle);
             let bgTok = tok(th -> match (match sp.styleOverride { Some(ts) -> ts, None -> th.style.tabStyle }) {
                 TabUnderline -> transparent(),
-                TabPill -> if (isSel() && !(get(hasGeom))) th.colors.surface else transparent(),
-                TabGhostPill -> if (isSel() && !(get(hasGeom))) th.surfaces.surfaceSelected else transparent(),
+                TabPill -> if (isSel() && !(get(pill.hasGeom))) th.colors.surface else transparent(),
+                TabGhostPill -> if (isSel() && !(get(pill.hasGeom))) th.surfaces.surfaceSelected else transparent(),
                 TabBoxed -> if (isSel()) th.colors.surface else th.colors.surfaceAlt,
             });
             let tabHVal = if (sp.compact) tok(th -> if (isTouchScale(th)) 32.0 else 26.0) else T.tabH;
@@ -1465,18 +1443,7 @@ instance (Eq a) => IntoView (SegmentedTabsSpec a) {
                 |> onClick(() -> (sp.onSelectFn)(val))
                 |> onKey(handleNav);
             let v1 = if (sp.equalWidth) v0 |> growW(1.0) |> minWidth(0.0) else v0;
-            let v2 = withNode(v1, (n: TreeNode) -> {
-                setNodeOnAfterLayout(n, Some((_w, _h) -> {
-                    let lr = nodeLayoutRect(n);
-                    if (idx < vecLen(tabXs)) {
-                        vecSet(tabXs, idx, lr.x);
-                        vecSet(tabWs, idx, lr.w);
-                        if (tabIdxOf(sp.items, (sp.selectedFn)()) == idx) {
-                            syncIndicator(false)
-                        }
-                    }
-                }))
-            });
+            let v2 = withNode(v1, (n: TreeNode) -> slidingPillRecordItem(pill, idx, n));
             if (strLen(item.tabTestId) > 0) v2 |> testId(item.tabTestId) else v2
         };
         let kids = carafe.dsl.buildList(() -> {
@@ -1488,12 +1455,12 @@ instance (Eq a) => IntoView (SegmentedTabsSpec a) {
         });
         let tabHValOuter = if (sp.compact) tok(th -> if (isTouchScale(th)) 32.0 else 26.0) else T.tabH;
         let slidePill0 = emptyBox()
-            |> width(indicatorW)
+            |> width(pill.pillW)
             |> height(tabHValOuter)
-            |> autoLayerOffsetX(indicatorX)
+            |> autoLayerOffsetX(pill.pillX)
             |> bg(tok(th -> match (match sp.styleOverride { Some(ts) -> ts, None -> th.style.tabStyle }) {
-                TabPill -> if (get(hasGeom)) th.colors.surface else transparent(),
-                TabGhostPill -> if (get(hasGeom)) th.surfaces.surfaceSelected else transparent(),
+                TabPill -> if (get(pill.hasGeom)) th.colors.surface else transparent(),
+                TabGhostPill -> if (get(pill.hasGeom)) th.surfaces.surfaceSelected else transparent(),
                 _ -> transparent(),
             }))
             |> radius(tok(th -> match (match sp.styleOverride { Some(ts) -> ts, None -> th.style.tabStyle }) {
@@ -1503,7 +1470,7 @@ instance (Eq a) => IntoView (SegmentedTabsSpec a) {
             }))
             |> pointerEvents(false);
         let slidePill = withNode(slidePill0, _ -> {
-            pillNodeRef <- Some((slidePill0.tree, slidePill0.id))
+            pill.pillNodeRef <- Some((slidePill0.tree, slidePill0.id))
         });
         let tabsRow = row(kids)
             |> gap(if (sp.compact) 2.0 else 4.0)
@@ -1529,8 +1496,8 @@ instance (Eq a) => IntoView (SegmentedTabsSpec a) {
         let bar = if (sp.fitWidth) innerStack else innerStack |> fillW;
         withNode(bar, (n: TreeNode) -> {
             setNodeOnAfterLayout(n, Some((_w, _h) -> {
-                barInnerX <- (nodeInnerRect(n)).x;
-                syncIndicator(false)
+                pill.barInnerX <- (nodeInnerRect(n)).x;
+                slidingPillSync(pill, false)
             }));
             withOwner(nodeEnsureOwner(n), () -> {
                 bindLive(effTsTok, ts -> {
@@ -1540,7 +1507,7 @@ instance (Eq a) => IntoView (SegmentedTabsSpec a) {
                         markNodeLayoutDirty(bar.tree, bar.id)
                     }
                 });
-                bindLive(sp.selectedFn, _ -> syncIndicator(true))
+                bindLive(sp.selectedFn, _ -> slidingPillSync(pill, true))
             })
         })
     }
@@ -1632,14 +1599,8 @@ pub data NavItemSpec {
 }
 
 /// Construct a density-reactive sidebar navigation item (`navItem("Overview", onSelect) |> navIcon(iconHome()) |> intoView`).
-pub def navItem(label: String, onPress: () -> Void): NavItemSpec = NavItemSpec {
-    labelFn: () -> label,
-    onPressFn: onPress,
-    iconOpt: None,
-    badgeFn: () -> "",
-    activeFn: () -> false,
-    tid: "",
-}
+pub def navItem(label: String, onPress: () -> Void): NavItemSpec =
+    navItemDyn(() -> label, onPress)
 
 /// Construct a density-reactive sidebar navigation item with a reactive label callback.
 pub def navItemDyn(labelFn: () -> String, onPress: () -> Void): NavItemSpec = NavItemSpec {
@@ -1708,12 +1669,8 @@ pub data EmptyStateSpec {
     actionOpt: Option (() -> View / {Build, Env}),
 }
 
-pub def emptyState(title: String): EmptyStateSpec = EmptyStateSpec {
-    titleFn: () -> title,
-    subtitleFn: () -> "",
-    iconOpt: None,
-    actionOpt: None,
-}
+pub def emptyState(title: String): EmptyStateSpec =
+    emptyStateDyn(() -> title)
 
 pub def emptyStateDyn(titleFn: () -> String): EmptyStateSpec = EmptyStateSpec {
     titleFn: titleFn,
@@ -1931,16 +1888,6 @@ pub def (Live s (AsyncState a), Eq a) => asyncView(
 // Headless Tabs & 4-State Async Dispatch (L1 DSL)
 // ============================================================================
 
-def (Eq a) => findTabIndex(items: List (TabItem a), cur: a): Int = {
-    let idx = cell 0;
-    let found = cell (-1);
-    for item in items {
-        if (@found < 0 && item.tabValue == cur) { found <- @idx };
-        idx <- @idx + 1
-    };
-    @found
-}
-
 /// Headless controlled tablist primitive (zero hardcoded skin, L1 DSL).
 /// Handles active-state tracking and keyboard `ArrowLeft`/`ArrowRight`/`Home`/`End` navigation.
 pub def (Eq a) => headlessTabsOn(
@@ -1954,7 +1901,7 @@ pub def (Eq a) => headlessTabsOn(
         if (total <= 0) {
             false
         } else {
-            let curIdx = findTabIndex(items, selected());
+            let curIdx = tabIdxOf(items, selected());
             match rovingHandleKey(RovingHorizontal, RovingWrap, curIdx, total, _ -> true, key) {
                 Some(nextIdx) -> match lookup(items, nextIdx) {
                     Some(target) -> {
@@ -2207,41 +2154,44 @@ pub def toggleOn(label: String, checkedFn: () -> Bool, onToggle: () -> Void): Vi
 pub def toggle(label: String, on: Signal Bool): View / {Build, Env} =
     toggleOn(label, () -> get(on), () -> on ~= (b -> !b))
 
-/// Compact integer stepper (`-` / value / `+`) bound to `Signal Int` using `tabularNums`.
-pub def stepperInt(sig: Signal Int, minV: Int, maxV: Int, step: Int): View / {Build, Env} = {
+def stepperShell(
+    valMinWCompact: Float,
+    valMinWTouch: Float,
+    onDec: () -> Void,
+    onInc: () -> Void,
+    valText: () -> String
+): View / {Build, Env} = {
     let btnH = tok(th -> if (isTouchScale(th)) th.metrics.controlMdH else th.metrics.controlSmH);
     let btnW = tok(th -> if (isTouchScale(th)) 40.0 else 28.0);
     let valSz = tok(th -> if (isTouchScale(th)) 15.0 else 13.0);
     row([
-        intoView(button("-", () -> update(sig, x -> if (x - step < minV) minV else x - step)) |> sm)
-            |> minWidth(btnW) |> height(btnH),
+        intoView(button("-", onDec) |> sm) |> minWidth(btnW) |> height(btnH),
         row([
-            text(sig) |> size(valSz) |> weight(500) |> tabularNums |> ink(T.ink),
-        ]) |> minWidth(tok(th -> if (isTouchScale(th)) 48.0 else 44.0)) |> alignMid |> justifyMid |> padXY(8.0, 4.0),
-        intoView(button("+", () -> update(sig, x -> if (x + step > maxV) maxV else x + step)) |> sm)
-            |> minWidth(btnW) |> height(btnH),
+            text(valText) |> size(valSz) |> weight(500) |> tabularNums |> ink(T.ink),
+        ]) |> minWidth(tok(th -> if (isTouchScale(th)) valMinWTouch else valMinWCompact)) |> alignMid |> justifyMid |> padXY(8.0, 4.0),
+        intoView(button("+", onInc) |> sm) |> minWidth(btnW) |> height(btnH),
     ])
         |> gap(4.0)
         |> alignMid
 }
 
+/// Compact integer stepper (`-` / value / `+`) bound to `Signal Int` using `tabularNums`.
+pub def stepperInt(sig: Signal Int, minV: Int, maxV: Int, step: Int): View / {Build, Env} =
+    stepperShell(
+        44.0, 48.0,
+        () -> update(sig, x -> if (x - step < minV) minV else x - step),
+        () -> update(sig, x -> if (x + step > maxV) maxV else x + step),
+        () -> intToStr(get(sig))
+    )
+
 /// Compact float stepper (`-` / value / `+`) bound to `Signal Float` using `tabularNums`.
-pub def stepperFloat(sig: Signal Float, minV: Float, maxV: Float, step: Float): View / {Build, Env} = {
-    let btnH = tok(th -> if (isTouchScale(th)) th.metrics.controlMdH else th.metrics.controlSmH);
-    let btnW = tok(th -> if (isTouchScale(th)) 40.0 else 28.0);
-    let valSz = tok(th -> if (isTouchScale(th)) 15.0 else 13.0);
-    row([
-        intoView(button("-", () -> update(sig, x -> maxFloat(minV, x - step))) |> sm)
-            |> minWidth(btnW) |> height(btnH),
-        row([
-            text(() -> floatToStr(get(sig))) |> size(valSz) |> weight(500) |> tabularNums |> ink(T.ink),
-        ]) |> minWidth(tok(th -> if (isTouchScale(th)) 58.0 else 52.0)) |> alignMid |> justifyMid |> padXY(8.0, 4.0),
-        intoView(button("+", () -> update(sig, x -> minFloat(maxV, x + step))) |> sm)
-            |> minWidth(btnW) |> height(btnH),
-    ])
-        |> gap(4.0)
-        |> alignMid
-}
+pub def stepperFloat(sig: Signal Float, minV: Float, maxV: Float, step: Float): View / {Build, Env} =
+    stepperShell(
+        52.0, 58.0,
+        () -> update(sig, x -> maxFloat(minV, x - step)),
+        () -> update(sig, x -> minFloat(maxV, x + step)),
+        () -> floatToStr(get(sig))
+    )
 
 /// Jewel-like keyboard shortcut cap (`⌘`, `K`, `Esc`) with 1px hairline border and subtle bottom key depth.
 pub def kbd(label: String): View / {Build, Env} =
@@ -2267,22 +2217,7 @@ pub def (Eq a) => segmented(options: List (String, a), selected: Signal a): View
     let chipRad = tok(th -> concentricRadius(th.metrics.radiusMd, outerPad));
     let chipPadTok = tok(th -> if (isTouchScale(th)) 14.0 else 10.0);
 
-    let chipXs: Vec Float = vecNew();
-    let chipWs: Vec Float = vecNew();
-    let k0 = cell 0;
-    while (@k0 < total) {
-        vecPush(chipXs, 0.0);
-        vecPush(chipWs, 0.0);
-        k0 <- @k0 + 1
-    };
-    let barInnerX = cell 0.0;
-    let hasGeom = signal(false);
-    let pillX = animValue(0.0);
-    let pillW = animValue(0.0);
-    let pillInit = cell false;
-    let segPillRef: Cell (Option (carafe.tree.UiTree, Int)) = cell None;
-    let segSlideGen = cell 0;
-    let selectedIdx = () -> {
+    let pill = slidingPillTrackerNew(total, () -> {
         let cur = get(selected);
         let i = cell 0;
         let found = cell (-1);
@@ -2291,36 +2226,7 @@ pub def (Eq a) => segmented(options: List (String, a), selected: Signal a): View
             i <- @i + 1
         };
         @found
-    };
-    let syncPill = (animateMove: Bool) -> {
-        let ci = selectedIdx();
-        if (ci >= 0 && ci < vecLen(chipWs)) {
-            let cw = match vecGet(chipWs, ci) { Some(v) -> v, None -> 0.0 };
-            if (cw > 0.5) {
-                let cx = match vecGet(chipXs, ci) { Some(v) -> v, None -> 0.0 };
-                let relX = maxFloat(0.0, cx - @barInnerX);
-                let useAnim = animateMove && @pillInit && !(reducedMotion()) && !(themeReducedMotion());
-                if (useAnim) {
-                    let gen = @segSlideGen + 1;
-                    segSlideGen <- gen;
-                    match @segPillRef { Some((t, pid)) -> promoteNodeLayer(t, pid), None -> () };
-                    let mot = motionSpring(0.22, 0.05);
-                    animTo(pillW, cw, mot);
-                    animToThen(pillX, relX, mot, () -> {
-                        if (@segSlideGen == gen) {
-                            match @segPillRef { Some((t, pid)) -> demoteNodeLayer(t, pid), None -> () }
-                        }
-                    })
-                } else {
-                    animTo(pillX, relX, Instant);
-                    animTo(pillW, cw, Instant)
-                };
-                pillInit <- true;
-                let _ = setEq(hasGeom, true);
-                ()
-            }
-        }
-    };
+    });
     let chips = carafe.dsl.buildList(() -> {
         let idx = cell 0;
         for (lbl, val) in options {
@@ -2337,21 +2243,14 @@ pub def (Eq a) => segmented(options: List (String, a), selected: Signal a): View
                 |> padXY(10.0, 0.0)
                 |> alignMid
                 |> justifyMid
-                |> bg(tok(th -> if (isSel() && !(get(hasGeom))) (if (th.isDark) th.colors.surfaceActive else th.colors.surface) else transparent()))
+                |> bg(tok(th -> if (isSel() && !(get(pill.hasGeom))) (if (th.isDark) th.colors.surfaceActive else th.colors.surface) else transparent()))
                 |> hoverBg(tok(th -> if (isSel()) transparent() else th.colors.surfaceHover))
-                |> border(tok(th -> if (th.highContrast && isSel() && !(get(hasGeom))) 1.0 else 0.0), T.line)
+                |> border(tok(th -> if (th.highContrast && isSel() && !(get(pill.hasGeom))) 1.0 else 0.0), T.line)
                 |> radius(chipRad)
                 |> cursor(CursorPointer)
                 |> onClick(() -> selected := val);
             let c1 = withNode(c0, (n: TreeNode) -> {
-                setNodeOnAfterLayout(n, Some((_w, _h) -> {
-                    let lr = nodeLayoutRect(n);
-                    if (i < vecLen(chipXs)) {
-                        vecSet(chipXs, i, lr.x);
-                        vecSet(chipWs, i, lr.w);
-                        if (selectedIdx() == i) { syncPill(false) }
-                    }
-                }));
+                slidingPillRecordItem(pill, i, n);
                 withOwner(nodeEnsureOwner(n), () ->
                     bindLive(chipPadTok, px -> {
                         let nextPad = edgesTRBL(0.0, px, 0.0, px);
@@ -2367,15 +2266,15 @@ pub def (Eq a) => segmented(options: List (String, a), selected: Signal a): View
         }
     });
     let activePill0 = emptyBox()
-        |> width(pillW)
+        |> width(pill.pillW)
         |> height(chipH)
-        |> autoLayerOffsetX(pillX)
-        |> bg(tok(th -> if (get(hasGeom)) (if (th.isDark) th.colors.surfaceActive else th.colors.surface) else transparent()))
-        |> border(tok(th -> if (th.highContrast && get(hasGeom)) 1.0 else 0.0), T.line)
+        |> autoLayerOffsetX(pill.pillX)
+        |> bg(tok(th -> if (get(pill.hasGeom)) (if (th.isDark) th.colors.surfaceActive else th.colors.surface) else transparent()))
+        |> border(tok(th -> if (th.highContrast && get(pill.hasGeom)) 1.0 else 0.0), T.line)
         |> radius(chipRad)
         |> pointerEvents(false);
     let activePill = withNode(activePill0, _ -> {
-        segPillRef <- Some((activePill0.tree, activePill0.id))
+        pill.pillNodeRef <- Some((activePill0.tree, activePill0.id))
     });
     let bar = stack([
         activePill,
@@ -2388,10 +2287,10 @@ pub def (Eq a) => segmented(options: List (String, a), selected: Signal a): View
         |> radius(outerRad);
     withNode(bar, (n: TreeNode) -> {
         setNodeOnAfterLayout(n, Some((_w, _h) -> {
-            barInnerX <- (nodeInnerRect(n)).x;
-            syncPill(false)
+            pill.barInnerX <- (nodeInnerRect(n)).x;
+            slidingPillSync(pill, false)
         }));
-        withOwner(nodeEnsureOwner(n), () -> bindLive(() -> get(selected), _ -> syncPill(true)))
+        withOwner(nodeEnsureOwner(n), () -> bindLive(() -> get(selected), _ -> slidingPillSync(pill, true)))
     })
 }
 
@@ -2404,22 +2303,24 @@ pub def splitPane(
     right: () -> View / {Build, Env}
 ): View / {Build, Env} = {
     let dragStartW = cell 0.0;
-    let dragging = cell false;
+    let dragging = signal(false);
     row([
         col([left()]) |> width(() -> get(leftWidth)) |> fillH |> alignStretch |> clip,
         emptyBox()
             |> width(5.0)
             |> fillH
-            |> bg(tok(th -> if (@dragging) th.colors.accent else transparent()))
+            |> bg(tok(th -> if (get(dragging)) th.colors.accent else transparent()))
             |> borderTRBL(0.0, 0.0, 0.0, 1.0, T.line)
             |> cursor(CursorColResize)
             |> onDrag((_sx, _sy) -> {
-                dragging <- true;
+                let _ = setEq(dragging, true);
                 dragStartW <- get(leftWidth)
             }, (dx, _dy, _px, _py) -> {
                 let _ = setEq(leftWidth, clampFloat(@dragStartW + dx, minW, maxW));
                 ()
-            }),
+            })
+            |> onDragEnd((_ex, _ey) -> { let _ = setEq(dragging, false); () })
+            |> onDragCancel(() -> { let _ = setEq(dragging, false); () }),
         col([right()]) |> growW(1.0) |> fillH |> alignStretch |> clip,
     ]) |> fill |> alignStretch
 }

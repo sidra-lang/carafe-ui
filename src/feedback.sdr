@@ -11,31 +11,29 @@
 use std.option.{Option, Some, None}
 use std.control.{(|>)}
 use std.math.{sin, cos, pi, isFinite, abs}
-use std.str.{intToStr}
+use std.str.intToStr
 use carafe.geom.{Rect, rect, edgesZero, maxFloat, minFloat, clampFloat}
 use carafe.color.{Color, transparent, withAlpha}
 use carafe.reactive.Env
-use carafe.signal.{Signal, Live, signal, get, peek, setEq, bindLive, withOwner, (:=)}
+use carafe.signal.{Signal, setEq, bindLive, withOwner}
 use carafe.anim.{Instant, Linear, LoopRepeat, LoopPingPong, easeOut, animate, animLoopFps, getAnim, reducedMotion}
 use carafe.paint.{Painter, drawQuad, drawLine}
 use carafe.tree.{TreeNode, nodeEnsureOwner, nodeOpacity, nodeIsLayer, setNodeOpacity, setNodeCustomPaint, setNodeCustomPaintCacheable, markNodePaintDirty, markLayerTransformDirty, promoteNodeLayer, demoteNodeLayer}
 use carafe.view.{
     View, withNode,
-    fillW, fillH, growW, width, height, minHeight, padXY, padTRBL, gap,
-    alignMid, alignStretch, justifyMid, clip, pointerEvents,
-    opacity, bg, border, borderTRBL, radius,
+    fillW, fillH, growW, width, height, padXY, padTRBL, gap,
+    alignMid, alignStretch, clip, pointerEvents,
+    bg, border, borderTRBL, radius,
     size, lineHeight, weight, mono, tabularNums, wrap, maxLines, selectable, ink,
     ariaLabel, testId
 }
 use carafe.dsl.{Build, empty, emptyBox, col, row, text, when, buildList, emit}
 use carafe.motion.{transitionSpec, collapsibleReveal}
 use carafe_ui.theme.{T, Theme, useTheme, tok}
-use carafe_ui.icon.{
-    IconSpec, icon, iconSize, iconInfo, iconCheckCircle, iconAlertCircle, iconClose
-}
+use carafe_ui.icon.{IconSpec, icon, iconSize, iconInfo, iconCheckCircle, iconAlertCircle, iconClose}
 use carafe_ui.a11y.{ariaRole, ariaBusy}
 use carafe_ui.ui.{
-    IntoView, intoView, SizeTarget, ControlSize, SizeSm, SizeMd, SizeLg, sm, md, lg,
+    IntoView, intoView, SizeTarget, ControlSize, SizeSm, SizeMd, SizeLg, sm,
     button, iconButton, ghost, ariaLabelOf
 }
 

@@ -16,24 +16,24 @@ use std.vec.{Vec, vecNew, vecPush, vecToList}
 use std.str.intToStr
 use carafe.geom.{CursorPointer, CursorNotAllowed, Rect, maxFloat, minFloat, clampFloat}
 use carafe.color.{Color, transparent, withAlpha}
-use carafe.anim.{Instant, easeOut, motionSpring, animate, getAnim, reducedMotion}
+use carafe.anim.{Instant, motionSpring, animate, getAnim, reducedMotion}
 use carafe.paint.{Painter, drawLine}
 use carafe.reactive.Env
-use carafe.signal.{Signal, signal, get, set, peek, setEq, bindLive, withOwner, (:=)}
+use carafe.signal.{Signal, get, set, peek, setEq, bindLive, withOwner}
 use carafe.motion.{transitionSpec, collapsibleReveal}
 use carafe.tree.{TreeNode, nodeEnsureOwner, setNodeFocusable, setNodeCustomPaint, setNodeCustomPaintCacheable, markNodePaintDirty}
 use carafe.view.{
     View, withNode,
     fillW, growW, width, height, minWidth, minHeight,
-    pad, padXY, padTRBL, gap, alignMid, alignStretch, justifyMid, clip, pointerEvents,
+    padXY, padTRBL, gap, alignMid, alignStretch, justifyMid, clip, pointerEvents,
     bg, hoverBg, border, borderTRBL, radius, opacity,
     size, weight, tabularNums, maxLines, ink, cursor, ariaLabel,
     onClick, onKey, testId
 }
-use carafe.dsl.{Build, empty, emptyBox, col, row, text, when, switchView, buildList, emit}
+use carafe.dsl.{Build, empty, emptyBox, col, row, text, switchView, buildList, emit}
 use carafe_ui.theme.{T, themeReducedMotion, tok, isTouchScale, useTheme}
-use carafe_ui.icon.{IconSpec, icon, iconSize, iconChevronRight, iconChevronDown, iconChevronLeft, iconClose}
-use carafe_ui.a11y.{ariaRole, ariaExpanded, ariaSelected, focusVisibleRing}
+use carafe_ui.icon.{IconSpec, icon, iconSize, iconChevronRight, iconChevronLeft, iconClose}
+use carafe_ui.a11y.{ariaRole, ariaExpanded, ariaSelected, focusVisibleRing, listContainsEq, listRemoveEq}
 use carafe_ui.ui.{IntoView, intoView}
 
 /// Smoothly rotating GPU vector chevron (`0°` right when collapsed -> `90°` down when expanded)
@@ -76,22 +76,6 @@ pub def rotatingChevron(openFn: () -> Bool, sz: Float, colTok: () -> Color): Vie
             markNodePaintDirty(v.tree, v.id)
         }))
     })
-}
-
-def stStrListContains(xs: List String, target: String): Bool = {
-    let found = cell false;
-    for x in xs {
-        if (x == target) { found <- true }
-    };
-    @found
-}
-
-def stStrListRemove(xs: List String, target: String): List String = {
-    let out: Vec String = vecNew();
-    for x in xs {
-        if (x != target) { vecPush(out, x) }
-    };
-    vecToList(out)
 }
 
 // ============================================================================
@@ -139,10 +123,10 @@ pub def accTestId(tid: String): AccordionItem -> AccordionItem = it -> Accordion
 pub def accordionNextExpanded(mode: AccordionMode, cur: List String, key: String): List String =
     match mode {
         AccordionSingle ->
-            if (stStrListContains(cur, key)) Nil
+            if (listContainsEq(cur, key)) Nil
             else [key],
         AccordionMultiple ->
-            if (stStrListContains(cur, key)) stStrListRemove(cur, key)
+            if (listContainsEq(cur, key)) listRemoveEq(cur, key)
             else listAppend(cur, [key]),
     }
 
@@ -207,7 +191,7 @@ instance IntoView AccordionSpec {
                 let i = @idx;
                 let k = item.accKey;
                 let dis = item.accDisabled;
-                let isExpFn = () -> stStrListContains((sp.expandedFn)(), k);
+                let isExpFn = () -> listContainsEq((sp.expandedFn)(), k);
                 let isLast = i == nItems - 1;
                 let trigger0 = row([
                     match item.accIconSpec {

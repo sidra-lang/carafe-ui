@@ -13,34 +13,33 @@ use std.str.{strTrim, strStartsWith, strContains, intToStr}
 use std.control.{(|>), len}
 use carafe.geom.{Rect, CursorPointer, minFloat, maxFloat, absFloat, clampInt}
 use carafe_ui.markdown_table.{
-    CellKind, CellEmpty, CellLabel, ColKind, ColClass, TablePlacement, TableHug, TableSnap, TableBleed, TableScroll,
-    TableCellMetric, TableLayoutResult, SampledRows,
-    tableUniformSampleIndex, tableOpticalSeamBoostInt, tableStageWidthBucket,
-    tableBleedMaxWidthInt, tablePlacementModeInt,
-    isCjkCodepoint, classifyTableCell, isNaTableCell, classifyTableColumn,
-    resolveEffectiveAligns, computeTablePads, sampleUnbiasedRowIndices,
-    equalizeTableSiblings, solveOptimalTableLayout
+    CellEmpty, CellLabel, TableBleed,
+    TableCellMetric, TableLayoutResult,
+    tableStageWidthBucket,
+    classifyTableCell, isNaTableCell,
+    sampleUnbiasedRowIndices,
+    solveOptimalTableLayout
 }
 use carafe.color.{Color, hex, transparent}
-use carafe.paint.{FitContain}
-use carafe.signal.{signal, get, peek, setEq, effect, bindLive, withOwner, memo, memoEq, getMemo, Memo, (:=)}
+use carafe.paint.FitContain
+use carafe.signal.{signal, get, peek, setEq, effect, bindLive, withOwner, memo, memoEq, getMemo, Memo}
 use carafe.text.{
-    FontFamily, FontSpec, FontSans, FontMono, FontSansItalic, FontCjkEmphasis, FontSansTabular, FontSansItalicTabular, FontCjkEmphasisTabular,
-    FontProse, FontProseItalic, FontProseCjkEmphasis, FontProseTabular, FontProseItalicTabular, FontProseCjkEmphasisTabular,
+    FontFamily, FontSpec, FontSans, FontMono, FontSansTabular,
+    FontProse, FontProseTabular,
     fontFamilyWithTabular, fontItalicCompanion, fontCjkEmphasisCompanion,
     EmphasisMode, EmphItalic, EmphUprightMuted, EmphScriptSplit,
     TextMeasurer, measureText, emphasisStrongScriptAt, splitEmphasisByScriptWith,
-    TextSpan, SpanStyle, SpanPlain, SpanBold, SpanItalic, SpanBoldItalic, SpanStrike, SpanCode, SpanMuted, SpanAccent, SpanColor, SpanLink, SpanChip,
+    TextSpan, SpanBold, SpanItalic, SpanBoldItalic, SpanCode, SpanChip,
     defaultLineHeightRatio,
     spanPlain, spanBold, spanItalic, spanBoldItalic, spanStrike, spanCode, spanLink
 }
 use carafe.paint.{Painter, drawLine}
-use carafe.hit.{escapeHtmlText, escapeHtmlBr}
+use carafe.hit.escapeHtmlText
 use carafe.tree.{
-    TreeNode, TextBlockRole, RolePlain, RoleParagraph, RoleHeading, RoleListItem, RoleQuote,
-    RoleCalloutTitle, RoleCodeBlock, RoleTableCell,
+    TreeNode, TextBlockRole, RoleParagraph, RoleHeading, RoleListItem, RoleQuote,
+    RoleCalloutTitle, RoleTableCell,
     treeMeasurer,
-    nodeEnsureOwner, nodeFont, nodeLineHeightRatio, nodeAutospace, nodeSelectionColor,
+    nodeEnsureOwner, nodeFont, nodeLineHeightRatio, nodeAutospace,
     setNodeFont, setNodeLineHeightRatio, setNodeAutospace, setNodeTextColor, setNodeSelectionColor,
     setNodeWrapCacheValid, setNodeIntrinsicValid,
     markNodeLayoutDirty, markNodePaintDirty
@@ -51,15 +50,14 @@ use carafe.view.{
     fillW, width, height, maxWidth, padXY, padTRBL, gap,
     alignStart, alignMid, alignEnd, alignStretch, justifyStart, justifyMid, justifyEnd, clip,
     bg, hoverBg, activeBg, border, borderTRBL, radius,
-    size, lineHeight, weight, fontFamily, mono, tabularNums, emphasisMode, inlineCodeBare, inlineCodeScale, autospace,
-    wrap, selectable, textBlockRole, ink, cursor, onClick, onPaint, onPaintCacheable, testId
+    size, lineHeight, weight, fontFamily, tabularNums, emphasisMode, inlineCodeBare, inlineCodeScale, autospace,
+    wrap, selectable, textBlockRole, ink, cursor, onClick, onPaintCacheable, testId
 }
 use carafe.reactive.{Env, readEnvInFrame, reactorEnvFrame, withEnvFrameInReactor}
 use carafe.signal.{compatReactor, untracked}
 use carafe_ui.theme.{Theme, ThemeColors, themeEnvKey, theme, useTheme}
 use carafe_ui.syntax.{renderCodeBlockStyled, codeBlock}
 use carafe_ui.ui.intoView
-use carafe.locale.uiLabels
 
 def mdSelectableText(src: String): View / Build = {
     let v = text(src) |> size(13.5) |> wrap |> selectable;
@@ -90,7 +88,7 @@ pub use markdown.text.{
     extractHeadings, extractLinks
 }
 use carafe.tree.{
-    nodeAutospace, nodeEnsureOwner, nodeFont, nodeLineHeightRatio, nodeRichCodeBare, nodeRichCodeScale, nodeRichEmphasisMode, nodeSelectionColor, nodeTextColor, setNodeAutospace, setNodeFont, setNodeIntrinsicValid, setNodeLineHeightRatio, setNodeOnLinkClick, setNodeRichAccentColor, setNodeRichCacheValid, setNodeRichCodeBare, setNodeRichCodeBg, setNodeRichCodeFg, setNodeRichCodeScale, setNodeRichEmphasisColor, setNodeRichEmphasisMode, setNodeRichLinkColor, setNodeRichMutedColor, setNodeSelectionColor, setNodeTextColor, setNodeWrapCacheValid
+    nodeRichCodeBare, nodeRichCodeScale, nodeRichEmphasisMode, nodeTextColor, setNodeOnLinkClick, setNodeRichAccentColor, setNodeRichCacheValid, setNodeRichCodeBare, setNodeRichCodeBg, setNodeRichCodeFg, setNodeRichCodeScale, setNodeRichEmphasisColor, setNodeRichEmphasisMode, setNodeRichLinkColor, setNodeRichMutedColor
 }
 
 /// Non-colliding alias for `markdown.Align` (distinct from `carafe.geom.Align`).
@@ -254,96 +252,46 @@ pub data MdStyle {
     tableStyle: MdTableStyle,
 }
 
-def buildDefaultMdStyle(th: ThemeColors): MdStyle =
-    if (th.isDark) MdStyle {
+def buildDefaultMdStyle(th: ThemeColors): MdStyle = {
+    let d = th.isDark;
+    MdStyle {
         textColor: th.ink,
         mutedColor: th.inkMuted,
         subtleColor: th.inkSubtle,
         markerColor: th.inkSubtle,
-        linkColor: hex(0x60A5FA),
+        linkColor: if (d) hex(0x60A5FA) else hex(0x2563EB),
         accentColor: th.accent,
-        inlineCodeBg: hex(0x202028),
-        codeBg: hex(0x121216),
-        codeHeaderBg: hex(0x19191F),
+        inlineCodeBg: if (d) hex(0x202028) else hex(0xF4F4F6),
+        codeBg: if (d) hex(0x121216) else hex(0xF7F8FA),
+        codeHeaderBg: if (d) hex(0x19191F) else hex(0xEFEFF3),
         codeHeaderLine: th.border,
         hoverBg: th.surfaceHover,
         activeBg: th.surfaceActive,
-        copiedBg: hex(0x11291D),
-        copiedFg: hex(0x86EFAC),
+        copiedBg: if (d) hex(0x11291D) else hex(0xECFDF3),
+        copiedFg: if (d) hex(0x86EFAC) else hex(0x15803D),
         quoteBg: transparent(),
         quoteLine: th.borderStrong,
         ruleColor: th.border,
         tableBorder: th.border,
-        tableRowBorder: hex(0x22222A),
+        tableRowBorder: if (d) hex(0x22222A) else hex(0xF1F1F4),
         checkBg: th.ink,
-        checkFg: th.canvas,
+        checkFg: if (d) th.canvas else th.surface,
         selectionColor: th.selection,
-        calloutNoteLine: hex(0x60A5FA),
-        calloutNoteBg: hex(0x15233D),
-        calloutNoteFg: hex(0x93C5FD),
-        calloutTipLine: hex(0x34D399),
-        calloutTipBg: hex(0x11291D),
-        calloutTipFg: hex(0x86EFAC),
-        calloutImportantLine: hex(0xA78BFA),
-        calloutImportantBg: hex(0x261D42),
-        calloutImportantFg: hex(0xC4B5FD),
-        calloutWarningLine: hex(0xFBBF24),
-        calloutWarningBg: hex(0x2B1F0D),
-        calloutWarningFg: hex(0xFCD34D),
-        calloutCautionLine: hex(0xF87171),
-        calloutCautionBg: hex(0x2E1518),
-        calloutCautionFg: hex(0xFCA5A5),
-        bodySize: 14.0,
-        lineHeight: 1.56,
-        blockGap: 13.0,
-        listItemGap: 8.0,
-        compact: false,
-        emphasisMode: EmphItalic,
-        fontFamily: FontSans,
-        inlineCodeBare: false,
-        inlineCodeScale: 0.89,
-        autospace: true,
-        margins: defaultMdMargins(),
-        headingScale: defaultMdHeadingScale(),
-        tableStyle: defaultMdTableStyle(),
-    } else MdStyle {
-        textColor: th.ink,
-        mutedColor: th.inkMuted,
-        subtleColor: th.inkSubtle,
-        markerColor: th.inkSubtle,
-        linkColor: hex(0x2563EB),
-        accentColor: th.accent,
-        inlineCodeBg: hex(0xF4F4F6),
-        codeBg: hex(0xF7F8FA),
-        codeHeaderBg: hex(0xEFEFF3),
-        codeHeaderLine: th.border,
-        hoverBg: th.surfaceHover,
-        activeBg: th.surfaceActive,
-        copiedBg: hex(0xECFDF3),
-        copiedFg: hex(0x15803D),
-        quoteBg: transparent(),
-        quoteLine: th.borderStrong,
-        ruleColor: th.border,
-        tableBorder: th.border,
-        tableRowBorder: hex(0xF1F1F4),
-        checkBg: th.ink,
-        checkFg: th.surface,
-        selectionColor: th.selection,
-        calloutNoteLine: hex(0x2563EB),
-        calloutNoteBg: hex(0xEFF5FF),
-        calloutNoteFg: hex(0x1D4ED8),
-        calloutTipLine: hex(0x16A34A),
-        calloutTipBg: hex(0xECFDF3),
-        calloutTipFg: hex(0x15803D),
-        calloutImportantLine: hex(0x7C3AED),
-        calloutImportantBg: hex(0xF5F3FF),
-        calloutImportantFg: hex(0x6D28D9),
-        calloutWarningLine: hex(0xD97706),
-        calloutWarningBg: hex(0xFFFBEB),
-        calloutWarningFg: hex(0x92400E),
-        calloutCautionLine: hex(0xDC2626),
-        calloutCautionBg: hex(0xFEF2F2),
-        calloutCautionFg: hex(0xB91C1C),
+        calloutNoteLine: if (d) hex(0x60A5FA) else hex(0x2563EB),
+        calloutNoteBg: if (d) hex(0x15233D) else hex(0xEFF5FF),
+        calloutNoteFg: if (d) hex(0x93C5FD) else hex(0x1D4ED8),
+        calloutTipLine: if (d) hex(0x34D399) else hex(0x16A34A),
+        calloutTipBg: if (d) hex(0x11291D) else hex(0xECFDF3),
+        calloutTipFg: if (d) hex(0x86EFAC) else hex(0x15803D),
+        calloutImportantLine: if (d) hex(0xA78BFA) else hex(0x7C3AED),
+        calloutImportantBg: if (d) hex(0x261D42) else hex(0xF5F3FF),
+        calloutImportantFg: if (d) hex(0xC4B5FD) else hex(0x6D28D9),
+        calloutWarningLine: if (d) hex(0xFBBF24) else hex(0xD97706),
+        calloutWarningBg: if (d) hex(0x2B1F0D) else hex(0xFFFBEB),
+        calloutWarningFg: if (d) hex(0xFCD34D) else hex(0x92400E),
+        calloutCautionLine: if (d) hex(0xF87171) else hex(0xDC2626),
+        calloutCautionBg: if (d) hex(0x2E1518) else hex(0xFEF2F2),
+        calloutCautionFg: if (d) hex(0xFCA5A5) else hex(0xB91C1C),
         bodySize: 14.0,
         lineHeight: 1.56,
         blockGap: 13.0,
@@ -358,6 +306,7 @@ def buildDefaultMdStyle(th: ThemeColors): MdStyle =
         headingScale: defaultMdHeadingScale(),
         tableStyle: defaultMdTableStyle(),
     }
+}
 
 /// Derive a crisp flat minimalist `MdStyle` from a `ThemeColors` palette (pure, zero global cache).
 pub def defaultMdStyle(th: ThemeColors): MdStyle =
@@ -682,45 +631,6 @@ def applyMdRichStyleEx(
     })
 }
 
-def applyMdRichStyle(
-    v: View,
-    styleFn: () -> MdStyle,
-    linkClick: Option (String -> Bool),
-    inlineCodeFg: Option (() -> Color),
-    muted: Bool,
-    fontSize: Float,
-    fontWeight: Int,
-    role: TextBlockRole,
-    tabular: Bool
-): View =
-    applyMdRichStyleEx(v, styleFn, linkClick, inlineCodeFg, muted, fontSize, fontWeight, role, tabular, true, 0.0)
-
-def mdRichText(
-    spans: List TextSpan,
-    styleFn: () -> MdStyle,
-    linkClick: Option (String -> Bool),
-    inlineCodeFg: Option (() -> Color),
-    muted: Bool,
-    fontSize: Float,
-    fontWeight: Int,
-    role: TextBlockRole,
-    tabular: Bool
-): View / Build =
-    applyMdRichStyle(richText(spans), styleFn, linkClick, inlineCodeFg, muted, fontSize, fontWeight, role, tabular)
-
-def mdRichTextLive(
-    spansFn: () -> List TextSpan,
-    styleFn: () -> MdStyle,
-    linkClick: Option (String -> Bool),
-    inlineCodeFg: Option (() -> Color),
-    muted: Bool,
-    fontSize: Float,
-    fontWeight: Int,
-    role: TextBlockRole,
-    tabular: Bool
-): View / Build =
-    applyMdRichStyle(richText(spansFn), styleFn, linkClick, inlineCodeFg, muted, fontSize, fontWeight, role, tabular)
-
 def mdInlinesBlockSized(
     inlines: List Inline,
     styleFn: () -> MdStyle,
@@ -841,8 +751,42 @@ pub def renderCodeBlock(lang: String, codeSrc: String, styleFn: () -> MdStyle): 
         "code-copy"
     )
 
-def defaultFlatCodeBlock(lang: String, codeSrc: String, styleFn: () -> MdStyle): View / Build =
-    renderCodeBlock(lang, codeSrc, styleFn)
+def measureEmphSpan(
+    m: TextMeasurer,
+    base: FontSpec,
+    txt: String,
+    wgt: Int,
+    emphMode: EmphasisMode,
+    tabular: Bool,
+    defaultEmphCjk: Bool
+): (Float, Bool) = match emphMode {
+    EmphUprightMuted -> (measureText(m, FontSpec { family: base.family, size: base.size, weight: wgt, letterSpacing: base.letterSpacing }, txt), defaultEmphCjk),
+    EmphScriptSplit -> {
+        let parts = cell splitEmphasisByScriptWith(txt, defaultEmphCjk);
+        let sum = cell 0.0;
+        let lastCjk = cell defaultEmphCjk;
+        let baseT = if (tabular) FontSpec { family: fontFamilyWithTabular(base.family), size: base.size, weight: base.weight, letterSpacing: base.letterSpacing } else base;
+        let latFam = fontItalicCompanion(baseT);
+        let cjkFam = fontCjkEmphasisCompanion(baseT);
+        while (match @parts { Nil -> false, _ -> true }) {
+            match @parts {
+                Cons((seg, isCjk), pr) -> {
+                    parts <- pr;
+                    let f = FontSpec { family: if (isCjk) cjkFam else latFam, size: base.size, weight: wgt, letterSpacing: base.letterSpacing };
+                    sum <- @sum + measureText(m, f, seg);
+                    lastCjk <- isCjk
+                },
+                Nil -> (),
+            }
+        };
+        (@sum, @lastCjk)
+    },
+    EmphItalic -> {
+        let baseT = if (tabular) FontSpec { family: fontFamilyWithTabular(base.family), size: base.size, weight: base.weight, letterSpacing: base.letterSpacing } else base;
+        let fam = fontItalicCompanion(baseT);
+        (measureText(m, FontSpec { family: fam, size: base.size, weight: wgt, letterSpacing: base.letterSpacing }, txt), false)
+    },
+}
 
 def measureMdSpanForTable(
     m: TextMeasurer,
@@ -860,62 +804,8 @@ def measureMdSpanForTable(
         let cf = FontSpec { family: FontMono, size: maxFloat(10.0, base.size * sc), weight: 400, letterSpacing: 0.0 };
         (measureText(m, cf, sp.text) + (if (bareCode) 0.0 else 8.0), defaultEmphCjk)
     },
-    SpanItalic -> match emphMode {
-        EmphUprightMuted -> (measureText(m, base, sp.text), defaultEmphCjk),
-        EmphScriptSplit -> {
-            let parts = cell splitEmphasisByScriptWith(sp.text, defaultEmphCjk);
-            let sum = cell 0.0;
-            let lastCjk = cell defaultEmphCjk;
-            let baseT = if (tabular) FontSpec { family: fontFamilyWithTabular(base.family), size: base.size, weight: base.weight, letterSpacing: base.letterSpacing } else base;
-            let latFam = fontItalicCompanion(baseT);
-            let cjkFam = fontCjkEmphasisCompanion(baseT);
-            while (match @parts { Nil -> false, _ -> true }) {
-                match @parts {
-                    Cons((seg, isCjk), pr) -> {
-                        parts <- pr;
-                        let f = FontSpec { family: if (isCjk) cjkFam else latFam, size: base.size, weight: base.weight, letterSpacing: base.letterSpacing };
-                        sum <- @sum + measureText(m, f, seg);
-                        lastCjk <- isCjk
-                    },
-                    Nil -> (),
-                }
-            };
-            (@sum, @lastCjk)
-        },
-        EmphItalic -> {
-            let baseT = if (tabular) FontSpec { family: fontFamilyWithTabular(base.family), size: base.size, weight: base.weight, letterSpacing: base.letterSpacing } else base;
-            let fam = fontItalicCompanion(baseT);
-            (measureText(m, FontSpec { family: fam, size: base.size, weight: base.weight, letterSpacing: base.letterSpacing }, sp.text), false)
-        },
-    },
-    SpanBoldItalic -> match emphMode {
-        EmphUprightMuted -> (measureText(m, FontSpec { family: base.family, size: base.size, weight: 600, letterSpacing: base.letterSpacing }, sp.text), defaultEmphCjk),
-        EmphScriptSplit -> {
-            let parts = cell splitEmphasisByScriptWith(sp.text, defaultEmphCjk);
-            let sum = cell 0.0;
-            let lastCjk = cell defaultEmphCjk;
-            let baseT = if (tabular) FontSpec { family: fontFamilyWithTabular(base.family), size: base.size, weight: base.weight, letterSpacing: base.letterSpacing } else base;
-            let latFam = fontItalicCompanion(baseT);
-            let cjkFam = fontCjkEmphasisCompanion(baseT);
-            while (match @parts { Nil -> false, _ -> true }) {
-                match @parts {
-                    Cons((seg, isCjk), pr) -> {
-                        parts <- pr;
-                        let f = FontSpec { family: if (isCjk) cjkFam else latFam, size: base.size, weight: 600, letterSpacing: base.letterSpacing };
-                        sum <- @sum + measureText(m, f, seg);
-                        lastCjk <- isCjk
-                    },
-                    Nil -> (),
-                }
-            };
-            (@sum, @lastCjk)
-        },
-        EmphItalic -> {
-            let baseT = if (tabular) FontSpec { family: fontFamilyWithTabular(base.family), size: base.size, weight: base.weight, letterSpacing: base.letterSpacing } else base;
-            let fam = fontItalicCompanion(baseT);
-            (measureText(m, FontSpec { family: fam, size: base.size, weight: 600, letterSpacing: base.letterSpacing }, sp.text), false)
-        },
-    },
+    SpanItalic -> measureEmphSpan(m, base, sp.text, base.weight, emphMode, tabular, defaultEmphCjk),
+    SpanBoldItalic -> measureEmphSpan(m, base, sp.text, 600, emphMode, tabular, defaultEmphCjk),
     SpanChip(spec) -> {
         let cf = FontSpec { family: base.family, size: maxFloat(10.5, base.size * 0.86), weight: 500, letterSpacing: 0.0 };
         let w = measureText(m, cf, sp.text) + 28.0;
@@ -958,40 +848,6 @@ def measureMdInlinesCellWidth(
         }
     };
     maxFloat(@maxW, @curLineW)
-}
-
-def nthInlines(xs: List (List Inline), idx: Int): List Inline = {
-    let cur = cell xs;
-    let i = cell 0;
-    let out: Cell (List Inline) = cell Nil;
-    while (@i <= idx && match @cur { Nil -> false, _ -> true }) {
-        match @cur {
-            Cons(h, r) -> {
-                if (@i == idx) { out <- h };
-                i <- @i + 1;
-                cur <- r
-            },
-            Nil -> (),
-        }
-    };
-    @out
-}
-
-def nthAlign(xs: List Align, idx: Int): Align = {
-    let cur = cell xs;
-    let i = cell 0;
-    let out = cell AlignLeft;
-    while (@i <= idx && match @cur { Nil -> false, _ -> true }) {
-        match @cur {
-            Cons(h, r) -> {
-                if (@i == idx) { out <- h };
-                i <- @i + 1;
-                cur <- r
-            },
-            Nil -> (),
-        }
-    };
-    @out
 }
 
 def applyCellAlign(v: View, al: Align): View = match al {
@@ -1682,7 +1538,7 @@ def renderMdBlockList(
                                     let (hv, _) = runLegacyHookHost(() -> { customCodeFn(lang, code); true });
                                     hv
                                 },
-                                None -> defaultFlatCodeBlock(lang, code, styleFn),
+                                None -> renderCodeBlock(lang, code, styleFn),
                             };
                             wrapProseStage(cbV, false)
                         },
@@ -1694,7 +1550,7 @@ def renderMdBlockList(
                                     let (cv, _) = runLegacyHookHost(() -> { customCodeFn(kind, payload); true });
                                     cv
                                 },
-                                None -> defaultFlatCodeBlock(kind, payload, styleFn),
+                                None -> renderCodeBlock(kind, payload, styleFn),
                             };
                             wrapProseStage(cuV, false)
                         },

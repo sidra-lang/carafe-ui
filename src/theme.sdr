@@ -3,11 +3,10 @@
 // Flat, crisp solid-fill and 1px hairline Light/Dark design tokens backed by L1 `effect Env`
 // (`r.envFrame` single source of truth — zero legacy `Context` global registrations).
 
-use std.option.{Option, Some, None}
 use std.math.isFinite
 use carafe.color.{Color, hex, rgba, withAlpha, mixColor}
 use carafe.paint.Shadow
-use carafe.elevation.{floatingShadows, floatingFill, floatingStroke}
+use carafe.elevation.{floatingShadows, floatingFill}
 use carafe.reactive.{
     Reactor, Env, EnvKey, envKeyNew, envFrameHasKey, reactorEnvFrame, useEnv, readEnvInFrame,
     provideEnvInReactor, overrideEnvInReactor, provideEnvSyncInReactor, overrideEnvSyncInReactor

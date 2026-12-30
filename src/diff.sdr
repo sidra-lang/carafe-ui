@@ -6,19 +6,20 @@
 //
 // Zero host FFI; zero `carafe.flex`; zero L3 / CPS promotion; zero gradients; zero shadows.
 
-use std.option.{Option, Some, None}
+use std.option.None
 use std.control.{(|>), len}
+use std.bytes.{bytesNew, bytesPushStr, bytesToString}
 use std.list.listRev
 use std.str.{strTrim, strStartsWith, intToStr}
-use std.vec.{Vec, vecNew, vecPush, vecLen, vecGet}
+use std.vec.{Vec, vecNew, vecPush, vecToList}
 use carafe.geom.{CursorPointer, maxFloat}
 use carafe.color.{Color, hex, transparent, withAlpha}
 use carafe.anim.{Instant, easeOut}
 use carafe.reactive.Env
-use carafe.signal.{Signal, signal, get, peek, setEq, (:=)}
+use carafe.signal.{signal, get, peek, (:=)}
 use carafe.async.copyText
 use carafe.motion.{transitionSpec, collapsibleReveal}
-use carafe.dsl.{Build, empty, emptyBox, spacer, col, row, scrollBoxX, text, when, switchView, buildList, emit}
+use carafe.dsl.{Build, empty, spacer, col, row, scrollBoxX, text, switchView, buildList, emit}
 use carafe.view.{
     View,
     fillW, growW, width, minWidth, height, padXY, padTRBL, gap,
@@ -30,7 +31,7 @@ use carafe.view.{
 use carafe_ui.theme.{T, Theme, useTheme, themeReducedMotion, tok}
 use carafe_ui.icon.{icon, iconSize, iconChevronDown, iconChevronRight, iconFileCode}
 use carafe_ui.syntax.{copyButtonStyled, copyChipEx}
-use carafe_ui.ui.{IntoView}
+use carafe_ui.ui.IntoView
 
 // ============================================================================
 // Pure Data Model & Verified Unified Diff Kernels
@@ -89,16 +90,24 @@ pub verified def diffClampFoldLines(total: Int, maxShown: Int): Int
         && (total > maxShown ==> r == maxShown)
 = if (total <= maxShown) total else maxShown
 
-def diffKindCode(k: DiffLineKind): Int = match k {
-    DiffContext -> 0,
-    DiffAdd -> 1,
-    DiffDel -> 2,
-    DiffHunk -> 3,
-    DiffHeader -> 4,
-}
-
 def stripPrefix(s: String, prefix: String): String =
     if (strStartsWith(s, prefix)) strSlice(s, strLen(prefix), strLen(s)) else s
+
+def parseDecimalAt(line: String, start: Int): (Int, Bool, Int) = {
+    let n = strLen(line);
+    let j = cell start;
+    let acc = cell 0;
+    let seen = cell false;
+    while (@j < n) {
+        let db = strByteAt(line, @j) & 255;
+        if (db >= 48 && db <= 57) {
+            if (@acc < 100000000) { acc <- @acc * 10 + (db - 48) };
+            seen <- true;
+            j <- @j + 1
+        } else { break }
+    };
+    (@acc, @seen, @j)
+}
 
 def parseHunkStart(line: String): (Int, Int) = {
     // Format: `@@ -oldStart[,oldLen] +newStart[,newLen] @@`
@@ -109,34 +118,12 @@ def parseHunkStart(line: String): (Int, Int) = {
     while (@i < n) {
         let b = strByteAt(line, @i) & 255;
         if (b == 45) { // '-'
-            let j = cell (@i + 1);
-            let acc = cell 0;
-            let seen = cell false;
-            let go = cell true;
-            while (@j < n && @go) {
-                let db = strByteAt(line, @j) & 255;
-                if (db >= 48 && db <= 57) {
-                    if (@acc < 100000000) { acc <- @acc * 10 + (db - 48) };
-                    seen <- true;
-                    j <- @j + 1
-                } else { go <- false }
-            };
-            if (@seen) { oldV <- if (@acc > 0) @acc else 1 };
-            i <- @j
+            let (acc, seen, nextI) = parseDecimalAt(line, @i + 1);
+            if (seen) { oldV <- if (acc > 0) acc else 1 };
+            i <- nextI
         } else if (b == 43) { // '+'
-            let j = cell (@i + 1);
-            let acc = cell 0;
-            let seen = cell false;
-            let go = cell true;
-            while (@j < n && @go) {
-                let db = strByteAt(line, @j) & 255;
-                if (db >= 48 && db <= 57) {
-                    if (@acc < 100000000) { acc <- @acc * 10 + (db - 48) };
-                    seen <- true;
-                    j <- @j + 1
-                } else { go <- false }
-            };
-            if (@seen) { newV <- if (@acc > 0) @acc else 1 };
+            let (acc, seen, _) = parseDecimalAt(line, @i + 1);
+            if (seen) { newV <- if (acc > 0) acc else 1 };
             i <- n
         } else {
             i <- @i + 1
@@ -160,16 +147,7 @@ def splitLines(raw: String): List String = {
             vecPush(out, strSlice(raw, s, end));
             if (@i == n) { i <- n + 1 } else { i <- @i + 1 }
         };
-        let acc = cell Nil;
-        let k = cell (vecLen(out) - 1);
-        while (@k >= 0) {
-            match vecGet(out, @k) {
-                Some(line) -> { acc <- Cons(line, @acc) },
-                None -> (),
-            };
-            k <- @k - 1
-        };
-        @acc
+        vecToList(out)
     }
 }
 
@@ -193,9 +171,7 @@ pub def diffLineStats(lines: List DiffLine): (Int, Int) = {
     (@add, @del)
 }
 
-/// Parse a unified diff snippet into a flat `List DiffLine` with old/new line numbers.
-pub def parseUnifiedDiffLines(raw: String): List DiffLine = {
-    let lines = splitLines(raw);
+def parseUnifiedDiffLinesFromList(lines: List String): List DiffLine = {
     let out: Vec DiffLine = vecNew();
     let oldCur = cell 1;
     let newCur = cell 1;
@@ -235,17 +211,12 @@ pub def parseUnifiedDiffLines(raw: String): List DiffLine = {
             newCur <- n2
         }
     };
-    let acc = cell Nil;
-    let k = cell (vecLen(out) - 1);
-    while (@k >= 0) {
-        match vecGet(out, @k) {
-            Some(dl) -> { acc <- Cons(dl, @acc) },
-            None -> (),
-        };
-        k <- @k - 1
-    };
-    @acc
+    vecToList(out)
 }
+
+/// Parse a unified diff snippet into a flat `List DiffLine` with old/new line numbers.
+pub def parseUnifiedDiffLines(raw: String): List DiffLine =
+    parseUnifiedDiffLinesFromList(splitLines(raw))
 
 /// Parse a unified patch (single-file or multi-file `diff --git ...`) into `List DiffFile`.
 pub def parseUnifiedDiff(raw: String): List DiffFile = {
@@ -255,16 +226,17 @@ pub def parseUnifiedDiff(raw: String): List DiffFile = {
     let flush = () -> {
         let ls = listRev(@curLines);
         if (len(ls) > 0) {
-            let joined = cell "";
+            let buf = bytesNew();
             let first = cell true;
             let oldP = cell "";
             let newP = cell "";
             for ln in ls {
-                if (@first) { joined <- ln; first <- false } else { joined <- @joined + "\n" + ln };
+                if (@first) { first <- false } else { bytesPushStr(buf, "\n") };
+                bytesPushStr(buf, ln);
                 if (strStartsWith(ln, "--- ")) { oldP <- cleanDiffPath(stripPrefix(ln, "--- ")) }
                 else if (strStartsWith(ln, "+++ ")) { newP <- cleanDiffPath(stripPrefix(ln, "+++ ")) }
             };
-            let parsed = parseUnifiedDiffLines(@joined);
+            let parsed = parseUnifiedDiffLinesFromList(ls);
             let (add, rem) = diffLineStats(parsed);
             let displayPath = if (strLen(@newP) > 0 && @newP != "/dev/null") @newP
                 else if (strLen(@oldP) > 0 && @oldP != "/dev/null") @oldP
@@ -276,7 +248,7 @@ pub def parseUnifiedDiff(raw: String): List DiffFile = {
                 added: add,
                 removed: rem,
                 lines: parsed,
-                rawPatch: @joined,
+                rawPatch: bytesToString(buf),
             });
             curLines <- Nil
         }
@@ -288,16 +260,7 @@ pub def parseUnifiedDiff(raw: String): List DiffFile = {
         curLines <- Cons(line, @curLines)
     };
     flush();
-    let acc = cell Nil;
-    let k = cell (vecLen(files) - 1);
-    while (@k >= 0) {
-        match vecGet(files, @k) {
-            Some(f) -> { acc <- Cons(f, @acc) },
-            None -> (),
-        };
-        k <- @k - 1
-    };
-    @acc
+    vecToList(files)
 }
 
 // ============================================================================

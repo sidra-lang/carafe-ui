@@ -1,6 +1,6 @@
 // Carafe Components Overlay Layer (`carafe_ui.overlay`):
 // Theme- and icon-aware overlay helpers + complete finished overlay & menu components:
-//   - `installCarafeThemeBridge`, `themeFloatingSurface`, `defaultToastSurface`, `themedToastHost`
+//   - `installCarafeThemeBridge`, `themeFloatingSurface`, `defaultToastView`, `themedToastHost`
 //   - `Dialog` / `AlertDialog` (built on `carafe.overlay.modal`: ESC, backdrop, primary/secondary/danger, motion)
 //   - `MenuItem` (action, divider, group label, checkbox, radio, submenu)
 //   - `DropdownMenu` (built on `carafe.overlay.popover`: roving keyboard nav, submenus, flip/clamp)
@@ -12,55 +12,48 @@
 
 use std.option.{Option, Some, None}
 use std.control.{(|>), len, lookup}
-use carafe.geom.{CursorPointer, CursorNotAllowed, Rect, edgesZero, minFloat, maxFloat, clampFloat}
-use carafe.color.{Color, rgba, transparent, withAlpha}
+use carafe.geom.{CursorPointer, CursorNotAllowed, minFloat, maxFloat, clampFloat}
+use carafe.color.{rgba, transparent}
 use carafe.paint.{Shadow, shadow}
 use carafe.elevation.sheetShadows
-use carafe.reactive.{Env, reactorEnvFrame, withEnvFrameInReactor}
+use carafe.reactive.{Env, EnvFrame, reactorEnvFrame, withEnvFrameInReactor}
 use carafe.signal.{
-    Signal, Live, SlotKey, compatReactor, slotKeyNew, reactorSlot, signal, get, set, peek, setEq, (:=),
+    Signal, SlotKey, compatReactor, slotKeyNew, reactorSlot, signal, get, peek, setEq,
     withOwner, onCleanup, untracked, bindLive
 }
-use carafe.anim.{Anim, Instant, CubicBezier, tween, easeOut, springSnappy, motionSpring, animValue, animToThen, animSnap, getAnim, peekAnim, reducedMotion, animNowMs}
+use carafe.anim.{Anim, Motion, Instant, CubicBezier, tween, easeOut, springSnappy, motionSpring, getAnim, reducedMotion, animNowMs}
 use carafe.async.{setTimeout, clearTimer}
 use carafe.app.{CoreThemeHooks, registerCoreThemeHooks}
 use carafe.overlay.{
     CoreOverlayStyle, registerCoreOverlayStyle,
-    ToastItem, ToastTone, ToastNeutral, ToastSuccess, ToastDanger,
+    ToastItem, ToastNeutral, ToastSuccess, ToastDanger,
     ToastOptions, toastOptions, showToastIn,
     ToastController, toastHost,
     PopoverSpec, popoverSpec, popover,
     ModalSpec, modalSpec, modal,
     popoverPanelWInt, popoverClampXInt, popoverFlipBelowInt, popoverRightPadInt
 }
-use carafe.motion.{TransitionSpec, scaleTransition, fadeLayerMotion}
-use carafe.tree.{
-    TreeNode, nodeIdOf, nodeGen, nodeEnsureOwner, setNodeFocusable,
-    setNodeAriaLabel, setTreeFocusedId, treeFocusedId, treeViewportW, treeViewportH
-}
+use carafe.motion.{TransitionSpec, scaleTransition}
+use carafe.tree.{TreeNode, nodeEnsureOwner, setNodeFocusable, setTreeFocusedId, treeViewportW, treeViewportH}
 use carafe.dsl.{Build, empty as dslEmpty, emptyBox as dslEmptyBox, col as dslCol, row as dslRow, stack as dslStack, scrollBox as dslScrollBox, text as dslText, buildList, emit, runBuildViewAndAttach}
 use carafe.view.{
-    View, PopoverAnchor, PopoverAlign, PopoverStart, PopoverCenter, PopoverEnd,
+    View, PopoverAnchor, PopoverAlign, PopoverStart,
     anchorRect, bindAnchor, popoverAnchor, withBuildScope,
     presentOverlayWithPriority, presentPassiveOverlay, withNode,
-    fill, fillW, fillH, growW, growH, width, height, minWidth, minHeight, maxWidth, maxHeight,
-    pad, padXY, padTRBL, gap, alignStart, alignMid, alignEnd, alignStretch, justifyStart, justifyMid, justifyEnd,
+    fill, fillW, fillH, growW, width, height, minWidth, minHeight, maxWidth, maxHeight,
+    pad, padXY, padTRBL, gap, alignStart, alignMid, alignStretch, justifyStart, justifyMid, justifyEnd,
     bg, hoverBg, activeBg, border, borderTRBL, focusBorder, radius, shadows, clip,
-    opacity, offsetX, offsetY, scale, layer, pointerEvents, pointerPassThrough,
-    size, lineHeight, weight, bold, wrap, maxLines, ink, cursor, ariaLabel,
+    opacity, offsetX, offsetY, scale, pointerEvents, pointerPassThrough,
+    size, lineHeight, weight, wrap, maxLines, ink, cursor, ariaLabel,
     onClick, onHover, onFocusChange, onKey, testId
 }
 use carafe_ui.icon.{IconSpec, icon, iconSize, iconClose, iconCheck, iconChevronLeft, iconChevronRight}
 use carafe_ui.theme.{T, themeSignal, useTheme, setDarkTheme, themeReducedMotion, tok}
 use carafe_ui.a11y.{
-    RovingDir, RovingForward, RovingBackward, RovingHome, RovingEnd,
-    RovingWrap, RovingClamp, RovingVertical,
-    rovingFindEnabled, rovingHandleKey, ariaRole, ariaExpanded, ariaChecked, ariaSelected
+    RovingForward, RovingWrap, RovingClamp, RovingVertical,
+    rovingFindEnabled, rovingHandleKey, focusVisibleRing, ariaRole, ariaExpanded, ariaChecked, ariaSelected
 }
-use carafe_ui.ui.{
-    IntoView, intoView, button, primary, subtle, ghost, danger, disabled, loading,
-    ariaLabelOf, sm
-}
+use carafe_ui.ui.{IntoView, intoView, button, primary, subtle, ghost, danger, disabled, loading}
 
 // ============================================================================
 // Core Theme Bridge & Floating Surface Helpers
@@ -255,24 +248,6 @@ pub def showUndoToastWith(
 pub def defaultToastView(item: ToastItem, dismiss: () -> Void): View / {Build, Env} =
     toastViewStyled(item, dismiss, "kit-toast", "kit-toast-action")
 
-/// Default theme-driven floating toast pill helper (legacy `Void` builder adapter).
-pub def defaultToastSurface(item: ToastItem, dismiss: () -> Void): Void = {
-    let slot = carafe.view.emptyBox();
-    let capturedEnv = reactorEnvFrame(compatReactor());
-    let _ = withNode(slot, (sn: TreeNode) -> {
-        let snOwn = nodeEnsureOwner(sn);
-        let _ = untracked(() ->
-            withEnvFrameInReactor(compatReactor(), capturedEnv, () ->
-                runBuildViewAndAttach(slot.tree, slot.id, snOwn, false, false, () ->
-                    defaultToastView(item, dismiss)
-                )
-            )
-        );
-        ()
-    });
-    ()
-}
-
 /// Mount `carafe.overlay.toastHost` with the active `carafe_ui.theme` bridge installed.
 pub def themedToastHost(
     ctrl: ToastController,
@@ -314,12 +289,6 @@ def estimateMenuHeight(items: List MenuItem): Float = {
     clampFloat(80.0, 1000.0, @total)
 }
 
-def overlayAlignMode(align: PopoverAlign): Int = match align {
-    PopoverStart -> 0,
-    PopoverCenter -> 1,
-    PopoverEnd -> 2,
-}
-
 def clampInt0(x: Float, hi: Int): Int = {
     let i = floatToInt(x);
     if (i < 0) 0 else if (i > hi) hi else i
@@ -328,6 +297,101 @@ def clampInt0(x: Float, hi: Int): Int = {
 def clampIntRange(x: Float, lo: Int, hi: Int): Int = {
     let i = floatToInt(x);
     if (i < lo) lo else if (i > hi) hi else i
+}
+
+/// Mark an overlay panel focusable, focus it on mount, and attach optional `testId`.
+pub def focusableOverlayPanel(panel: View, tid: String): View = {
+    let p1 = if (strLen(tid) > 0) panel |> testId(tid) else panel;
+    withNode(p1, (n: TreeNode) -> {
+        setNodeFocusable(n, true);
+        setTreeFocusedId(p1.tree, p1.id)
+    })
+}
+
+/// Shared flat field trigger shell for popover-backed inputs (`Select`, `Combobox`, `DatePicker`, `TimePicker`).
+pub def popoverFieldTrigger(
+    children: List View,
+    openSig: Signal Bool,
+    anchor: PopoverAnchor,
+    disabledFn: () -> Bool,
+    invalidFn: () -> Bool,
+    fixedHeight: Bool,
+    useMdRadius: Bool,
+    role: String,
+    ariaLbl: String,
+    tid: String,
+    onPress: () -> Void,
+    onKeyFn: (String, Bool, Bool) -> Bool
+): View / {Build, Env} = {
+    let base0 = dslRow(children) |> fillW |> alignMid;
+    let base1 = if (fixedHeight) {
+        base0
+            |> height(T.fieldH)
+            |> padXY(12.0, 0.0)
+            |> gap(8.0)
+            |> hoverBg(tok(th -> if (disabledFn()) th.colors.surface else th.colors.surfaceHover))
+    } else {
+        base0
+            |> minHeight(T.fieldH)
+            |> padXY(8.0, 4.0)
+            |> gap(6.0)
+    };
+    let t0 = base1
+        |> bg(T.surface)
+        |> border(1.0, tok(th ->
+            if (invalidFn()) th.colors.danger
+            else if (get(openSig)) th.surfaces.focusBorder
+            else th.colors.border
+        ))
+        |> focusVisibleRing
+        |> radius(if (useMdRadius) T.radiusMd else T.radiusSm)
+        |> cursor(() -> if (disabledFn()) CursorNotAllowed else CursorPointer)
+        |> opacity(() -> if (disabledFn()) 0.5 else 1.0)
+        |> onClick(onPress)
+        |> onKey(onKeyFn)
+        |> bindAnchor(anchor)
+        |> ariaLabel(ariaLbl)
+        |> ariaRole(role)
+        |> ariaExpanded(() -> get(openSig));
+    let t1 = withNode(t0, (n: TreeNode) -> {
+        setNodeFocusable(n, !(disabledFn()));
+        ()
+    });
+    if (strLen(tid) > 0) t1 |> testId(tid) else t1
+}
+
+def attachEnvOverlayView(root: View, capturedEnv: EnvFrame, bodyFn: () -> View / {Build, Env}): Void = {
+    let _ = withNode(root, (rn: TreeNode) -> {
+        let rnOwn = nodeEnsureOwner(rn);
+        let _ = untracked(() ->
+            withEnvFrameInReactor(compatReactor(), capturedEnv, () ->
+                runBuildViewAndAttach(root.tree, root.id, rnOwn, true, false, bodyFn)
+            )
+        );
+        ()
+    });
+    ()
+}
+
+def mountOverlayPortal(
+    openFn: () -> Bool,
+    priority: Int,
+    onClose: () -> Void,
+    enterM: Motion,
+    exitM: Motion,
+    buildRoot: (Anim Float, EnvFrame) -> Void
+): View / {Build, Env} = {
+    let capturedEnv = reactorEnvFrame(compatReactor());
+    let anchorSlot = dslEmptyBox() |> width(0.0) |> height(0.0);
+    withNode(anchorSlot, (an: TreeNode) -> {
+        let own = nodeEnsureOwner(an);
+        withBuildScope(anchorSlot.tree, anchorSlot.id, own, () -> {
+            let _ = presentOverlayWithPriority(openFn, priority, onClose, enterM, exitM, prog ->
+                buildRoot(prog, capturedEnv)
+            );
+            ()
+        })
+    })
 }
 
 /// Compute whether a tooltip should be placed below its anchor when preferring top vs bottom.
@@ -1067,7 +1131,27 @@ def buildMenuPanel(
             }
         }
     };
-    let renderItemRow = (item: MenuItem, idx: Int, inSubmenu: Bool) -> match item {
+    let menuRowShell = (idx: Int, isDisabled: Bool, tid: String, withActive: Bool, onPress: () -> Void, children: List View) -> {
+        let rowBg = tok(th ->
+            if (!isDisabled && getActive() == idx) th.colors.surfaceHover
+            else transparent()
+        );
+        let r0 = dslRow(children)
+            |> fillW
+            |> height(T.menuItemH)
+            |> padXY(10.0, 0.0)
+            |> gap(8.0)
+            |> alignMid
+            |> bg(rowBg)
+            |> hoverBg(tok(th -> if (isDisabled) transparent() else th.colors.surfaceHover))
+            |> radius(T.panelInnerRadius)
+            |> cursor(if (isDisabled) CursorNotAllowed else CursorPointer)
+            |> onHover(h -> if (h && !isDisabled) setActive(idx))
+            |> onClick(onPress);
+        let r1 = if (withActive) r0 |> activeBg(tok(th -> if (isDisabled) transparent() else th.colors.surfaceActive)) else r0;
+        if (strLen(tid) > 0) r1 |> testId(tid) else r1
+    };
+    let renderItemRow = (item: MenuItem, idx: Int) -> match item {
         MenuDivider ->
             dslEmptyBox()
                 |> fillW
@@ -1091,54 +1175,27 @@ def buildMenuPanel(
                 else if (menuIsDanger) th.colors.danger
                 else th.colors.ink
             );
-            let rowBg = tok(th ->
-                if (!menuIsDisabled && getActive() == idx) th.colors.surfaceHover
-                else transparent()
-            );
-            let r0 = dslRow([
+            menuRowShell(idx, menuIsDisabled, menuItemTestId, true, () -> {
+                if (menuCanActivate(true, menuIsDisabled)) {
+                    menuOnSelect();
+                    if (closeOnSelect) { close() }
+                }
+            }, [
                 match menuIconSpec {
                     Some(ic) -> icon(ic) |> iconSize(14.5) |> ink(fgTok),
                     None -> dslEmpty(),
                 },
-                dslText(menuLabel)
-                    |> growW(1.0)
-                    |> minWidth(0.0)
-                    |> maxLines(1)
-                    |> size(T.fontSm)
-                    |> weight(400)
-                    |> ink(fgTok),
+                dslText(menuLabel) |> growW(1.0) |> minWidth(0.0) |> maxLines(1) |> size(T.fontSm) |> weight(400) |> ink(fgTok),
                 if (strLen(menuShortcutText) > 0)
                     dslText(menuShortcutText) |> maxLines(1) |> size(T.fontXs) |> ink(T.inkSubtle)
                 else dslEmpty(),
-            ])
-                |> fillW
-                |> height(T.menuItemH)
-                |> padXY(10.0, 0.0)
-                |> gap(8.0)
-                |> alignMid
-                |> bg(rowBg)
-                |> hoverBg(tok(th -> if (menuIsDisabled) transparent() else th.colors.surfaceHover))
-                |> activeBg(tok(th -> if (menuIsDisabled) transparent() else th.colors.surfaceActive))
-                |> radius(T.panelInnerRadius)
-                |> cursor(if (menuIsDisabled) CursorNotAllowed else CursorPointer)
-                |> onHover(h -> if (h && !menuIsDisabled) setActive(idx))
-                |> onClick(() -> {
-                    if (menuCanActivate(true, menuIsDisabled)) {
-                        menuOnSelect();
-                        if (closeOnSelect) { close() }
-                    }
-                })
-                |> ariaRole("menuitem");
-            let r1 = if (inSubmenu) r0 else r0;
-            if (strLen(menuItemTestId) > 0) r1 |> testId(menuItemTestId) else r1
+            ]) |> ariaRole("menuitem")
         },
         MenuCheckbox { menuLabel, menuIconSpec, menuShortcutText, menuIsDisabled, menuChecked, menuItemTestId, menuOnToggle } -> {
             let fgTok = tok(th -> if (menuIsDisabled) th.colors.inkSubtle else th.colors.ink);
-            let rowBg = tok(th ->
-                if (!menuIsDisabled && getActive() == idx) th.colors.surfaceHover
-                else transparent()
-            );
-            let r0 = dslRow([
+            menuRowShell(idx, menuIsDisabled, menuItemTestId, false, () -> {
+                if (menuCanActivate(true, menuIsDisabled)) menuOnToggle()
+            }, [
                 dslRow([
                     carafe.dsl.when(menuChecked, () ->
                         icon(iconCheck()) |> iconSize(13.0) |> ink(T.accent)
@@ -1148,39 +1205,20 @@ def buildMenuPanel(
                     Some(ic) -> icon(ic) |> iconSize(14.5) |> ink(fgTok),
                     None -> dslEmpty(),
                 },
-                dslText(menuLabel)
-                    |> growW(1.0)
-                    |> minWidth(0.0)
-                    |> maxLines(1)
-                    |> size(T.fontSm)
-                    |> ink(fgTok),
+                dslText(menuLabel) |> growW(1.0) |> minWidth(0.0) |> maxLines(1) |> size(T.fontSm) |> ink(fgTok),
                 if (strLen(menuShortcutText) > 0)
                     dslText(menuShortcutText) |> maxLines(1) |> size(T.fontXs) |> ink(T.inkSubtle)
                 else dslEmpty(),
-            ])
-                |> fillW
-                |> height(T.menuItemH)
-                |> padXY(10.0, 0.0)
-                |> gap(8.0)
-                |> alignMid
-                |> bg(rowBg)
-                |> hoverBg(tok(th -> if (menuIsDisabled) transparent() else th.colors.surfaceHover))
-                |> radius(T.panelInnerRadius)
-                |> cursor(if (menuIsDisabled) CursorNotAllowed else CursorPointer)
-                |> onHover(h -> if (h && !menuIsDisabled) setActive(idx))
-                |> onClick(() -> if (menuCanActivate(true, menuIsDisabled)) menuOnToggle())
-                |> ariaLabel(menuLabel)
-                |> ariaRole("menuitemcheckbox")
-                |> ariaChecked(menuChecked);
-            if (strLen(menuItemTestId) > 0) r0 |> testId(menuItemTestId) else r0
+            ]) |> ariaLabel(menuLabel) |> ariaRole("menuitemcheckbox") |> ariaChecked(menuChecked)
         },
         MenuRadio { menuLabel, menuIconSpec, menuShortcutText, menuIsDisabled, menuSelected, menuItemTestId, menuOnSelect } -> {
             let fgTok = tok(th -> if (menuIsDisabled) th.colors.inkSubtle else th.colors.ink);
-            let rowBg = tok(th ->
-                if (!menuIsDisabled && getActive() == idx) th.colors.surfaceHover
-                else transparent()
-            );
-            let r0 = dslRow([
+            menuRowShell(idx, menuIsDisabled, menuItemTestId, false, () -> {
+                if (menuCanActivate(true, menuIsDisabled)) {
+                    menuOnSelect();
+                    if (closeOnSelect) { close() }
+                }
+            }, [
                 dslRow([
                     carafe.dsl.when(menuSelected, () ->
                         dslEmptyBox() |> width(6.0) |> height(6.0) |> radius(3.0) |> bg(T.accent)
@@ -1190,75 +1228,26 @@ def buildMenuPanel(
                     Some(ic) -> icon(ic) |> iconSize(14.5) |> ink(fgTok),
                     None -> dslEmpty(),
                 },
-                dslText(menuLabel)
-                    |> growW(1.0)
-                    |> minWidth(0.0)
-                    |> maxLines(1)
-                    |> size(T.fontSm)
-                    |> ink(fgTok),
+                dslText(menuLabel) |> growW(1.0) |> minWidth(0.0) |> maxLines(1) |> size(T.fontSm) |> ink(fgTok),
                 if (strLen(menuShortcutText) > 0)
                     dslText(menuShortcutText) |> maxLines(1) |> size(T.fontXs) |> ink(T.inkSubtle)
                 else dslEmpty(),
-            ])
-                |> fillW
-                |> height(T.menuItemH)
-                |> padXY(10.0, 0.0)
-                |> gap(8.0)
-                |> alignMid
-                |> bg(rowBg)
-                |> hoverBg(tok(th -> if (menuIsDisabled) transparent() else th.colors.surfaceHover))
-                |> radius(T.panelInnerRadius)
-                |> cursor(if (menuIsDisabled) CursorNotAllowed else CursorPointer)
-                |> onHover(h -> if (h && !menuIsDisabled) setActive(idx))
-                |> onClick(() -> {
-                    if (menuCanActivate(true, menuIsDisabled)) {
-                        menuOnSelect();
-                        if (closeOnSelect) { close() }
-                    }
-                })
-                |> ariaLabel(menuLabel)
-                |> ariaRole("menuitemradio")
-                |> ariaSelected(menuSelected);
-            if (strLen(menuItemTestId) > 0) r0 |> testId(menuItemTestId) else r0
+            ]) |> ariaLabel(menuLabel) |> ariaRole("menuitemradio") |> ariaSelected(menuSelected)
         },
         MenuSubmenu { menuLabel, menuIconSpec, menuIsDisabled, menuItemTestId, menuChildren } -> {
             let fgTok = tok(th -> if (menuIsDisabled) th.colors.inkSubtle else th.colors.ink);
-            let rowBg = tok(th ->
-                if (!menuIsDisabled && getActive() == idx) th.colors.surfaceHover
-                else transparent()
-            );
-            let r0 = dslRow([
+            menuRowShell(idx, menuIsDisabled, menuItemTestId, false, () -> {
+                if (menuCanActivate(true, menuIsDisabled)) {
+                    openSub(menuLabel, menuChildren)
+                }
+            }, [
                 match menuIconSpec {
                     Some(ic) -> icon(ic) |> iconSize(14.5) |> ink(fgTok),
                     None -> dslEmpty(),
                 },
-                dslText(menuLabel)
-                    |> growW(1.0)
-                    |> minWidth(0.0)
-                    |> maxLines(1)
-                    |> size(T.fontSm)
-                    |> ink(fgTok),
+                dslText(menuLabel) |> growW(1.0) |> minWidth(0.0) |> maxLines(1) |> size(T.fontSm) |> ink(fgTok),
                 icon(iconChevronRight()) |> iconSize(13.5) |> ink(T.inkSubtle),
-            ])
-                |> fillW
-                |> height(T.menuItemH)
-                |> padXY(10.0, 0.0)
-                |> gap(8.0)
-                |> alignMid
-                |> bg(rowBg)
-                |> hoverBg(tok(th -> if (menuIsDisabled) transparent() else th.colors.surfaceHover))
-                |> radius(T.panelInnerRadius)
-                |> cursor(if (menuIsDisabled) CursorNotAllowed else CursorPointer)
-                |> onHover(h -> if (h && !menuIsDisabled) setActive(idx))
-                |> onClick(() -> {
-                    if (menuCanActivate(true, menuIsDisabled)) {
-                        openSub(menuLabel, menuChildren)
-                    }
-                })
-                |> ariaLabel(menuLabel)
-                |> ariaRole("menuitem")
-                |> ariaExpanded(() -> get(subLabelSig) == menuLabel);
-            if (strLen(menuItemTestId) > 0) r0 |> testId(menuItemTestId) else r0
+            ]) |> ariaLabel(menuLabel) |> ariaRole("menuitem") |> ariaExpanded(() -> get(subLabelSig) == menuLabel)
         },
     };
     let renderList = (list: List MenuItem, inSubmenu: Bool) -> {
@@ -1288,7 +1277,7 @@ def buildMenuPanel(
             };
             let idx = cell 0;
             for it in list {
-                emit(renderItemRow(it, @idx, inSubmenu));
+                emit(renderItemRow(it, @idx));
                 idx <- @idx + 1
             }
         });
@@ -1315,11 +1304,7 @@ def buildMenuPanel(
         |> alignStretch
         |> onKey(handleMenuKey)
         |> ariaRole("menu");
-    let p1 = if (strLen(panelTid) > 0) p0 |> testId(panelTid) else p0;
-    withNode(p1, (n: TreeNode) -> {
-        setNodeFocusable(n, true);
-        setTreeFocusedId(p1.tree, p1.id)
-    })
+    focusableOverlayPanel(p0, panelTid)
 }
 
 // ============================================================================
@@ -1485,68 +1470,44 @@ instance IntoView ContextMenuSpec {
             let _ = setEq(activeIdx, -1);
             closeContextMenu(sp.ctrl)
         };
-        let capturedEnv = reactorEnvFrame(compatReactor());
         let hostTree = Build.tree();
-        let anchorSlot = dslEmptyBox() |> width(0.0) |> height(0.0);
-        withNode(anchorSlot, (an: TreeNode) -> {
-            let own = nodeEnsureOwner(an);
-            withBuildScope(anchorSlot.tree, anchorSlot.id, own, () -> {
-                let _ = presentOverlayWithPriority(
-                    sp.ctrl.openSig,
-                    20,
-                    close,
-                    springSnappy(),
-                    easeOut(120.0),
-                    (prog: Anim Float) -> {
-                        let (px, py) = peek(sp.ctrl.posSig);
-                        let vpW = clampInt0(treeViewportW(hostTree), 1000000);
-                        let vpH = clampInt0(treeViewportH(hostTree), 1000000);
-                        let marginI = 8;
-                        let prefWI = clampInt0(sp.panelW, 1000000);
-                        let effWI = popoverPanelWInt(prefWI, vpW, marginI, marginI);
-                        let axI = clampIntRange(px, -1000000, 1000000);
-                        let ayI = clampIntRange(py, -1000000, 1000000);
-                        let leftI = popoverClampXInt(axI, 0, effWI, vpW, marginI, marginI, 0);
-                        let rightI = popoverRightPadInt(vpW, leftI, effWI, marginI);
-                        let estHI = clampInt0(estimateMenuHeight(sp.items), 1000000);
-                        let flipAbove = popoverFlipBelowInt(ayI, 0, vpH, marginI, marginI, 0, estHI);
-                        let maxTopI = if (vpH - marginI >= marginI) vpH - marginI else marginI;
-                        let topI = if (flipAbove) marginI else clampIntRange(py, marginI, maxTopI);
-                        let botI = if (flipAbove) clampIntRange(intToFloat(vpH) - py, marginI, maxTopI) else marginI;
-                        let availH = maxFloat(80.0, intToFloat(vpH - topI - botI));
-                        let root = carafe.view.emptyBox()
-                            |> fill
-                            |> alignStart
-                            |> (if (flipAbove) justifyEnd else justifyStart)
-                            |> padTRBL(intToFloat(topI), intToFloat(rightI), intToFloat(botI), intToFloat(leftI))
-                            |> onClick(close)
-                            |> testId(sp.scrimTid);
-                        let _ = withNode(root, (rn: TreeNode) -> {
-                            let rnOwn = nodeEnsureOwner(rn);
-                            let _ = untracked(() ->
-                                withEnvFrameInReactor(compatReactor(), capturedEnv, () ->
-                                    runBuildViewAndAttach(root.tree, root.id, rnOwn, true, false, () ->
-                                        dslCol([
-                                            buildMenuPanel(sp.items, close, sp.closeOnSelect, activeIdx, subOpt, subLabelSig, subActiveIdx, sp.panelTid, availH)
-                                        ])
-                                            |> width(intToFloat(effWI))
-                                            |> maxHeight(availH)
-                                            |> alignStretch
-                                            |> themeFloatingSurface
-                                            |> clip
-                                            |> onClick(() -> ())
-                                            |> opacity(() -> clampFloat(0.0, 1.0, getAnim(prog)))
-                                            |> scale(() -> 0.97 + 0.03 * clampFloat(0.0, 1.0, getAnim(prog)))
-                                    )
-                                )
-                            );
-                            ()
-                        });
-                        ()
-                    }
-                );
-                ()
-            })
+        mountOverlayPortal(() -> get(sp.ctrl.openSig), 20, close, springSnappy(), easeOut(120.0), (prog, capturedEnv) -> {
+            let (px, py) = peek(sp.ctrl.posSig);
+            let vpW = clampInt0(treeViewportW(hostTree), 1000000);
+            let vpH = clampInt0(treeViewportH(hostTree), 1000000);
+            let marginI = 8;
+            let prefWI = clampInt0(sp.panelW, 1000000);
+            let effWI = popoverPanelWInt(prefWI, vpW, marginI, marginI);
+            let axI = clampIntRange(px, -1000000, 1000000);
+            let ayI = clampIntRange(py, -1000000, 1000000);
+            let leftI = popoverClampXInt(axI, 0, effWI, vpW, marginI, marginI, 0);
+            let rightI = popoverRightPadInt(vpW, leftI, effWI, marginI);
+            let estHI = clampInt0(estimateMenuHeight(sp.items), 1000000);
+            let flipAbove = popoverFlipBelowInt(ayI, 0, vpH, marginI, marginI, 0, estHI);
+            let maxTopI = if (vpH - marginI >= marginI) vpH - marginI else marginI;
+            let topI = if (flipAbove) marginI else clampIntRange(py, marginI, maxTopI);
+            let botI = if (flipAbove) clampIntRange(intToFloat(vpH) - py, marginI, maxTopI) else marginI;
+            let availH = maxFloat(80.0, intToFloat(vpH - topI - botI));
+            let root = carafe.view.emptyBox()
+                |> fill
+                |> alignStart
+                |> (if (flipAbove) justifyEnd else justifyStart)
+                |> padTRBL(intToFloat(topI), intToFloat(rightI), intToFloat(botI), intToFloat(leftI))
+                |> onClick(close)
+                |> testId(sp.scrimTid);
+            attachEnvOverlayView(root, capturedEnv, () ->
+                dslCol([
+                    buildMenuPanel(sp.items, close, sp.closeOnSelect, activeIdx, subOpt, subLabelSig, subActiveIdx, sp.panelTid, availH)
+                ])
+                    |> width(intToFloat(effWI))
+                    |> maxHeight(availH)
+                    |> alignStretch
+                    |> themeFloatingSurface
+                    |> clip
+                    |> onClick(() -> ())
+                    |> opacity(() -> clampFloat(0.0, 1.0, getAnim(prog)))
+                    |> scale(() -> 0.97 + 0.03 * clampFloat(0.0, 1.0, getAnim(prog)))
+            )
         })
     }
 }
@@ -1830,96 +1791,72 @@ pub def drawerScrimTestId(tid: String): DrawerSpec -> DrawerSpec = sp ->
 instance IntoView DrawerSpec {
     def intoView(sp: DrawerSpec): View / {Build, Env} = {
         installCarafeThemeBridge();
-        let capturedEnv = reactorEnvFrame(compatReactor());
-        let anchorSlot = dslEmptyBox() |> width(0.0) |> height(0.0);
-        withNode(anchorSlot, (an: TreeNode) -> {
-            let own = nodeEnsureOwner(an);
-            withBuildScope(anchorSlot.tree, anchorSlot.id, own, () -> {
-                let red = reducedMotion() || themeReducedMotion();
-                let enterM = if (red) Instant else motionSpring(0.26, 0.0);
-                let exitM = if (red) Instant else motionSpring(0.22, 0.0);
-                let _ = presentOverlayWithPriority(
-                    sp.openFn,
-                    15,
-                    sp.onCloseFn,
-                    enterM,
-                    exitM,
-                    (prog: Anim Float) -> {
-                        let root = carafe.view.emptyBox()
-                            |> fill
-                            |> pointerEvents(() -> sp.openFn());
-                        let _ = withNode(root, (rn: TreeNode) -> {
-                            let rnOwn = nodeEnsureOwner(rn);
-                            let _ = untracked(() ->
-                                withEnvFrameInReactor(compatReactor(), capturedEnv, () ->
-                                    runBuildViewAndAttach(root.tree, root.id, rnOwn, true, false, () -> {
-                                        let scrim0 = dslEmptyBox()
-                                            |> fill
-                                            |> bg(() -> (useTheme()).floating.scrim)
-                                            |> opacity(() -> clampFloat(0.0, 1.0, getAnim(prog)))
-                                            |> pointerEvents(() -> sp.openFn())
-                                            |> ariaLabel("Close drawer");
-                                        let scrim1 = if (sp.dismissOnBackdrop) scrim0 |> onClick(sp.onCloseFn) else scrim0;
-                                        let scrim = if (strLen(sp.scrimTid) > 0) scrim1 |> testId(sp.scrimTid) else scrim1;
+        let red = reducedMotion() || themeReducedMotion();
+        let enterM = if (red) Instant else motionSpring(0.26, 0.0);
+        let exitM = if (red) Instant else motionSpring(0.22, 0.0);
+        mountOverlayPortal(sp.openFn, 15, sp.onCloseFn, enterM, exitM, (prog, capturedEnv) -> {
+            let root = carafe.view.emptyBox()
+                |> fill
+                |> pointerEvents(() -> sp.openFn());
+            attachEnvOverlayView(root, capturedEnv, () -> {
+                let scrim0 = dslEmptyBox()
+                    |> fill
+                    |> bg(() -> (useTheme()).floating.scrim)
+                    |> opacity(() -> clampFloat(0.0, 1.0, getAnim(prog)))
+                    |> pointerEvents(() -> sp.openFn())
+                    |> ariaLabel("Close drawer");
+                let scrim1 = if (sp.dismissOnBackdrop) scrim0 |> onClick(sp.onCloseFn) else scrim0;
+                let scrim = if (strLen(sp.scrimTid) > 0) scrim1 |> testId(sp.scrimTid) else scrim1;
 
-                                        let panelInner = (sp.bodyFn)();
-                                        let panelBase0 = dslCol([panelInner])
-                                            |> alignStretch
-                                            |> bg(() -> (useTheme()).colors.canvas)
-                                            |> shadows(() -> sheetShadows((useTheme()).isDark))
-                                            |> clip
-                                            |> pointerEvents(() -> sp.openFn())
-                                            |> onClick(() -> ())
-                                            |> ariaRole("dialog");
-                                        let panelBase = if (strLen(sp.panelTid) > 0) panelBase0 |> testId(sp.panelTid) else panelBase0;
+                let panelInner = (sp.bodyFn)();
+                let panelBase0 = dslCol([panelInner])
+                    |> alignStretch
+                    |> bg(() -> (useTheme()).colors.canvas)
+                    |> shadows(() -> sheetShadows((useTheme()).isDark))
+                    |> clip
+                    |> pointerEvents(() -> sp.openFn())
+                    |> onClick(() -> ())
+                    |> ariaRole("dialog");
+                let panelBase = if (strLen(sp.panelTid) > 0) panelBase0 |> testId(sp.panelTid) else panelBase0;
 
-                                        let positioned = match sp.side {
-                                            DrawerLeft -> {
-                                                let p = panelBase
-                                                    |> width(sp.sizePx)
-                                                    |> fillH
-                                                    |> borderTRBL(0.0, 0.75, 0.0, 0.0, () -> (useTheme()).floating.panelBorder)
-                                                    |> offsetX(() -> (clampFloat(0.0, 1.0, getAnim(prog)) - 1.0) * sp.sizePx);
-                                                dslRow([p]) |> fill |> alignStretch |> justifyStart |> pointerPassThrough
-                                            },
-                                            DrawerRight -> {
-                                                let p = panelBase
-                                                    |> width(sp.sizePx)
-                                                    |> fillH
-                                                    |> borderTRBL(0.0, 0.0, 0.0, 0.75, () -> (useTheme()).floating.panelBorder)
-                                                    |> offsetX(() -> (1.0 - clampFloat(0.0, 1.0, getAnim(prog))) * sp.sizePx);
-                                                dslRow([p]) |> fill |> alignStretch |> justifyEnd |> pointerPassThrough
-                                            },
-                                            DrawerBottom -> {
-                                                let p = panelBase
-                                                    |> fillW
-                                                    |> height(sp.sizePx)
-                                                    |> borderTRBL(0.75, 0.0, 0.0, 0.0, () -> (useTheme()).floating.panelBorder)
-                                                    |> offsetY(() -> (1.0 - getAnim(prog)) * sp.sizePx);
-                                                let skirt = dslEmptyBox()
-                                                    |> fillW
-                                                    |> height(64.0)
-                                                    |> bg(() -> (useTheme()).colors.canvas)
-                                                    |> offsetY(() -> 64.0 + (1.0 - getAnim(prog)) * sp.sizePx)
-                                                    |> opacity(() -> if (getAnim(prog) > 1.001) 1.0 else 0.0)
-                                                    |> pointerPassThrough
-                                                    |> testId("ui-drawer-bottom-skirt");
-                                                dslStack([
-                                                    dslCol([skirt]) |> fill |> alignStretch |> justifyEnd |> pointerPassThrough,
-                                                    dslCol([p]) |> fill |> alignStretch |> justifyEnd |> pointerPassThrough,
-                                                ]) |> fill |> pointerPassThrough
-                                            },
-                                        };
-                                        dslStack([scrim, positioned]) |> fill
-                                    })
-                                )
-                            );
-                            ()
-                        });
-                        ()
-                    }
-                );
-                ()
+                let positioned = match sp.side {
+                    DrawerLeft -> {
+                        let p = panelBase
+                            |> width(sp.sizePx)
+                            |> fillH
+                            |> borderTRBL(0.0, 0.75, 0.0, 0.0, () -> (useTheme()).floating.panelBorder)
+                            |> offsetX(() -> (clampFloat(0.0, 1.0, getAnim(prog)) - 1.0) * sp.sizePx);
+                        dslRow([p]) |> fill |> alignStretch |> justifyStart |> pointerPassThrough
+                    },
+                    DrawerRight -> {
+                        let p = panelBase
+                            |> width(sp.sizePx)
+                            |> fillH
+                            |> borderTRBL(0.0, 0.0, 0.0, 0.75, () -> (useTheme()).floating.panelBorder)
+                            |> offsetX(() -> (1.0 - clampFloat(0.0, 1.0, getAnim(prog))) * sp.sizePx);
+                        dslRow([p]) |> fill |> alignStretch |> justifyEnd |> pointerPassThrough
+                    },
+                    DrawerBottom -> {
+                        let p = panelBase
+                            |> fillW
+                            |> height(sp.sizePx)
+                            |> borderTRBL(0.75, 0.0, 0.0, 0.0, () -> (useTheme()).floating.panelBorder)
+                            |> offsetY(() -> (1.0 - getAnim(prog)) * sp.sizePx);
+                        let skirt = dslEmptyBox()
+                            |> fillW
+                            |> height(64.0)
+                            |> bg(() -> (useTheme()).colors.canvas)
+                            |> offsetY(() -> 64.0 + (1.0 - getAnim(prog)) * sp.sizePx)
+                            |> opacity(() -> if (getAnim(prog) > 1.001) 1.0 else 0.0)
+                            |> pointerPassThrough
+                            |> testId("ui-drawer-bottom-skirt");
+                        dslStack([
+                            dslCol([skirt]) |> fill |> alignStretch |> justifyEnd |> pointerPassThrough,
+                            dslCol([p]) |> fill |> alignStretch |> justifyEnd |> pointerPassThrough,
+                        ]) |> fill |> pointerPassThrough
+                    },
+                };
+                dslStack([scrim, positioned]) |> fill
             })
         })
     }

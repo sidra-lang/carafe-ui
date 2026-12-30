@@ -15,11 +15,10 @@
 use std.option.{Option, Some, None}
 use std.control.{(|>), len, lookup}
 use std.vec.{Vec, vecNew, vecPush, vecToList}
-use std.str.intToStr
-use carafe.geom.{CursorPointer, CursorNotAllowed, maxFloat, minFloat}
+use carafe.geom.{CursorPointer, CursorNotAllowed, maxFloat}
 use carafe.color.transparent
 use carafe.reactive.Env
-use carafe.signal.{Signal, signal, get, set, peek, setEq}
+use carafe.signal.{Signal, signal, get, peek, setEq}
 use carafe.overlay.{ModalSpec, modalSpec, modal}
 use carafe.tree.{
     UiTree, TreeNode, treeGet, nodeChildCount, nodeChildAt, nodeIsTextInput,
@@ -27,18 +26,18 @@ use carafe.tree.{
 }
 use carafe.view.{
     View, focusController, focusInput, withNode,
-    fillW, growW, width, height, minWidth, minHeight, maxHeight,
-    pad, padXY, padTRBL, gap, alignMid, alignStretch, justifyMid, clip,
-    bg, hoverBg, border, borderTRBL, radius, opacity,
-    size, weight, mono, maxLines, ink, cursor, ariaLabel,
+    fillW, growW, minWidth, minHeight, maxHeight,
+    pad, padXY, padTRBL, gap, alignMid, alignStretch, justifyMid,
+    bg, hoverBg, borderTRBL, radius, opacity,
+    size, weight, maxLines, ink, cursor, ariaLabel,
     onClick, onHover, onKey, testId
 }
-use carafe.dsl.{Build, empty, emptyBox, col, row, scrollBox, text, when, switchView, buildList, emit}
+use carafe.dsl.{Build, empty, col, row, scrollBox, text, switchView, buildList, emit}
 use carafe_ui.theme.{T, FieldPlain, tok, concentricRadius}
 use carafe_ui.icon.{IconSpec, icon, iconSize, iconSearch}
 use carafe_ui.a11y.{
     RovingForward, RovingVertical, RovingWrap, RovingClamp,
-    rovingFindEnabled, rovingHandleKey, rovingController, rovingSetEnabledFn, rovingSetCount,
+    rovingClampIndex, rovingFindEnabled, rovingHandleKey, rovingController, rovingSetEnabledFn, rovingSetCount,
     rovingSetActive, rovingActiveIndex, ariaRole, ariaSelected
 }
 use carafe_ui.overlay.installCarafeThemeBridge
@@ -94,17 +93,8 @@ pub def cmdDisabled(flag: Bool): CommandItem -> CommandItem = c -> CommandItem {
 pub def cmdTestId(tid: String): CommandItem -> CommandItem = c -> CommandItem { ..c, cmdTid: tid }
 
 /// Clamp active command index into `[0, count - 1]`, or `-1` when `count == 0`.
-pub verified def paletteClampActiveIdx(idx: Int, count: Int): Int
-    requires count >= 0
-    ensures r -> (count == 0 ==> r == -1)
-        && (count > 0 ==> r >= 0 && r < count)
-        && (count > 0 && idx >= 0 && idx < count ==> r == idx)
-        && (count > 0 && idx < 0 ==> r == 0)
-        && (count > 0 && idx >= count ==> r == count - 1)
-= if (count <= 0) -1
-  else if (idx < 0) 0
-  else if (idx >= count) count - 1
-  else idx
+pub def paletteClampActiveIdx(idx: Int, count: Int): Int =
+    rovingClampIndex(idx, count)
 
 /// Filter command items against `query` (case-insensitive substring match over label, subtitle, group, keywords).
 pub def filterCommandItems(items: List CommandItem, query: String): List CommandItem = {

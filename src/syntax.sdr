@@ -15,30 +15,30 @@ use std.str.{
     isDigitByte, isUpperByte, isAlphaByte, isAlphaNumByte,
     isIdentStartByte, isIdentContByte, isSpaceByte
 }
-use std.vec.{Vec, vecNew, vecPush, vecLen, vecGet, vecToList}
+use std.vec.{Vec, vecNew, vecPush, vecToList}
 use carafe.geom.{CursorPointer, maxFloat}
 use carafe.color.{Color, hex, transparent, withAlpha}
 use carafe.reactive.Env
-use carafe.signal.{Signal, signal, get, peek, setEq, withOwner, onCleanup, bindLive, (:=)}
+use carafe.signal.{Signal, signal, get, peek, setEq, withOwner, onCleanup, bindLive}
 use carafe.async.{copyText, setTimeout, clearTimer}
-use carafe.text.{TextSpan, SpanStyle, SpanColor, spanPlain, spanColor}
+use carafe.text.{TextSpan, spanPlain, spanColor}
 use carafe.tree.{
-    TreeNode, TextBlockRole, RoleCodeBlock, nodeEnsureOwner, nodeOpacity,
+    TreeNode, RoleCodeBlock, nodeEnsureOwner, nodeOpacity,
     nodeSelectionColor, setNodeSelectionColor, setNodeOpacity, setNodePointerEvents, markNodePaintDirty
 }
-use carafe.dsl.{Build, empty, emptyBox, spacer, col, row, scrollBoxX, text, richText, switchView, buildList, emit}
+use carafe.dsl.{Build, empty, spacer, col, row, scrollBoxX, text, richText, switchView, buildList, emit}
 use carafe.view.{
     View, withNode,
-    fillW, width, height, minWidth, maxHeight, padXY, padTRBL, gap,
+    fillW, height, minWidth, maxHeight, padXY, padTRBL, gap,
     alignStart, alignMid, alignStretch, justifyStart, justifyMid, clip, minHitTarget,
     bg, hoverBg, activeBg, borderTRBL, radius,
     size, lineHeight, weight, mono, tabularNums, noWrap, wrap, maxLines, selectable, textBlockRole, ink,
     cursor, onClick, ariaLabel, testId
 }
 use carafe.locale.uiLabels
-use carafe_ui.theme.{T, Theme, useTheme, tok}
+use carafe_ui.theme.{Theme, useTheme}
 use carafe_ui.icon.{icon, iconSize, iconCopy, iconCheck, iconChevronUp, iconChevronDown}
-use carafe_ui.ui.{IntoView}
+use carafe_ui.ui.IntoView
 
 // ============================================================================
 // Pure Bounds & String Helpers (Verified Kernels)
@@ -423,176 +423,90 @@ def isOpChar(b: Int): Bool =
     || b == 94 || b == 124 || b == 126
 
 // ============================================================================
-// Keyword / Constant / Type Tables (16 Languages)
+// Keyword / Constant / Type Tables (Lazy O(1) Maps, 16 Languages)
 // ============================================================================
 
-def isSidraHardKw(w: String): Bool =
-    w == "def" || w == "extern" || w == "if" || w == "else" || w == "while"
-    || w == "for" || w == "break" || w == "continue" || w == "let" || w == "cell"
-    || w == "type" || w == "data" || w == "match" || w == "concept" || w == "instance"
-    || w == "pub" || w == "use" || w == "as"
-    || w == "verified" || w == "opaque" || w == "requires" || w == "ensures"
-    || w == "invariant" || w == "decreases" || w == "forall" || w == "exists"
+def hlKwTables: Map Int (Map String HlTok) = mapNew()
 
-def isSidraConst(w: String): Bool = w == "true" || w == "false"
-
-def isRustKw(w: String): Bool =
-    w == "as" || w == "async" || w == "await" || w == "break" || w == "const"
-    || w == "continue" || w == "crate" || w == "dyn" || w == "else" || w == "enum"
-    || w == "extern" || w == "fn" || w == "for" || w == "if" || w == "impl"
-    || w == "in" || w == "let" || w == "loop" || w == "match" || w == "mod"
-    || w == "move" || w == "mut" || w == "pub" || w == "ref" || w == "return"
-    || w == "static" || w == "struct" || w == "super" || w == "trait" || w == "type"
-    || w == "unsafe" || w == "use" || w == "where" || w == "while" || w == "self"
-
-def isRustType(w: String): Bool =
-    w == "bool" || w == "char" || w == "str" || w == "usize" || w == "isize"
-    || w == "u8" || w == "u16" || w == "u32" || w == "u64" || w == "u128"
-    || w == "i8" || w == "i16" || w == "i32" || w == "i64" || w == "i128"
-    || w == "f32" || w == "f64" || w == "Self"
-
-def isJsTsKw(w: String): Bool =
-    w == "as" || w == "async" || w == "await" || w == "break" || w == "case"
-    || w == "catch" || w == "class" || w == "const" || w == "continue" || w == "debugger"
-    || w == "declare" || w == "default" || w == "delete" || w == "do" || w == "else"
-    || w == "enum" || w == "export" || w == "extends" || w == "finally" || w == "for"
-    || w == "from" || w == "function" || w == "if" || w == "implements" || w == "import"
-    || w == "in" || w == "infer" || w == "instanceof" || w == "interface" || w == "is"
-    || w == "keyof" || w == "let" || w == "namespace" || w == "new" || w == "of"
-    || w == "override" || w == "private" || w == "protected" || w == "public" || w == "readonly"
-    || w == "return" || w == "satisfies" || w == "static" || w == "super" || w == "switch"
-    || w == "this" || w == "throw" || w == "try" || w == "type" || w == "typeof"
-    || w == "var" || w == "void" || w == "while" || w == "with" || w == "yield"
-
-def isJsTsConst(w: String): Bool =
-    w == "true" || w == "false" || w == "null" || w == "undefined" || w == "NaN" || w == "Infinity"
-
-def isJsTsType(w: String): Bool =
-    w == "string" || w == "number" || w == "boolean" || w == "bigint" || w == "symbol"
-    || w == "any" || w == "unknown" || w == "never" || w == "object"
-
-def isPythonKw(w: String): Bool =
-    w == "and" || w == "as" || w == "assert" || w == "async" || w == "await"
-    || w == "break" || w == "case" || w == "class" || w == "continue" || w == "def"
-    || w == "del" || w == "elif" || w == "else" || w == "except" || w == "finally"
-    || w == "for" || w == "from" || w == "global" || w == "if" || w == "import"
-    || w == "in" || w == "is" || w == "lambda" || w == "match" || w == "nonlocal"
-    || w == "not" || w == "or" || w == "pass" || w == "raise" || w == "return"
-    || w == "try" || w == "while" || w == "with" || w == "yield" || w == "self" || w == "cls"
-
-def isPythonConst(w: String): Bool =
-    w == "True" || w == "False" || w == "None"
-
-def isPythonType(w: String): Bool =
-    w == "int" || w == "float" || w == "str" || w == "bool" || w == "bytes"
-    || w == "list" || w == "dict" || w == "set" || w == "tuple" || w == "object" || w == "type"
-
-def isGoKw(w: String): Bool =
-    w == "break" || w == "case" || w == "chan" || w == "const" || w == "continue"
-    || w == "default" || w == "defer" || w == "else" || w == "fallthrough" || w == "for"
-    || w == "func" || w == "go" || w == "goto" || w == "if" || w == "import"
-    || w == "interface" || w == "map" || w == "package" || w == "range" || w == "return"
-    || w == "select" || w == "struct" || w == "switch" || w == "type" || w == "var"
-
-def isGoConst(w: String): Bool =
-    w == "true" || w == "false" || w == "nil" || w == "iota"
-
-def isGoType(w: String): Bool =
-    w == "any" || w == "bool" || w == "byte" || w == "comparable" || w == "complex64"
-    || w == "complex128" || w == "error" || w == "float32" || w == "float64"
-    || w == "int" || w == "int8" || w == "int16" || w == "int32" || w == "int64"
-    || w == "rune" || w == "string" || w == "uint" || w == "uint8" || w == "uint16"
-    || w == "uint32" || w == "uint64" || w == "uintptr"
-
-def isCKw(w: String): Bool =
-    w == "alignas" || w == "alignof" || w == "auto" || w == "break" || w == "case"
-    || w == "catch" || w == "class" || w == "concept" || w == "const" || w == "constexpr"
-    || w == "continue" || w == "default" || w == "delete" || w == "do" || w == "else"
-    || w == "enum" || w == "explicit" || w == "extern" || w == "final" || w == "for"
-    || w == "friend" || w == "goto" || w == "if" || w == "inline" || w == "mutable"
-    || w == "namespace" || w == "new" || w == "noexcept" || w == "operator" || w == "override"
-    || w == "private" || w == "protected" || w == "public" || w == "register" || w == "requires"
-    || w == "return" || w == "sizeof" || w == "static" || w == "static_assert" || w == "struct"
-    || w == "switch" || w == "template" || w == "this" || w == "throw" || w == "try"
-    || w == "typedef" || w == "typename" || w == "union" || w == "using" || w == "virtual"
-    || w == "volatile" || w == "while"
-
-def isCConst(w: String): Bool =
-    w == "true" || w == "false" || w == "NULL" || w == "nullptr" || w == "YES" || w == "NO" || w == "nil"
-
-def isCType(w: String): Bool =
-    w == "void" || w == "bool" || w == "char" || w == "short" || w == "int"
-    || w == "long" || w == "float" || w == "double" || w == "signed" || w == "unsigned"
-    || w == "size_t" || w == "ssize_t" || w == "ptrdiff_t" || w == "intptr_t" || w == "uintptr_t"
-    || w == "int8_t" || w == "int16_t" || w == "int32_t" || w == "int64_t"
-    || w == "uint8_t" || w == "uint16_t" || w == "uint32_t" || w == "uint64_t"
-    || w == "id" || w == "BOOL" || w == "NSInteger" || w == "NSUInteger" || w == "CGFloat"
-
-def isSwiftKw(w: String): Bool =
-    w == "actor" || w == "as" || w == "async" || w == "await" || w == "break"
-    || w == "case" || w == "catch" || w == "class" || w == "continue" || w == "default"
-    || w == "defer" || w == "deinit" || w == "do" || w == "else" || w == "enum"
-    || w == "extension" || w == "fallthrough" || w == "fileprivate" || w == "final" || w == "for"
-    || w == "func" || w == "guard" || w == "if" || w == "import" || w == "in"
-    || w == "init" || w == "inout" || w == "internal" || w == "is" || w == "let"
-    || w == "mutating" || w == "open" || w == "operator" || w == "override" || w == "private"
-    || w == "protocol" || w == "public" || w == "repeat" || w == "rethrows" || w == "return"
-    || w == "self" || w == "some" || w == "static" || w == "struct" || w == "subscript"
-    || w == "super" || w == "switch" || w == "throw" || w == "throws" || w == "try"
-    || w == "typealias" || w == "var" || w == "where" || w == "while"
-
-def isSwiftConst(w: String): Bool = w == "true" || w == "false" || w == "nil"
-
-def isSqlKw(w: String): Bool = {
-    let lw = toLowerAscii(w);
-    lw == "select" || lw == "from" || lw == "where" || lw == "join" || lw == "inner"
-    || lw == "left" || lw == "right" || lw == "outer" || lw == "full" || lw == "cross"
-    || lw == "on" || lw == "as" || lw == "and" || lw == "or" || lw == "not"
-    || lw == "in" || lw == "is" || lw == "like" || lw == "ilike" || lw == "between"
-    || lw == "case" || lw == "when" || lw == "then" || lw == "else" || lw == "end"
-    || lw == "group" || lw == "by" || lw == "order" || lw == "asc" || lw == "desc"
-    || lw == "having" || lw == "limit" || lw == "offset" || lw == "distinct" || lw == "union"
-    || lw == "all" || lw == "insert" || lw == "into" || lw == "values" || lw == "update"
-    || lw == "set" || lw == "delete" || lw == "create" || lw == "alter" || lw == "drop"
-    || lw == "table" || lw == "index" || lw == "view" || lw == "with" || lw == "recursive"
-    || lw == "primary" || lw == "key" || lw == "foreign" || lw == "references" || lw == "unique"
-    || lw == "default" || lw == "check" || lw == "exists" || lw == "if" || lw == "returning"
-    || lw == "begin" || lw == "commit" || lw == "rollback" || lw == "transaction" || lw == "explain"
+def langTableTag(lang: HlLang): Int = match lang {
+    LangSidra -> 1,
+    LangRust -> 2,
+    LangJsTs -> 3,
+    LangPython -> 4,
+    LangGo -> 5,
+    LangC -> 6,
+    LangSwift -> 7,
+    LangSql -> 8,
+    LangShell -> 9,
+    _ -> 0,
 }
 
-def isSqlConst(w: String): Bool = {
-    let lw = toLowerAscii(w);
-    lw == "true" || lw == "false" || lw == "null"
+def insertWords(m: Map String HlTok, words: String, tk: HlTok): Void = {
+    let n = strLen(words);
+    let i = cell 0;
+    while (@i < n) {
+        while (@i < n && strByteAt(words, @i) == 32) { i <- @i + 1 };
+        let start = @i;
+        while (@i < n && strByteAt(words, @i) != 32) { i <- @i + 1 };
+        if (@i > start) { mapInsert(m, strSlice(words, start, @i), tk) }
+    }
 }
 
-def isSqlType(w: String): Bool = {
-    let lw = toLowerAscii(w);
-    lw == "int" || lw == "integer" || lw == "bigint" || lw == "smallint" || lw == "serial"
-    || lw == "text" || lw == "varchar" || lw == "char" || lw == "boolean" || lw == "bool"
-    || lw == "float" || lw == "double" || lw == "numeric" || lw == "decimal" || lw == "real"
-    || lw == "date" || lw == "time" || lw == "timestamp" || lw == "timestamptz" || lw == "json"
-    || lw == "jsonb" || lw == "uuid" || lw == "bytea" || lw == "blob"
+def langKwTable(lang: HlLang): Map String HlTok = {
+    let tag = langTableTag(lang);
+    match mapGet(hlKwTables, tag) {
+        Some(m) -> m,
+        None -> {
+            let m: Map String HlTok = mapNew();
+            match lang {
+                LangSidra -> {
+                    insertWords(m, "true false", HtNumber);
+                    insertWords(m, "def extern if else while for break continue let cell type data match concept instance pub use as verified opaque requires ensures invariant decreases forall exists", HtKeyword)
+                },
+                LangRust -> {
+                    insertWords(m, "bool char str usize isize u8 u16 u32 u64 u128 i8 i16 i32 i64 i128 f32 f64 Self", HtType);
+                    insertWords(m, "true false", HtNumber);
+                    insertWords(m, "as async await break const continue crate dyn else enum extern fn for if impl in let loop match mod move mut pub ref return static struct super trait type unsafe use where while self", HtKeyword)
+                },
+                LangJsTs -> {
+                    insertWords(m, "string number boolean bigint symbol any unknown never object", HtType);
+                    insertWords(m, "true false null undefined NaN Infinity", HtNumber);
+                    insertWords(m, "as async await break case catch class const continue debugger declare default delete do else enum export extends finally for from function if implements import in infer instanceof interface is keyof let namespace new of override private protected public readonly return satisfies static super switch this throw try type typeof var void while with yield", HtKeyword)
+                },
+                LangPython -> {
+                    insertWords(m, "int float str bool bytes list dict set tuple object type", HtType);
+                    insertWords(m, "True False None", HtNumber);
+                    insertWords(m, "and as assert async await break case class continue def del elif else except finally for from global if import in is lambda match nonlocal not or pass raise return try while with yield self cls", HtKeyword)
+                },
+                LangGo -> {
+                    insertWords(m, "any bool byte comparable complex64 complex128 error float32 float64 int int8 int16 int32 int64 rune string uint uint8 uint16 uint32 uint64 uintptr", HtType);
+                    insertWords(m, "true false nil iota", HtNumber);
+                    insertWords(m, "break case chan const continue default defer else fallthrough for func go goto if import interface map package range return select struct switch type var", HtKeyword)
+                },
+                LangC -> {
+                    insertWords(m, "void bool char short int long float double signed unsigned size_t ssize_t ptrdiff_t intptr_t uintptr_t int8_t int16_t int32_t int64_t uint8_t uint16_t uint32_t uint64_t id BOOL NSInteger NSUInteger CGFloat", HtType);
+                    insertWords(m, "true false NULL nullptr YES NO nil", HtNumber);
+                    insertWords(m, "alignas alignof auto break case catch class concept const constexpr continue default delete do else enum explicit extern final for friend goto if inline mutable namespace new noexcept operator override private protected public register requires return sizeof static static_assert struct switch template this throw try typedef typename union using virtual volatile while", HtKeyword)
+                },
+                LangSwift -> {
+                    insertWords(m, "true false nil", HtNumber);
+                    insertWords(m, "actor as async await break case catch class continue default defer deinit do else enum extension fallthrough fileprivate final for func guard if import in init inout internal is let mutating open operator override private protocol public repeat rethrows return self some static struct subscript super switch throw throws try typealias var where while", HtKeyword)
+                },
+                LangSql -> {
+                    insertWords(m, "int integer bigint smallint serial text varchar char boolean bool float double numeric decimal real date time timestamp timestamptz json jsonb uuid bytea blob", HtType);
+                    insertWords(m, "true false null", HtNumber);
+                    insertWords(m, "select from where join inner left right outer full cross on as and or not in is like ilike between case when then else end group by order asc desc having limit offset distinct union all insert into values update set delete create alter drop table index view with recursive primary key foreign references unique default check exists if returning begin commit rollback transaction explain", HtKeyword)
+                },
+                LangShell -> {
+                    insertWords(m, "if then else elif fi for in do done while until case esac function select export local readonly declare typeset return exit break continue set unset shift source eval exec trap wait alias", HtKeyword)
+                },
+                _ -> (),
+            };
+            mapInsert(hlKwTables, tag, m);
+            m
+        },
+    }
 }
-
-def isShellKw(w: String): Bool =
-    w == "if" || w == "then" || w == "else" || w == "elif" || w == "fi"
-    || w == "for" || w == "in" || w == "do" || w == "done" || w == "while"
-    || w == "until" || w == "case" || w == "esac" || w == "function" || w == "select"
-    || w == "export" || w == "local" || w == "readonly" || w == "declare" || w == "typeset"
-    || w == "return" || w == "exit" || w == "break" || w == "continue" || w == "set"
-    || w == "unset" || w == "shift" || w == "source" || w == "eval" || w == "exec"
-    || w == "trap" || w == "wait" || w == "alias"
-
-def isShellBuiltinCmd(w: String): Bool =
-    w == "cd" || w == "pwd" || w == "echo" || w == "printf" || w == "env" || w == "sudo"
-    || w == "git" || w == "gh" || w == "sidra" || w == "cargo" || w == "rustc" || w == "npm"
-    || w == "pnpm" || w == "yarn" || w == "node" || w == "python" || w == "python3" || w == "uv"
-    || w == "make" || w == "cmake" || w == "curl" || w == "wget" || w == "ssh" || w == "scp"
-    || w == "ls" || w == "cp" || w == "mv" || w == "rm" || w == "mkdir" || w == "touch"
-    || w == "cat" || w == "head" || w == "tail" || w == "grep" || w == "rg" || w == "find"
-    || w == "sed" || w == "awk" || w == "xargs" || w == "sort" || w == "uniq" || w == "wc"
-    || w == "chmod" || w == "chown" || w == "ln" || w == "tar" || w == "zip" || w == "unzip"
-    || w == "docker" || w == "kubectl" || w == "brew" || w == "loom" || w == "true" || w == "false"
 
 // ============================================================================
 // Shared Code Language Lexer (Sidra, Rust, JS/TS, Python, Go, C/C++, Swift, SQL)
@@ -608,6 +522,7 @@ def lexCodeLang(em: HlEmitter, lang: HlLang, src: String): Void = {
     let isC = lang == LangC;
     let isSwift = lang == LangSwift;
     let isSql = lang == LangSql;
+    let kwMap = langKwTable(lang);
 
     let slashLine = isSidra || isRust || isJsTs || isGo || isC || isSwift;
     let slashBlock = isSidra || isRust || isJsTs || isGo || isC || isSwift || isSql;
@@ -615,7 +530,7 @@ def lexCodeLang(em: HlEmitter, lang: HlLang, src: String): Void = {
     let dashLine = isSql;
     let tripleQuote = isPython || isSwift;
     let backtickStr = isJsTs || isGo;
-    let pascalType = isSidra || isRust || isJsTs || isPython || isGo || isSwift;
+    let pascalType = !(isC || isSql);
 
     let i = cell 0;
     let prevDef = cell false;
@@ -764,57 +679,15 @@ def lexCodeLang(em: HlEmitter, lang: HlLang, src: String): Void = {
                 let nextB = nextNonSpaceByte(src, n, end);
                 let isCall = nextB == 40;
 
-                let tk = if (isSidra) {
-                    if (isSidraHardKw(word)) HtKeyword
-                    else if (@inForHeader && word == "in") HtKeyword
-                    else if (@afterExtern && (word == "noalloc" || word == "ptr" || word == "init")) HtKeyword
-                    else if (isSidraConst(word)) HtNumber
-                    else if (@prevDef) HtFn
-                    else if (isUpperByte(b)) HtType
-                    else if (isCall) HtFn
-                    else HtPlain
-                } else if (isRust) {
-                    if (isRustKw(word)) HtKeyword
-                    else if (word == "true" || word == "false") HtNumber
-                    else if (isRustType(word) || isUpperByte(b)) HtType
-                    else if (@prevDef || isCall || (end < n && strByteAt(src, end) == 33)) HtFn
-                    else HtPlain
-                } else if (isJsTs) {
-                    if (isJsTsKw(word)) HtKeyword
-                    else if (isJsTsConst(word)) HtNumber
-                    else if (isJsTsType(word) || (pascalType && isUpperByte(b))) HtType
-                    else if (@prevDef || isCall) HtFn
-                    else HtPlain
-                } else if (isPython) {
-                    if (isPythonKw(word)) HtKeyword
-                    else if (isPythonConst(word)) HtNumber
-                    else if (isPythonType(word) || isUpperByte(b)) HtType
-                    else if (@prevDef || isCall) HtFn
-                    else HtPlain
-                } else if (isGo) {
-                    if (isGoKw(word)) HtKeyword
-                    else if (isGoConst(word)) HtNumber
-                    else if (isGoType(word) || isUpperByte(b)) HtType
-                    else if (@prevDef || isCall) HtFn
-                    else HtPlain
-                } else if (isC) {
-                    if (isCKw(word)) HtKeyword
-                    else if (isCConst(word)) HtNumber
-                    else if (isCType(word)) HtType
-                    else if (isCall) HtFn
-                    else HtPlain
-                } else if (isSwift) {
-                    if (isSwiftKw(word)) HtKeyword
-                    else if (isSwiftConst(word)) HtNumber
-                    else if (isUpperByte(b)) HtType
-                    else if (@prevDef || isCall) HtFn
-                    else HtPlain
-                } else {
-                    if (isSqlKw(word)) HtKeyword
-                    else if (isSqlConst(word)) HtNumber
-                    else if (isSqlType(word)) HtType
-                    else if (isCall) HtFn
-                    else HtPlain
+                let tk = match mapGet(kwMap, if (isSql) toLowerAscii(word) else word) {
+                    Some(t) -> t,
+                    None ->
+                        if (isSidra && @inForHeader && word == "in") HtKeyword
+                        else if (isSidra && @afterExtern && (word == "noalloc" || word == "ptr" || word == "init")) HtKeyword
+                        else if (isSidra && @prevDef) HtFn
+                        else if (pascalType && isUpperByte(b)) HtType
+                        else if ((pascalType && @prevDef) || isCall || (isRust && end < n && strByteAt(src, end) == 33)) HtFn
+                        else HtPlain,
                 };
 
                 emitterEmit(em, tk, src, start, end);
@@ -1066,6 +939,7 @@ def lexYaml(em: HlEmitter, src: String): Void = {
 
 def lexShell(em: HlEmitter, src: String): Void = {
     let n = strLen(src);
+    let kwMap = langKwTable(LangShell);
     let i = cell 0;
     let atCmdPos = cell true;
     while (@i < n) {
@@ -1125,10 +999,10 @@ def lexShell(em: HlEmitter, src: String): Void = {
                 emitterEmit(em, HtOp, src, @j, @j + 1);
                 i <- @j + 1
             } else {
-                let tk = if (isShellKw(w)) HtKeyword
-                    else if (@atCmdPos && isShellBuiltinCmd(w)) HtFn
-                    else if (@atCmdPos) HtFn
-                    else HtPlain;
+                let tk = match mapGet(kwMap, w) {
+                    Some(t) -> t,
+                    None -> if (@atCmdPos) HtFn else HtPlain,
+                };
                 emitterEmit(em, tk, src, start, @j);
                 atCmdPos <- w == "sudo" || w == "env" || w == "then" || w == "do" || w == "else";
                 i <- @j
@@ -1496,7 +1370,7 @@ pub def copyButtonStyled(
     hoverBgFn: () -> Color,
     activeBgFn: () -> Color,
     tid: String
-): View / {Build, Env} = {
+): View / Build = {
     let copied = signal(false);
     let timerId: Cell Int = cell 0;
     let cancelTimer = () -> {
@@ -1609,36 +1483,17 @@ pub def copyChipEx(
     }
 }
 
-/// Compact flat copy button using active `Theme` tokens.
-pub def copyButton(content: String): View / {Build, Env} =
-    copyButtonStyled(
-        () -> content,
-        uiLabels().copy,
-        uiLabels().copied,
-        () -> (useTheme()).colors.inkMuted,
-        () -> (useTheme()).colors.success,
-        () -> (useTheme()).surfaces.successSoft,
-        () -> (useTheme()).colors.surfaceHover,
-        () -> (useTheme()).colors.surfaceActive,
-        "ui-copy-btn"
-    )
+def bindSelectionColor(v: View, selColorFn: () -> Color): View =
+    withNode(v, (n: TreeNode) -> withOwner(nodeEnsureOwner(n), () ->
+        bindLive(selColorFn, (nextSel: Color) -> {
+            if (nodeSelectionColor(n) != nextSel) {
+                setNodeSelectionColor(n, nextSel);
+                markNodePaintDirty(v.tree, v.id)
+            }
+        })
+    ))
 
-/// Compact flat copy chip with custom labels.
-pub def copyChip(content: String, label: String, copiedLabel: String): View / {Build, Env} =
-    copyButtonStyled(
-        () -> content,
-        label,
-        copiedLabel,
-        () -> (useTheme()).colors.inkMuted,
-        () -> (useTheme()).colors.success,
-        () -> (useTheme()).surfaces.successSoft,
-        () -> (useTheme()).colors.surfaceHover,
-        () -> (useTheme()).colors.surfaceActive,
-        "ui-copy-chip"
-    )
-
-/// Dynamic-content flat copy button using active `Theme` tokens.
-pub def copyButtonDyn(contentFn: () -> String, label: String, copiedLabel: String): View / {Build, Env} =
+def copyButtonThemed(contentFn: () -> String, label: String, copiedLabel: String, tid: String): View / {Build, Env} =
     copyButtonStyled(
         contentFn,
         label,
@@ -1648,8 +1503,20 @@ pub def copyButtonDyn(contentFn: () -> String, label: String, copiedLabel: Strin
         () -> (useTheme()).surfaces.successSoft,
         () -> (useTheme()).colors.surfaceHover,
         () -> (useTheme()).colors.surfaceActive,
-        "ui-copy-btn"
+        tid
     )
+
+/// Compact flat copy button using active `Theme` tokens.
+pub def copyButton(content: String): View / {Build, Env} =
+    copyButtonThemed(() -> content, uiLabels().copy, uiLabels().copied, "ui-copy-btn")
+
+/// Compact flat copy chip with custom labels.
+pub def copyChip(content: String, label: String, copiedLabel: String): View / {Build, Env} =
+    copyButtonThemed(() -> content, label, copiedLabel, "ui-copy-chip")
+
+/// Dynamic-content flat copy button using active `Theme` tokens.
+pub def copyButtonDyn(contentFn: () -> String, label: String, copiedLabel: String): View / {Build, Env} =
+    copyButtonThemed(contentFn, label, copiedLabel, "ui-copy-btn")
 
 // ============================================================================
 // Frameless Editorial Code Block (Transparent Canvas + Whisper-Thin Hairlines)
@@ -1721,14 +1588,7 @@ pub def renderFramelessCodeBlock(
         |> textBlockRole(RoleCodeBlock(langTrim))
         |> ink(plainInkFn)
         |> testId("md-code-body");
-    let codeView = withNode(codeView0, (n: TreeNode) -> withOwner(nodeEnsureOwner(n), () ->
-        bindLive(selColorFn, (nextSel: Color) -> {
-            if (nodeSelectionColor(n) != nextSel) {
-                setNodeSelectionColor(n, nextSel);
-                markNodePaintDirty(codeView0.tree, codeView0.id)
-            }
-        })
-    ));
+    let codeView = bindSelectionColor(codeView0, selColorFn);
     let sc = scrollBoxX([codeView])
         |> fillW
         |> padTRBL(10.0, 8.0, 14.0, 10.0)
@@ -1772,48 +1632,18 @@ pub def renderCodeBlockStyled(
     let headerLabel = if (strLen(title) > 0) title
         else if (strLen(langTrim) > 0) langTrim
         else uiLabels().code;
-    let copied = signal(false);
-    let timerId: Cell Int = cell 0;
-    let cancelTimer = () -> {
-        let id = @timerId;
-        if (id != 0) {
-            clearTimer(id);
-            timerId <- 0
-        }
-    };
     let copyBtn = if (showCopy) {
-        let b0 = row([
-            icon(() -> if (get(copied)) iconCheck() else iconCopy())
-                |> iconSize(12.0)
-                |> ink(() -> if (get(copied)) copiedFgFn() else mutedColorFn()),
-            text(() -> if (get(copied)) uiLabels().copied else uiLabels().copy)
-                |> maxLines(1)
-                |> size(11.5)
-                |> weight(500)
-                |> ink(() -> if (get(copied)) copiedFgFn() else mutedColorFn()),
-        ])
-            |> height(24.0)
-            |> padXY(8.0, 0.0)
-            |> gap(5.0)
-            |> alignMid
-            |> justifyMid
-            |> bg(() -> if (get(copied)) copiedBgFn() else transparent())
-            |> hoverBg(hoverBgFn)
-            |> activeBg(activeBgFn)
-            |> radius(6.0)
-            |> cursor(CursorPointer)
-            |> onClick(() -> {
-                copyText(codeSrc);
-                cancelTimer();
-                let _ = setEq(copied, true);
-                timerId <- setTimeout(1200, () -> {
-                    timerId <- 0;
-                    let _ = setEq(copied, false);
-                    ()
-                })
-            });
-        let b1 = if (strLen(copyTid) > 0) b0 |> testId(copyTid) else b0;
-        withNode(b1, (n: TreeNode) -> withOwner(nodeEnsureOwner(n), () -> onCleanup(cancelTimer)))
+        copyButtonStyled(
+            () -> codeSrc,
+            uiLabels().copy,
+            uiLabels().copied,
+            mutedColorFn,
+            copiedFgFn,
+            copiedBgFn,
+            hoverBgFn,
+            activeBgFn,
+            copyTid
+        )
     } else empty();
 
     let header = row([
@@ -1853,14 +1683,7 @@ pub def renderCodeBlockStyled(
             |> textBlockRole(RoleCodeBlock(langTrim))
             |> ink(textColorFn)
     };
-    let codeView = withNode(codeView0, (n: TreeNode) -> withOwner(nodeEnsureOwner(n), () ->
-        bindLive(selColorFn, (nextSel: Color) -> {
-            if (nodeSelectionColor(n) != nextSel) {
-                setNodeSelectionColor(n, nextSel);
-                markNodePaintDirty(codeView0.tree, codeView0.id)
-            }
-        })
-    ));
+    let codeView = bindSelectionColor(codeView0, selColorFn);
 
     let bodyInner = if (showLineNums) {
         let total = syntaxLineCount(codeSrc);
@@ -2160,25 +1983,19 @@ pub def docBlockColors(
     selBgFn: selBgFn,
 }
 
-def docSelectableMono(src: String, sp: DocBlockSpec): View / {Build, Env} = {
-    let v = text(src)
-        |> fillW
-        |> mono
-        |> wrap
-        |> selectable
-        |> size(sp.fontSizePx)
-        |> lineHeight(1.55)
-        |> ink(sp.fgFn)
-        |> padXY(15.0, 13.0);
-    withNode(v, (n: TreeNode) -> withOwner(nodeEnsureOwner(n), () ->
-        bindLive(sp.selBgFn, (nextSel: Color) -> {
-            if (nodeSelectionColor(n) != nextSel) {
-                setNodeSelectionColor(n, nextSel);
-                markNodePaintDirty(v.tree, v.id)
-            }
-        })
-    ))
-}
+def docSelectableMono(src: String, sp: DocBlockSpec): View / {Build, Env} =
+    bindSelectionColor(
+        text(src)
+            |> fillW
+            |> mono
+            |> wrap
+            |> selectable
+            |> size(sp.fontSizePx)
+            |> lineHeight(1.55)
+            |> ink(sp.fgFn)
+            |> padXY(15.0, 13.0),
+        sp.selBgFn
+    )
 
 /// Render a collapsible read-only wrapped document panel from `DocBlockSpec`.
 pub def docBlockCollapsibleView(sp: DocBlockSpec): View / {Build, Env} = {

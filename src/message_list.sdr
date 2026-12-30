@@ -8,13 +8,13 @@
 //
 // Zero host FFI; zero `carafe.flex`; zero L3 / CPS promotion; zero gradients.
 
-use std.option.{Option, Some, None}
+use std.option.Some
 use std.hash.Hash
 use std.control.{(|>), len}
 use std.str.intToStr
 use carafe.geom.{CursorPointer, maxFloat}
 use carafe.reactive.Env
-use carafe.signal.{Signal, Live, signal, get, peek, setEq, (:=), withOwner, bindLive}
+use carafe.signal.{Signal, Live, signal, get, peek, setEq, withOwner, bindLive}
 use carafe.scroll.ScrollSnapshot
 use carafe.list.{VirtualListSpec, VirtualListController, virtualListController, virtualListWithController}
 use carafe.tree.{TreeNode, nodeEnsureOwner}
@@ -22,12 +22,12 @@ use carafe.dsl.{Build, empty, stack, row, text, when}
 use carafe.view.{
     View, ScrollController, scrollController, scrollSnapshot, scrollToBottom,
     withNode,
-    fill, fillW, height, padXY, padTRBL, gap,
+    fill, height, padXY, padTRBL, gap,
     alignMid, alignEnd, justifyEnd, pointerPassThrough,
     bg, hoverBg, border, radius, shadows,
     size, weight, tabularNums, maxLines, ink, cursor, onClick, ariaLabel, testId
 }
-use carafe_ui.theme.{T, useTheme, tok}
+use carafe_ui.theme.{T, useTheme}
 use carafe_ui.icon.{icon, iconSize, iconArrowDown}
 
 // ============================================================================

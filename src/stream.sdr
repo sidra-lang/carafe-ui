@@ -13,25 +13,25 @@
 use std.option.{Option, Some, None}
 use std.control.{(|>)}
 use std.str.intToStr
-use carafe.geom.{CursorPointer, CursorDefault, vec2, minFloat, maxFloat, clampFloat, absFloat}
-use carafe.color.{Color, transparent}
+use carafe.geom.{CursorPointer, CursorDefault, vec2, maxFloat, clampFloat, absFloat}
+use carafe.color.transparent
 use carafe.reactive.Env
-use carafe.signal.{Signal, Live, signal, get, peek, setEq, batch, withOwner, bindLive}
+use carafe.signal.batch
 use carafe.anim.{Anim, Motion, Instant, CubicBezier, tween, easeOut, animValue, animSnap, getAnim, reducedMotion}
 use carafe.motion.{LayerMotion, TransitionSpec, collapsibleRevealWith, presence}
 use carafe.tree.{
-    TreeNode, treeGet, treeGetGen, treeRootPaintDirty, setTreeRootPaintDirty,
-    nodeGen, nodeLayoutRect, nodeInnerRect,
+    TreeNode, treeGet, treeRootPaintDirty, setTreeRootPaintDirty,
+    nodeLayoutRect, nodeInnerRect,
     nodeContentH, nodeScrollY, nodePinnedBottom, setNodePinnedBottom,
-    setNodeSuppressAnchorOnce, nodeEnsureOwner, promoteNodeLayer, demoteNodeLayer
+    setNodeSuppressAnchorOnce
 }
-use carafe.dsl.{Build, empty, emptyBox, col, row, text, when}
+use carafe.dsl.{Build, emptyBox, col, row, text, when}
 use carafe.view.{
     View, ScrollController, PopoverAnchor, bindAnchor, scrollToY, withNode,
-    fillW, width, height, padXY, padTRBL, gap,
+    fillW, width, height, padXY, gap,
     alignMid, justifyStart, justifyMid, alignStretch, clip,
-    bg, hoverBg, activeBg, border, radius, shadows,
-    opacity, scale, offsetY, layer,
+    bg, hoverBg, activeBg, radius,
+    opacity, layer,
     size, weight, tabularNums, maxLines, ink, cursor, onClick, ariaLabel, testId
 }
 use carafe_ui.theme.{T, useTheme, isTouchScale, themeReducedMotion, tok}
@@ -523,17 +523,29 @@ pub def scrollDockView(sp: ScrollDockSpec): View / {Build, Env} = {
             res
         });
 
-        let midSlot = presence(effShowMid, dockMotionSpec(), mp -> {
-            let tM = Build.tree();
-            let wasRDM = treeRootPaintDirty(tM);
-            let fullSlotH = () -> if (effShowTop()) btnH + 1.0 else btnH;
-            let divLine = when(effShowTop, () ->
-                emptyBox()
-                    |> width(sz - 12.0)
-                    |> height(1.0)
-                    |> bg(T.lineSubtle)
-                    |> opacity(mp)
-            );
+        let dockSlot = (showFn: () -> Bool, hasAboveFn: () -> Bool, buildBtn: () -> View / {Build, Env}) ->
+            presence(showFn, dockMotionSpec(), pAnim -> {
+                let tS = Build.tree();
+                let wasRDS = treeRootPaintDirty(tS);
+                let fullSlotH = () -> if (hasAboveFn()) btnH + 1.0 else btnH;
+                let divLine = when(hasAboveFn, () ->
+                    emptyBox()
+                        |> width(sz - 12.0)
+                        |> height(1.0)
+                        |> bg(T.lineSubtle)
+                        |> opacity(pAnim)
+                );
+                let res = col([divLine, buildBtn()])
+                    |> width(sz)
+                    |> height(() -> fullSlotH() * getAnim(pAnim))
+                    |> alignMid
+                    |> justifyStart
+                    |> clip;
+                if (!wasRDS) { setTreeRootPaintDirty(tS, false) };
+                res
+            });
+
+        let midSlot = dockSlot(effShowMid, effShowTop, () -> {
             let disFn = sp.midDisabledFn;
             let midBtn0 = row([
                 icon(sp.midIconFn)
@@ -551,29 +563,10 @@ pub def scrollDockView(sp: ScrollDockSpec): View / {Build, Env} = {
                 |> cursor(() -> if (disFn()) CursorDefault else CursorPointer)
                 |> ariaLabel(sp.midAriaFn)
                 |> onClick(() -> if (!(disFn())) { (sp.onMidPress)() });
-            let midBtn = if (strLen(sp.midTid) > 0) midBtn0 |> testId(sp.midTid) else midBtn0;
-            let res = col([divLine, midBtn])
-                |> width(sz)
-                |> height(() -> fullSlotH() * getAnim(mp))
-                |> alignMid
-                |> justifyStart
-                |> clip;
-            if (!wasRDM) { setTreeRootPaintDirty(tM, false) };
-            res
+            if (strLen(sp.midTid) > 0) midBtn0 |> testId(sp.midTid) else midBtn0
         });
 
-        let latestSlot = presence(effShowLatest, dockMotionSpec(), lp -> {
-            let t3 = Build.tree();
-            let wasRD3 = treeRootPaintDirty(t3);
-            let hasAbove = () -> effShowTop() || effShowMid();
-            let fullSlotH = () -> if (hasAbove()) btnH + 1.0 else btnH;
-            let divLine = when(hasAbove, () ->
-                emptyBox()
-                    |> width(sz - 12.0)
-                    |> height(1.0)
-                    |> bg(T.lineSubtle)
-                    |> opacity(lp)
-            );
+        let latestSlot = dockSlot(effShowLatest, () -> effShowTop() || effShowMid(), () -> {
             let latestBtn0 = row([
                 icon(iconArrowDown()) |> iconSize(iconSz) |> ink(T.inkMuted),
                 when(() -> (sp.unreadFn)() > 0, () ->
@@ -596,15 +589,7 @@ pub def scrollDockView(sp: ScrollDockSpec): View / {Build, Env} = {
                 |> cursor(CursorPointer)
                 |> ariaLabel(sp.latestAriaFn)
                 |> onClick(sp.onLatestPress);
-            let latestBtn = if (strLen(sp.latestTid) > 0) latestBtn0 |> testId(sp.latestTid) else latestBtn0;
-            let res = col([divLine, latestBtn])
-                |> width(sz)
-                |> height(() -> fullSlotH() * getAnim(lp))
-                |> alignMid
-                |> justifyStart
-                |> clip;
-            if (!wasRD3) { setTreeRootPaintDirty(t3, false) };
-            res
+            if (strLen(sp.latestTid) > 0) latestBtn0 |> testId(sp.latestTid) else latestBtn0
         });
 
         let capsule = col([topSlot, midSlot, latestSlot])

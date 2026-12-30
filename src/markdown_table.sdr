@@ -7,14 +7,13 @@
 //   4. Discrete breakpoint cost curve + steepest-descent `ΔC/Δw` greedy solver + 1-opt swap polish +
 //      slack fill + 18% sibling equalization + `BleedSymmetric` centered desktop stage expansion.
 
-use std.option.{Option, Some, None}
 use std.list.listRev
 use std.str.{isDigitByte, isUpperByte, isLowerByte, isAlphaByte, isAlphaNumByte, isSpaceByte, strTrim}
 use std.math.{sqrt, pow, ceil, floor}
 use carafe.geom.{minFloat, maxFloat, clampFloat}
 use carafe.text.{utf8Next, utf8CodepointAt}
-use markdown.ast.{Align, AlignLeft, AlignCenter, AlignRight, Inline, Text, Code, Math, Emphasis, Strong, Strike, Link, Image, SoftBreak, HardBreak}
-use markdown.text.{inlinesPlainText}
+use markdown.ast.{Align, AlignLeft, AlignRight, Inline, Code, Emphasis, Strong, Strike, Link}
+use markdown.text.inlinesPlainText
 
 // ============================================================================
 // Verified Pure Invariant Kernels (Single Source of Truth)
@@ -403,6 +402,14 @@ def isCurrencyCp(cp: Int): Bool =
     || cp == 0x00A3 // £
     || cp == 0x00A5 // ¥
 
+def unitCandidates: List String = [
+    "tok/s", "req/s", "ops/s", "gb/s", "mb/s",
+    "kib", "mib", "gib", "tib", "khz", "mhz", "ghz",
+    "sec", "min", "fps",
+    "kb", "mb", "gb", "tb", "ms", "us", "ns", "hr", "px", "pt", "hz",
+    "b", "s", "h", "d", "k", "m"
+]
+
 def stripUnitAt(s: String, pos: Int): Int = {
     let n = strLen(s);
     if (pos >= n) pos
@@ -424,14 +431,7 @@ def stripUnitAt(s: String, pos: Int): Int = {
         } else -1;
         if (r >= 0) r
         else {
-            let candidates = [
-                "tok/s", "req/s", "ops/s", "gb/s", "mb/s",
-                "kib", "mib", "gib", "tib", "khz", "mhz", "ghz",
-                "sec", "min", "fps",
-                "kb", "mb", "gb", "tb", "ms", "us", "ns", "hr", "px", "pt", "hz",
-                "b", "s", "h", "d", "k", "m"
-            ];
-            let cur = cell candidates;
+            let cur = cell unitCandidates;
             let matched = cell (-1);
             while (@matched < 0 && match @cur { Nil -> false, _ -> true }) {
                 match @cur {

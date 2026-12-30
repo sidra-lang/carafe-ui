@@ -9,30 +9,30 @@
 
 use std.option.{Option, Some, None}
 use std.control.{(|>), len, lookup}
-use std.math.{isFinite}
+use std.math.isFinite
 use std.str.{intToStr, floatToStr}
-use carafe.geom.{CursorPointer, CursorNotAllowed, CursorColResize, Rect, maxFloat, minFloat, clampFloat}
+use carafe.geom.{CursorPointer, CursorNotAllowed, maxFloat, clampFloat}
 use carafe.color.{transparent, withAlpha}
 use carafe.reactive.Env
-use carafe.signal.{Signal, signal, get, set, peek, setEq, (:=)}
-use carafe.tree.{TreeNode, nodeEnsureOwner, nodeScreenLayoutRect, setNodeFocusable, setTreeFocusedId, markNodePaintDirty}
+use carafe.signal.{Signal, signal, get, peek, setEq, (:=)}
+use carafe.tree.{TreeNode, nodeScreenLayoutRect, setNodeFocusable}
 use carafe.view.{
     View, withNode,
-    fillW, growW, width, height, minWidth, minHeight, pad, padXY, padTRBL, gap, offsetX,
-    alignMid, alignStart, alignStretch, justifyMid, justifyStart, clip,
-    bg, hoverBg, border, focusBorder, radius, opacity,
+    fillW, growW, width, height, minWidth, minHeight, padXY, gap, offsetX,
+    alignMid, alignStart, alignStretch, justifyMid, justifyStart,
+    bg, hoverBg, border, radius, opacity,
     size, weight, tabularNums, maxLines, ink, cursor, ariaLabel,
     onClick, onDrag, onDragEnd, onDragCancel, onKey, testId
 }
 use carafe.dsl.{Build, empty, emptyBox, col, row, stack, text, when, buildList, emit}
 use carafe_ui.theme.{T, tok, isTouchScale}
 use carafe_ui.a11y.{
-    RovingOrientation, RovingVertical, RovingHorizontal, RovingBoth, RovingWrap,
-    rovingFindEnabled, rovingHandleKey, rovingController, rovingSetEnabledFn, rovingSetActive,
+    RovingOrientation, RovingVertical, RovingHorizontal, RovingWrap,
+    rovingHandleKey, rovingController, rovingSetEnabledFn, rovingSetActive,
     rovingActiveIndex, ariaRole, ariaChecked, focusVisibleRing
 }
 use carafe_ui.feedback.progressPercentInt
-use carafe_ui.ui.{IntoView, DisableTarget, disabled, disabledVal}
+use carafe_ui.ui.{IntoView, DisableTarget}
 
 // ============================================================================
 // Spec-First Verified Slider & RangeSlider Kernels
@@ -66,14 +66,6 @@ pub verified def sliderSnapPair(off: Int, step: Int): (Int, Int)
     let rem = off % step;
     let k = if (rem * 2 >= step) q + 1 else q;
     (k, k * step)
-}
-
-/// Pure grid-aligned snap helper for a non-negative offset `off` and positive `step`.
-pub def sliderSnapOffset(off: Int, step: Int): Int = {
-    let safeOff = if (off < 0) 0 else if (off > 1000000) 1000000 else off;
-    let safeStep = if (step < 1) 1 else if (step > 1000000) 1000000 else step;
-    let (_, r) = sliderSnapPair(safeOff, safeStep);
-    r
 }
 
 /// Clamp a grid-aligned offset `(k, snapped)` (produced by `sliderSnapPair` where `snapped == k * step`)
@@ -521,12 +513,108 @@ instance DisableTarget SliderSpec {
         SliderSpec { ..sp, disabledFn: f }
 }
 
+def sliderUsableWidth(treeRef: Cell (Option carafe.tree.UiTree), nodeRef: Cell (Option TreeNode), fallbackW: Float): Float =
+    match (@treeRef, @nodeRef) {
+        (Some(tr), Some(tn)) -> maxFloat(0.0, (nodeScreenLayoutRect(tr, tn)).w - 16.0),
+        _ -> maxFloat(0.0, fallbackW - 16.0),
+    }
+
+def sliderPointerValue(treeRef: Cell (Option carafe.tree.UiTree), nodeRef: Cell (Option TreeNode), px: Float, minV: Float, maxV: Float): Option Float =
+    match (@treeRef, @nodeRef) {
+        (Some(tr), Some(tn)) -> {
+            let r = nodeScreenLayoutRect(tr, tn);
+            let usableW = maxFloat(1.0, r.w - 16.0);
+            let ratio = clampFloat(0.0, 1.0, (px - (r.x + 8.0)) / usableW);
+            Some(minV + ratio * (maxV - minV))
+        },
+        _ -> None,
+    }
+
+def sliderTrough(hitH: carafe_ui.theme.Token Float): View / {Build, Env} =
+    row([
+        emptyBox()
+            |> fillW
+            |> height(4.0)
+            |> radius(2.0)
+            |> bg(tok(th -> withAlpha(th.colors.ink, if (th.isDark) 28 else 24))),
+    ]) |> fillW |> height(hitH) |> alignMid
+
+def sliderThumb(
+    hitH: carafe_ui.theme.Token Float,
+    disabledFn: () -> Bool,
+    isActiveDrag: () -> Bool,
+    leftFn: () -> Float
+): View / {Build, Env} =
+    row([
+        emptyBox()
+            |> width(16.0)
+            |> height(16.0)
+            |> radius(8.0)
+            |> bg(T.surface)
+            |> border(tok(_ -> if (isActiveDrag()) 2.0 else 1.5), tok(th ->
+                if (disabledFn()) th.colors.borderStrong else th.colors.accent
+            ))
+            |> offsetX(leftFn),
+    ]) |> fillW |> height(hitH) |> alignMid |> justifyStart
+
+def sliderFinalizeTrack(
+    layers: List View,
+    hitH: carafe_ui.theme.Token Float,
+    trackW: Float,
+    minFlexW: Float,
+    disabledFn: () -> Bool,
+    dragging: Signal Bool,
+    onStart: (Float, Float) -> Void,
+    onMove: (Float, Float, Float, Float) -> Void,
+    handleKey: (String, Bool, Bool) -> Bool,
+    ariaLbl: String,
+    role: String,
+    tid: String,
+    treeRef: Cell (Option carafe.tree.UiTree),
+    trackNodeRef: Cell (Option TreeNode),
+    showValue: Bool,
+    valMinW: Float,
+    valueTextFn: () -> String
+): View / {Build, Env} = {
+    let trackVisual = stack(layers)
+        |> height(hitH)
+        |> focusVisibleRing
+        |> radius(T.radiusSm)
+        |> cursor(() -> if (disabledFn()) CursorNotAllowed else CursorPointer)
+        |> opacity(() -> if (disabledFn()) 0.5 else 1.0)
+        |> onDrag(onStart, onMove)
+        |> onDragEnd((_ex, _ey) -> { let _ = setEq(dragging, false); () })
+        |> onDragCancel(() -> { let _ = setEq(dragging, false); () })
+        |> onKey(handleKey)
+        |> ariaLabel(ariaLbl)
+        |> ariaRole(role);
+    let sizedTrack = if (trackW > 0.0) trackVisual |> width(trackW) else trackVisual |> growW(1.0) |> minWidth(minFlexW);
+    let boundTrack = withNode(sizedTrack, (n: TreeNode) -> {
+        treeRef <- Some(sizedTrack.tree);
+        trackNodeRef <- Some(n);
+        setNodeFocusable(n, !(disabledFn()));
+        ()
+    });
+    let taggedTrack = if (strLen(tid) > 0) boundTrack |> testId(tid) else boundTrack;
+    if (showValue) {
+        row([
+            taggedTrack,
+            text(valueTextFn)
+                |> minWidth(valMinW)
+                |> maxLines(1)
+                |> size(T.fontSm)
+                |> tabularNums
+                |> ink(T.inkMuted),
+        ]) |> (if (trackW > 0.0) (v -> v) else fillW) |> gap(10.0) |> alignMid
+    } else {
+        taggedTrack
+    }
+}
+
 instance IntoView SliderSpec {
     def intoView(sp: SliderSpec): View / {Build, Env} = {
-        let thumbPx = 16.0;
-        let halfThumb = 8.0;
-        let trackH = 4.0;
         let trackNodeRef: Cell (Option TreeNode) = cell None;
+        let treeRef: Cell (Option carafe.tree.UiTree) = cell None;
         let dragging = signal(false);
         let commitFloat = (raw: Float) -> {
             if (!((sp.disabledFn)())) {
@@ -534,120 +622,46 @@ instance IntoView SliderSpec {
                 (sp.onChangeFn)(next)
             }
         };
-        let treeRef: Cell (Option carafe.tree.UiTree) = cell None;
-        let commitPointerX = (px: Float) -> match (@treeRef, @trackNodeRef) {
-            (Some(tr), Some(tn)) -> {
-                let r = nodeScreenLayoutRect(tr, tn);
-                let usableW = maxFloat(1.0, r.w - thumbPx);
-                let ratio = clampFloat(0.0, 1.0, (px - (r.x + halfThumb)) / usableW);
-                commitFloat(sp.minV + ratio * (sp.maxV - sp.minV))
-            },
-            _ -> (),
+        let commitPointerX = (px: Float) -> match sliderPointerValue(treeRef, trackNodeRef, px, sp.minV, sp.maxV) {
+            Some(v) -> commitFloat(v),
+            None -> (),
         };
         let handleKey = (key: String, _shift: Bool, _cmd: Bool) -> {
             if ((sp.disabledFn)()) false
-            else if (key == "Home") {
-                commitFloat(sp.minV);
-                true
-            } else if (key == "End") {
-                commitFloat(sp.maxV);
-                true
-            } else match sliderKeyDelta(key, sp.minV, sp.maxV, sp.step) {
-                Some(delta) -> {
-                    commitFloat((sp.valueFn)() + delta);
-                    true
-                },
+            else if (key == "Home") { commitFloat(sp.minV); true }
+            else if (key == "End") { commitFloat(sp.maxV); true }
+            else match sliderKeyDelta(key, sp.minV, sp.maxV, sp.step) {
+                Some(delta) -> { commitFloat((sp.valueFn)() + delta); true },
                 None -> false,
             }
         };
-        let ratioFn = () -> sliderRatioFloat((sp.valueFn)(), sp.minV, sp.maxV);
-        let thumbLeftFn = () -> match (@treeRef, @trackNodeRef) {
-            (Some(tr), Some(tn)) -> {
-                let r = nodeScreenLayoutRect(tr, tn);
-                let usableW = maxFloat(0.0, r.w - thumbPx);
-                ratioFn() * usableW
-            },
-            _ -> {
-                let baseW = if (sp.trackW > 0.0) sp.trackW else 180.0;
-                ratioFn() * maxFloat(0.0, baseW - thumbPx)
-            },
-        };
-        let fillWidthFn = () -> thumbLeftFn() + halfThumb;
+        let fallbackW = if (sp.trackW > 0.0) sp.trackW else 180.0;
+        let thumbLeftFn = () ->
+            sliderRatioFloat((sp.valueFn)(), sp.minV, sp.maxV) * sliderUsableWidth(treeRef, trackNodeRef, fallbackW);
         let hitH = tok(th -> if (isTouchScale(th)) 40.0 else 24.0);
-        let trackVisual = stack([
-            // Inactive flat borderless trough (matches Progress track without 1px border squeezing 4px height)
-            row([
-                emptyBox()
-                    |> fillW
-                    |> height(trackH)
-                    |> radius(trackH * 0.5)
-                    |> bg(tok(th -> withAlpha(th.colors.ink, if (th.isDark) 28 else 24))),
-            ]) |> fillW |> height(hitH) |> alignMid,
-            // Active solid fill bar
-            row([
-                emptyBox()
-                    |> width(fillWidthFn)
-                    |> height(trackH)
-                    |> radius(trackH * 0.5)
-                    |> bg(tok(th -> if ((sp.disabledFn)()) th.colors.inkSubtle else th.colors.accent)),
-            ]) |> fillW |> height(hitH) |> alignMid |> justifyStart,
-            // Flat crisp thumb (zero shadow, 1.5px ring)
-            row([
-                emptyBox()
-                    |> width(thumbPx)
-                    |> height(thumbPx)
-                    |> radius(halfThumb)
-                    |> bg(T.surface)
-                    |> border(tok(_ -> if (get(dragging)) 2.0 else 1.5), tok(th ->
-                        if ((sp.disabledFn)()) th.colors.borderStrong else th.colors.accent
-                    ))
-                    |> offsetX(thumbLeftFn),
-            ])
-                |> fillW
-                |> height(hitH)
-                |> alignMid
-                |> justifyStart,
-        ])
-            |> height(hitH)
-            |> focusVisibleRing
-            |> radius(T.radiusSm)
-            |> cursor(() -> if ((sp.disabledFn)()) CursorNotAllowed else CursorPointer)
-            |> opacity(() -> if ((sp.disabledFn)()) 0.5 else 1.0)
-            |> onDrag(
-                (sx, _sy) -> {
-                    if (!((sp.disabledFn)())) {
-                        let _ = setEq(dragging, true);
-                        commitPointerX(sx)
-                    }
-                },
-                (_sx, _sy, curX, _curY) -> commitPointerX(curX)
-            )
-            |> onDragEnd((_ex, _ey) -> { let _ = setEq(dragging, false); () })
-            |> onDragCancel(() -> { let _ = setEq(dragging, false); () })
-            |> onKey(handleKey)
-            |> ariaLabel(sp.ariaLbl)
-            |> ariaRole("slider");
-        let sizedTrack = if (sp.trackW > 0.0) trackVisual |> width(sp.trackW) else trackVisual |> growW(1.0) |> minWidth(60.0);
-        let boundTrack = withNode(sizedTrack, (n: TreeNode) -> {
-            treeRef <- Some(sizedTrack.tree);
-            trackNodeRef <- Some(n);
-            setNodeFocusable(n, !((sp.disabledFn)()));
-            ()
-        });
-        let taggedTrack = if (strLen(sp.tid) > 0) boundTrack |> testId(sp.tid) else boundTrack;
-        if (sp.showValue) {
-            row([
-                taggedTrack,
-                text(() -> formatSliderNum((sp.valueFn)()))
-                    |> minWidth(36.0)
-                    |> maxLines(1)
-                    |> size(T.fontSm)
-                    |> tabularNums
-                    |> ink(T.inkMuted),
-            ]) |> (if (sp.trackW > 0.0) (v -> v) else fillW) |> gap(10.0) |> alignMid
-        } else {
-            taggedTrack
-        }
+        sliderFinalizeTrack(
+            [
+                sliderTrough(hitH),
+                row([
+                    emptyBox()
+                        |> width(() -> thumbLeftFn() + 8.0)
+                        |> height(4.0)
+                        |> radius(2.0)
+                        |> bg(tok(th -> if ((sp.disabledFn)()) th.colors.inkSubtle else th.colors.accent)),
+                ]) |> fillW |> height(hitH) |> alignMid |> justifyStart,
+                sliderThumb(hitH, sp.disabledFn, () -> get(dragging), thumbLeftFn),
+            ],
+            hitH, sp.trackW, 60.0, sp.disabledFn, dragging,
+            (sx, _sy) -> {
+                if (!((sp.disabledFn)())) {
+                    let _ = setEq(dragging, true);
+                    commitPointerX(sx)
+                }
+            },
+            (_sx, _sy, curX, _curY) -> commitPointerX(curX),
+            handleKey, sp.ariaLbl, "slider", sp.tid, treeRef, trackNodeRef,
+            sp.showValue, 36.0, () -> formatSliderNum((sp.valueFn)())
+        )
     }
 }
 
@@ -702,9 +716,6 @@ instance DisableTarget RangeSliderSpec {
 
 instance IntoView RangeSliderSpec {
     def intoView(sp: RangeSliderSpec): View / {Build, Env} = {
-        let thumbPx = 16.0;
-        let halfThumb = 8.0;
-        let trackH = 4.0;
         let trackNodeRef: Cell (Option TreeNode) = cell None;
         let treeRef: Cell (Option carafe.tree.UiTree) = cell None;
         // 0 = low thumb active, 1 = high thumb active
@@ -716,8 +727,7 @@ instance IntoView RangeSliderSpec {
             if (!((sp.disabledFn)())) {
                 let (_, hi) = rangeNormalizeFloat(peek(sp.lowSig), peek(sp.highSig), sp.minV, sp.maxV);
                 let snapped = sliderSnapFloat(raw, sp.minV, sp.maxV, sp.step);
-                let nextLo = if (snapped > hi) hi else snapped;
-                let _ = setEq(sp.lowSig, nextLo);
+                let _ = setEq(sp.lowSig, if (snapped > hi) hi else snapped);
                 ()
             }
         };
@@ -725,19 +735,13 @@ instance IntoView RangeSliderSpec {
             if (!((sp.disabledFn)())) {
                 let (lo, _) = rangeNormalizeFloat(peek(sp.lowSig), peek(sp.highSig), sp.minV, sp.maxV);
                 let snapped = sliderSnapFloat(raw, sp.minV, sp.maxV, sp.step);
-                let nextHi = if (snapped < lo) lo else snapped;
-                let _ = setEq(sp.highSig, nextHi);
+                let _ = setEq(sp.highSig, if (snapped < lo) lo else snapped);
                 ()
             }
         };
-        let valueAtPointerX = (px: Float) -> match (@treeRef, @trackNodeRef) {
-            (Some(tr), Some(tn)) -> {
-                let r = nodeScreenLayoutRect(tr, tn);
-                let usableW = maxFloat(1.0, r.w - thumbPx);
-                let ratio = clampFloat(0.0, 1.0, (px - (r.x + halfThumb)) / usableW);
-                sp.minV + ratio * (sp.maxV - sp.minV)
-            },
-            _ -> sp.minV,
+        let valueAtPointerX = (px: Float) -> match sliderPointerValue(treeRef, trackNodeRef, px, sp.minV, sp.maxV) {
+            Some(v) -> v,
+            None -> sp.minV,
         };
         let pickClosestThumb = (rawVal: Float) -> {
             let (lo, hi) = rangeNormalizeFloat(peek(sp.lowSig), peek(sp.highSig), sp.minV, sp.maxV);
@@ -752,134 +756,56 @@ instance IntoView RangeSliderSpec {
             else {
                 let (lo, hi) = rangeNormalizeFloat(peek(sp.lowSig), peek(sp.highSig), sp.minV, sp.maxV);
                 let isLow = peek(activeThumb) == 0;
-                if (key == "Home") {
-                    if (isLow) setLowVal(sp.minV) else setHighVal(lo);
-                    true
-                } else if (key == "End") {
-                    if (isLow) setLowVal(hi) else setHighVal(sp.maxV);
-                    true
-                } else match sliderKeyDelta(key, sp.minV, sp.maxV, sp.step) {
-                    Some(delta) -> {
-                        if (isLow) setLowVal(lo + delta) else setHighVal(hi + delta);
-                        true
-                    },
+                if (key == "Home") { if (isLow) setLowVal(sp.minV) else setHighVal(lo); true }
+                else if (key == "End") { if (isLow) setLowVal(hi) else setHighVal(sp.maxV); true }
+                else match sliderKeyDelta(key, sp.minV, sp.maxV, sp.step) {
+                    Some(delta) -> { if (isLow) setLowVal(lo + delta) else setHighVal(hi + delta); true },
                     None -> false,
                 }
             }
         };
-        let usableWidthFn = () -> match (@treeRef, @trackNodeRef) {
-            (Some(tr), Some(tn)) -> maxFloat(0.0, (nodeScreenLayoutRect(tr, tn)).w - thumbPx),
-            _ -> maxFloat(0.0, (if (sp.trackW > 0.0) sp.trackW else 200.0) - thumbPx),
-        };
+        let fallbackW = if (sp.trackW > 0.0) sp.trackW else 200.0;
         let lowLeftFn = () -> {
             let (lo, _) = curPair();
-            sliderRatioFloat(lo, sp.minV, sp.maxV) * usableWidthFn()
+            sliderRatioFloat(lo, sp.minV, sp.maxV) * sliderUsableWidth(treeRef, trackNodeRef, fallbackW)
         };
         let highLeftFn = () -> {
             let (_, hi) = curPair();
-            sliderRatioFloat(hi, sp.minV, sp.maxV) * usableWidthFn()
+            sliderRatioFloat(hi, sp.minV, sp.maxV) * sliderUsableWidth(treeRef, trackNodeRef, fallbackW)
         };
         let hitH = tok(th -> if (isTouchScale(th)) 40.0 else 24.0);
-        let trackVisual = stack([
-            row([
-                emptyBox()
-                    |> fillW
-                    |> height(trackH)
-                    |> radius(trackH * 0.5)
-                    |> bg(tok(th -> withAlpha(th.colors.ink, if (th.isDark) 28 else 24))),
-            ]) |> fillW |> height(hitH) |> alignMid,
-            row([
-                emptyBox()
-                    |> width(() -> maxFloat(0.0, highLeftFn() - lowLeftFn()))
-                    |> height(trackH)
-                    |> radius(trackH * 0.5)
-                    |> bg(tok(th -> if ((sp.disabledFn)()) th.colors.inkSubtle else th.colors.accent))
-                    |> offsetX(() -> lowLeftFn() + halfThumb),
-            ])
-                |> fillW
-                |> height(hitH)
-                |> alignMid
-                |> justifyStart,
-            // Lower thumb
-            row([
-                emptyBox()
-                    |> width(thumbPx)
-                    |> height(thumbPx)
-                    |> radius(halfThumb)
-                    |> bg(T.surface)
-                    |> border(tok(_ -> if (get(dragging) && get(activeThumb) == 0) 2.0 else 1.5), tok(th ->
-                        if ((sp.disabledFn)()) th.colors.borderStrong else th.colors.accent
-                    ))
-                    |> offsetX(lowLeftFn),
-            ])
-                |> fillW
-                |> height(hitH)
-                |> alignMid
-                |> justifyStart,
-            // Upper thumb
-            row([
-                emptyBox()
-                    |> width(thumbPx)
-                    |> height(thumbPx)
-                    |> radius(halfThumb)
-                    |> bg(T.surface)
-                    |> border(tok(_ -> if (get(dragging) && get(activeThumb) == 1) 2.0 else 1.5), tok(th ->
-                        if ((sp.disabledFn)()) th.colors.borderStrong else th.colors.accent
-                    ))
-                    |> offsetX(highLeftFn),
-            ])
-                |> fillW
-                |> height(hitH)
-                |> alignMid
-                |> justifyStart,
-        ])
-            |> height(hitH)
-            |> focusVisibleRing
-            |> radius(T.radiusSm)
-            |> cursor(() -> if ((sp.disabledFn)()) CursorNotAllowed else CursorPointer)
-            |> opacity(() -> if ((sp.disabledFn)()) 0.5 else 1.0)
-            |> onDrag(
-                (sx, _sy) -> {
-                    if (!((sp.disabledFn)())) {
-                        let raw = valueAtPointerX(sx);
-                        let which = pickClosestThumb(raw);
-                        let _ = setEq(dragging, true);
-                        if (which == 0) setLowVal(raw) else setHighVal(raw)
-                    }
-                },
-                (_sx, _sy, curX, _curY) -> {
-                    let raw = valueAtPointerX(curX);
-                    if (peek(activeThumb) == 0) setLowVal(raw) else setHighVal(raw)
+        sliderFinalizeTrack(
+            [
+                sliderTrough(hitH),
+                row([
+                    emptyBox()
+                        |> width(() -> maxFloat(0.0, highLeftFn() - lowLeftFn()))
+                        |> height(4.0)
+                        |> radius(2.0)
+                        |> bg(tok(th -> if ((sp.disabledFn)()) th.colors.inkSubtle else th.colors.accent))
+                        |> offsetX(() -> lowLeftFn() + 8.0),
+                ]) |> fillW |> height(hitH) |> alignMid |> justifyStart,
+                sliderThumb(hitH, sp.disabledFn, () -> get(dragging) && get(activeThumb) == 0, lowLeftFn),
+                sliderThumb(hitH, sp.disabledFn, () -> get(dragging) && get(activeThumb) == 1, highLeftFn),
+            ],
+            hitH, sp.trackW, 80.0, sp.disabledFn, dragging,
+            (sx, _sy) -> {
+                if (!((sp.disabledFn)())) {
+                    let raw = valueAtPointerX(sx);
+                    let which = pickClosestThumb(raw);
+                    let _ = setEq(dragging, true);
+                    if (which == 0) setLowVal(raw) else setHighVal(raw)
                 }
-            )
-            |> onDragEnd((_ex, _ey) -> { let _ = setEq(dragging, false); () })
-            |> onDragCancel(() -> { let _ = setEq(dragging, false); () })
-            |> onKey(handleKey)
-            |> ariaLabel(sp.ariaLbl)
-            |> ariaRole("group");
-        let sizedTrack = if (sp.trackW > 0.0) trackVisual |> width(sp.trackW) else trackVisual |> growW(1.0) |> minWidth(80.0);
-        let boundTrack = withNode(sizedTrack, (n: TreeNode) -> {
-            treeRef <- Some(sizedTrack.tree);
-            trackNodeRef <- Some(n);
-            setNodeFocusable(n, !((sp.disabledFn)()));
-            ()
-        });
-        let taggedTrack = if (strLen(sp.tid) > 0) boundTrack |> testId(sp.tid) else boundTrack;
-        if (sp.showValue) {
-            row([
-                taggedTrack,
-                text(() -> {
-                    let (lo, hi) = curPair();
-                    formatSliderNum(lo) + " – " + formatSliderNum(hi)
-                })
-                    |> minWidth(68.0)
-                    |> maxLines(1)
-                    |> size(T.fontSm)
-                    |> tabularNums
-                    |> ink(T.inkMuted),
-            ]) |> (if (sp.trackW > 0.0) (v -> v) else fillW) |> gap(10.0) |> alignMid
-        } else {
-            taggedTrack
-        }
+            },
+            (_sx, _sy, curX, _curY) -> {
+                let raw = valueAtPointerX(curX);
+                if (peek(activeThumb) == 0) setLowVal(raw) else setHighVal(raw)
+            },
+            handleKey, sp.ariaLbl, "group", sp.tid, treeRef, trackNodeRef,
+            sp.showValue, 68.0, () -> {
+                let (lo, hi) = curPair();
+                formatSliderNum(lo) + " – " + formatSliderNum(hi)
+            }
+        )
     }
 }

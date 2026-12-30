@@ -7,26 +7,24 @@
 use std.option.{Option, Some, None}
 use std.control.{(|>), len}
 use std.list.listRev
-use std.str.{intToStr}
-use std.vec.{Vec, vecNew, vecPush, vecLen, vecGet}
-use std.math.{sin, cos, sqrt, atan2, abs, floor, ceil}
-use carafe.geom.{
-    Rect, Edges, rect, edgesAll, edgesZero, minFloat, maxFloat, clampFloat
-}
+use std.str.intToStr
+use std.vec.{Vec, vecNew, vecPush, vecLen, vecGet, vecGetOr}
+use std.math.{sin, cos, sqrt, atan2, floor, ceil}
+use carafe.geom.{Rect, rect, edgesAll, edgesZero, minFloat, maxFloat, clampFloat}
 use carafe.color.{Color, hex, transparent, withAlpha}
 use carafe.reactive.Env
 use carafe.signal.{Signal, signal, peek, (:=)}
-use carafe.tree.{TreeNode, treeGetGen, nodeScreenInnerRect, markNodePaintDirty, promoteNodeLayer, demoteNodeLayer}
+use carafe.tree.{treeGetGen, nodeScreenInnerRect, markNodePaintDirty, promoteNodeLayer, demoteNodeLayer}
 use carafe.text.{FontSpec, FontSans, FontMono}
 use carafe.elevation.drawFloatingSurface
 use carafe.paint.{Painter, drawQuad, drawFillRect, drawLine, drawTextRun, drawIcon, iconFlagFill}
 use carafe_ui.theme.{ThemeColors, T, theme, tok}
-use carafe.dsl.{Build, empty, emptyBox, col, row, spacer, text, canvas, buildList, emit}
+use carafe.dsl.{Build, emptyBox, col, row, spacer, text, canvas, buildList, emit}
 use carafe.view.{
     View,
-    fillW, growW, width, height, minWidth, padXY, gap, alignMid, alignStretch,
+    fillW, growW, width, height, minWidth, gap, alignMid, alignStretch,
     bg, border, radius, clip, size, weight, mono, tabularNums, maxLines, ink,
-    onHover, onPointerMove, onDrag, onDragEnd, onDragCancel, testId
+    onHover, onPointerMove, onDrag, onDragCancel, testId
 }
 
 // ============================================================================
@@ -109,7 +107,8 @@ pub def chartToneColor(tone: ChartTone, seriesIdx: Int, dark: Bool): Color = mat
 // Pure Formatting & Indexing Utilities
 // ============================================================================
 
-def fmtNum(x: Float): String = {
+/// Format a floating-point chart value with up to 1 decimal place (omitting trailing `.0`).
+pub def fmtNum(x: Float): String = {
     let neg = x < 0.0;
     let ax = if (neg) 0.0 - x else x;
     let scaled = floatToInt(ax * 10.0 + 0.5);
@@ -208,7 +207,8 @@ def scrubChartAt(viewRef: Cell (Option View), screenX: Float, screenY: Float, on
         None -> (),
     }
 
-def approxTextW(s: String, fs: Float): Float = {
+/// Fast approximate display width in logical pixels for chart labels and tooltips.
+pub def approxTextW(s: String, fs: Float): Float = {
     let n = strLen(s);
     let i = cell 0;
     let units = cell 0.0;
@@ -221,38 +221,10 @@ def approxTextW(s: String, fs: Float): Float = {
     @units * fs
 }
 
-def nthFloat(xs: List Float, idx: Int): Float = {
-    let cur = cell xs;
-    let i = cell 0;
-    let out = cell 0.0;
-    let found = cell false;
-    while (!(@found) && match @cur { Nil -> false, _ -> true }) {
-        match @cur {
-            Cons(v, r) -> {
-                if (@i == idx) { out <- v; found <- true }
-                else { i <- @i + 1; cur <- r }
-            },
-            Nil -> (),
-        }
-    };
-    @out
-}
-
-def nthStr(xs: List String, idx: Int): String = {
-    let cur = cell xs;
-    let i = cell 0;
-    let out = cell "";
-    let found = cell false;
-    while (!(@found) && match @cur { Nil -> false, _ -> true }) {
-        match @cur {
-            Cons(v, r) -> {
-                if (@i == idx) { out <- v; found <- true }
-                else { i <- @i + 1; cur <- r }
-            },
-            Nil -> (),
-        }
-    };
-    @out
+def listToVec(xs: List a): Vec a = {
+    let v: Vec a = vecNew();
+    for x in xs { vecPush(v, x) };
+    v
 }
 
 def drawDot(p: Painter, cx: Float, cy: Float, r: Float, fill: Color, stroke: Color, strokeW: Float): Void =
@@ -494,44 +466,40 @@ pub def dotMatrixChart(
 // 2. Native GPU Bar / Line / Area Charts (with Live Hover Crosshair & Tooltip)
 // ============================================================================
 
-def computeCategoryYMax(series: List ChartSeries, nCats: Int, stacked: Bool): Float = {
+def computeCategoryYMax(seriesVals: Vec (Vec Float), nCats: Int, stacked: Bool): Float = {
     let maxVal = cell 0.0;
+    let nSer = vecLen(seriesVals);
     if (stacked) {
         let ci = cell 0;
         while (@ci < nCats) {
             let sum = cell 0.0;
-            let sc = cell series;
-            while (match @sc { Nil -> false, _ -> true }) {
-                match @sc {
-                    Cons(s, sr) -> {
-                        sc <- sr;
-                        sum <- @sum + maxFloat(0.0, nthFloat(s.csValues, @ci))
-                    },
-                    Nil -> (),
-                }
+            let si = cell 0;
+            while (@si < nSer) {
+                match vecGet(seriesVals, @si) {
+                    Some(vs) -> { sum <- @sum + maxFloat(0.0, vecGetOr(vs, @ci, 0.0)) },
+                    None -> (),
+                };
+                si <- @si + 1
             };
             if (@sum > @maxVal) { maxVal <- @sum };
             ci <- @ci + 1
         }
     } else {
-        let sc = cell series;
-        while (match @sc { Nil -> false, _ -> true }) {
-            match @sc {
-                Cons(s, sr) -> {
-                    sc <- sr;
-                    let vc = cell s.csValues;
-                    while (match @vc { Nil -> false, _ -> true }) {
-                        match @vc {
-                            Cons(v, vr) -> {
-                                vc <- vr;
-                                if (v > @maxVal) { maxVal <- v }
-                            },
-                            Nil -> (),
-                        }
+        let si = cell 0;
+        while (@si < nSer) {
+            match vecGet(seriesVals, @si) {
+                Some(vs) -> {
+                    let vn = vecLen(vs);
+                    let ci = cell 0;
+                    while (@ci < vn) {
+                        let v = vecGetOr(vs, @ci, 0.0);
+                        if (v > @maxVal) { maxVal <- v };
+                        ci <- @ci + 1
                     }
                 },
-                Nil -> (),
-            }
+                None -> (),
+            };
+            si <- @si + 1
         }
     };
     if (@maxVal <= 0.0) 10.0 else @maxVal * 1.14
@@ -545,9 +513,13 @@ def renderCategoryChart(
     unit: String,
     heightPx: Float
 ): View / Build = {
-    let nCatRaw = len(labels);
+    let labelVec = listToVec(labels);
+    let seriesVec = listToVec(series);
+    let seriesVals: Vec (Vec Float) = vecNew();
+    for s in series { vecPush(seriesVals, listToVec(s.csValues)) };
+    let nCatRaw = vecLen(labelVec);
     let nCats = if (nCatRaw > 0) nCatRaw else 1;
-    let nSer = len(series);
+    let nSer = vecLen(seriesVec);
     let showLegend = nSer > 1;
     let legendH = if (showLegend) 24.0 else 0.0;
     let padL = 46.0;
@@ -555,7 +527,7 @@ def renderCategoryChart(
     let padT = 12.0 + legendH;
     let padB = 26.0;
     let totalH = maxFloat(120.0, minFloat(360.0, heightPx)) + legendH + 22.0;
-    let yMax = computeCategoryYMax(series, nCats, stacked && kind == 0);
+    let yMax = computeCategoryYMax(seriesVals, nCats, stacked && kind == 0);
 
     let hoverCat: Signal Int = signal(-1);
     let hoverY: Signal Float = signal(0.0);
@@ -634,7 +606,7 @@ def renderCategoryChart(
             let ciLbl = cell 0;
             while (@ciLbl < nCats) {
                 let cx = plotX + slotW * (intToFloat(@ciLbl) + 0.5);
-                let lbl = nthStr(labels, @ciLbl);
+                let lbl = vecGetOr(labelVec, @ciLbl, "");
                 let tw = approxTextW(lbl, 10.5);
                 let col = if (@ciLbl == hIdx) th.ink else th.inkMuted;
                 drawTextRun(p, cx - tw * 0.5, plotY + plotH + 7.0, tw + 6.0, fLbl, col, lbl);
@@ -650,23 +622,21 @@ def renderCategoryChart(
                         let bx = plotX + slotW * (intToFloat(@ci) + 0.5) - barW * 0.5;
                         let baseSum = cell 0.0;
                         let si = cell 0;
-                        let sc = cell series;
-                        while (match @sc { Nil -> false, _ -> true }) {
-                            match @sc {
-                                Cons(s, sr) -> {
-                                    sc <- sr;
-                                    let v = maxFloat(0.0, nthFloat(s.csValues, @ci));
+                        while (@si < nSer) {
+                            match (vecGet(seriesVec, @si), vecGet(seriesVals, @si)) {
+                                (Some(s), Some(vs)) -> {
+                                    let v = maxFloat(0.0, vecGetOr(vs, @ci, 0.0));
                                     let bh = (v / yMax) * plotH;
                                     let by = plotY + plotH - ((@baseSum + v) / yMax) * plotH;
                                     let col = chartToneColor(s.csTone, @si, th.isDark);
                                     if (bh > 0.5) {
                                         drawQuad(p, rect(bx, by, barW, bh), col, transparent(), edgesZero(), 2.0)
                                     };
-                                    baseSum <- @baseSum + v;
-                                    si <- @si + 1
+                                    baseSum <- @baseSum + v
                                 },
-                                Nil -> (),
-                            }
+                                _ -> (),
+                            };
+                            si <- @si + 1
                         };
                         ci <- @ci + 1
                     }
@@ -679,12 +649,10 @@ def renderCategoryChart(
                     while (@ci < nCats) {
                         let gx = plotX + slotW * (intToFloat(@ci) + 0.5) - groupW * 0.5;
                         let si = cell 0;
-                        let sc = cell series;
-                        while (match @sc { Nil -> false, _ -> true }) {
-                            match @sc {
-                                Cons(s, sr) -> {
-                                    sc <- sr;
-                                    let v = maxFloat(0.0, nthFloat(s.csValues, @ci));
+                        while (@si < nSer) {
+                            match (vecGet(seriesVec, @si), vecGet(seriesVals, @si)) {
+                                (Some(s), Some(vs)) -> {
+                                    let v = maxFloat(0.0, vecGetOr(vs, @ci, 0.0));
                                     let bh = (v / yMax) * plotH;
                                     let bx = gx + intToFloat(@si) * (barW + barGap);
                                     let by = plotY + plotH - bh;
@@ -693,14 +661,14 @@ def renderCategoryChart(
                                         drawQuad(p, rect(bx, by, barW, bh), col, transparent(), edgesZero(), 3.0)
                                     };
                                     if (nSer <= 2 && nCats <= 6) {
-                                        let vs = fmtCompact(v);
-                                        let vw = approxTextW(vs, 9.5);
-                                        drawTextRun(p, bx + barW * 0.5 - vw * 0.5, maxFloat(plotY + 2.0, by - 13.0), vw + 4.0, fVal, th.inkMuted, vs)
-                                    };
-                                    si <- @si + 1
+                                        let vsTxt = fmtCompact(v);
+                                        let vw = approxTextW(vsTxt, 9.5);
+                                        drawTextRun(p, bx + barW * 0.5 - vw * 0.5, maxFloat(plotY + 2.0, by - 13.0), vw + 4.0, fVal, th.inkMuted, vsTxt)
+                                    }
                                 },
-                                Nil -> (),
-                            }
+                                _ -> (),
+                            };
+                            si <- @si + 1
                         };
                         ci <- @ci + 1
                     }
@@ -709,11 +677,9 @@ def renderCategoryChart(
                 // Line (1) or Area (2)
                 let isArea = kind == 2;
                 let si = cell 0;
-                let sc = cell series;
-                while (match @sc { Nil -> false, _ -> true }) {
-                    match @sc {
-                        Cons(s, sr) -> {
-                            sc <- sr;
+                while (@si < nSer) {
+                    match (vecGet(seriesVec, @si), vecGet(seriesVals, @si)) {
+                        (Some(s), Some(vs)) -> {
                             let col = chartToneColor(s.csTone, @si, th.isDark);
                             let areaCol = withAlpha(col, 32);
                             let baseY = plotY + plotH;
@@ -723,8 +689,8 @@ def renderCategoryChart(
                                 while (@ciA + 1 < nCats) {
                                     let x1 = plotX + slotW * (intToFloat(@ciA) + 0.5);
                                     let x2 = plotX + slotW * (intToFloat(@ciA + 1) + 0.5);
-                                    let y1 = plotY + plotH - (maxFloat(0.0, nthFloat(s.csValues, @ciA)) / yMax) * plotH;
-                                    let y2 = plotY + plotH - (maxFloat(0.0, nthFloat(s.csValues, @ciA + 1)) / yMax) * plotH;
+                                    let y1 = plotY + plotH - (maxFloat(0.0, vecGetOr(vs, @ciA, 0.0)) / yMax) * plotH;
+                                    let y2 = plotY + plotH - (maxFloat(0.0, vecGetOr(vs, @ciA + 1, 0.0)) / yMax) * plotH;
                                     let steps = 12;
                                     let stepW = (x2 - x1) / intToFloat(steps);
                                     let st = cell 0;
@@ -745,8 +711,8 @@ def renderCategoryChart(
                             while (@ciL + 1 < nCats) {
                                 let x1 = plotX + slotW * (intToFloat(@ciL) + 0.5);
                                 let x2 = plotX + slotW * (intToFloat(@ciL + 1) + 0.5);
-                                let y1 = plotY + plotH - (maxFloat(0.0, nthFloat(s.csValues, @ciL)) / yMax) * plotH;
-                                let y2 = plotY + plotH - (maxFloat(0.0, nthFloat(s.csValues, @ciL + 1)) / yMax) * plotH;
+                                let y1 = plotY + plotH - (maxFloat(0.0, vecGetOr(vs, @ciL, 0.0)) / yMax) * plotH;
+                                let y2 = plotY + plotH - (maxFloat(0.0, vecGetOr(vs, @ciL + 1, 0.0)) / yMax) * plotH;
                                 drawSegment(p, x1, y1, x2, y2, 2.0, col);
                                 ciL <- @ciL + 1
                             };
@@ -754,15 +720,15 @@ def renderCategoryChart(
                             let ciD = cell 0;
                             while (@ciD < nCats) {
                                 let cx = plotX + slotW * (intToFloat(@ciD) + 0.5);
-                                let cy = plotY + plotH - (maxFloat(0.0, nthFloat(s.csValues, @ciD)) / yMax) * plotH;
+                                let cy = plotY + plotH - (maxFloat(0.0, vecGetOr(vs, @ciD, 0.0)) / yMax) * plotH;
                                 let isHov = @ciD == hIdx;
                                 drawDot(p, cx, cy, if (isHov) 4.5 else 3.2, if (isHov) col else th.surface, col, 1.8);
                                 ciD <- @ciD + 1
-                            };
-                            si <- @si + 1
+                            }
                         },
-                        Nil -> (),
-                    }
+                        _ -> (),
+                    };
+                    si <- @si + 1
                 }
             };
 
@@ -770,23 +736,21 @@ def renderCategoryChart(
             if (hIdx >= 0 && hIdx < nCats) {
                 let rowsRev: Cell (List (String, String, Color)) = cell Nil;
                 let si = cell 0;
-                let sc = cell series;
-                while (match @sc { Nil -> false, _ -> true }) {
-                    match @sc {
-                        Cons(s, sr) -> {
-                            sc <- sr;
-                            let v = nthFloat(s.csValues, hIdx);
+                while (@si < nSer) {
+                    match (vecGet(seriesVec, @si), vecGet(seriesVals, @si)) {
+                        (Some(s), Some(vs)) -> {
+                            let v = vecGetOr(vs, hIdx, 0.0);
                             let lbl = if (strLen(s.csName) > 0) s.csName else "Value";
                             let col = chartToneColor(s.csTone, @si, th.isDark);
-                            rowsRev <- Cons((lbl, fmtNum(v) + unit, col), @rowsRev);
-                            si <- @si + 1
+                            rowsRev <- Cons((lbl, fmtNum(v) + unit, col), @rowsRev)
                         },
-                        Nil -> (),
-                    }
+                        _ -> (),
+                    };
+                    si <- @si + 1
                 };
                 let anchorX = plotX + slotW * (intToFloat(hIdx) + 0.5);
                 let anchorY = clampFloat(plotY + 24.0, plotY + plotH - 24.0, inner.y + peek(hoverY));
-                paintTooltip(p, inner, anchorX, anchorY, nthStr(labels, hIdx), listRev(@rowsRev), th)
+                paintTooltip(p, inner, anchorX, anchorY, vecGetOr(labelVec, hIdx, ""), listRev(@rowsRev), th)
             }
         }
     })
