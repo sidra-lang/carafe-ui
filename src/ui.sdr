@@ -6,7 +6,7 @@
 
 use std.option.{Option, Some, None}
 use std.control.{(|>), len, lookup}
-use std.show.{Show, show}
+use std.fmt.Display
 use std.str.intToStr
 use std.vec.{Vec, vecNew, vecPush, vecGet, vecSet, vecLen}
 use carafe.geom.{
@@ -1433,7 +1433,7 @@ pub def sectionDivider(title: String, body: () -> View / {Build, Env}): View / {
     ]) |> fillW |> gap(6.0) |> alignStretch
 
 /// Quiet backgroundless, borderless tabular counter label (`12`, `8`, `5`) for sidebars, rows, and headers.
-pub def (Live s a, Show a) => countLabel(src: s): View / {Build, Env} =
+pub def (Live s a, Display a) => countLabel(src: s): View / {Build, Env} =
     text(src)
         |> maxLines(1)
         |> size(T.fontXs)
@@ -1865,23 +1865,23 @@ pub def (Live s (AsyncState a), Eq a) => asyncSwitchLive(
 // ============================================================================
 
 /// Section/page heading text with tight display line-height and negative optical tracking.
-pub def (Live s a, Show a) => heading(src: s): View / {Build, Env} =
+pub def (Live s a, Display a) => heading(src: s): View / {Build, Env} =
     text(src) |> size(T.fontXl) |> lineHeight(T.lineHeightTight) |> tracking(T.trackingHeading) |> weight(600) |> ink(T.ink)
 
 /// Large KPI / display numeric text with tabular digits and tight negative tracking (`$24,580`).
-pub def (Live s a, Show a) => displayNumber(src: s): View / {Build, Env} =
+pub def (Live s a, Display a) => displayNumber(src: s): View / {Build, Env} =
     text(src) |> size(T.fontDisplay) |> lineHeight(T.lineHeightDisplay) |> tracking(T.trackingDisplay) |> weight(600) |> tabularNums |> ink(T.ink)
 
 /// Subtle metadata / category eyebrow label with micro positive tracking.
-pub def (Live s a, Show a) => eyebrow(src: s): View / {Build, Env} =
+pub def (Live s a, Display a) => eyebrow(src: s): View / {Build, Env} =
     text(src) |> maxLines(1) |> size(T.fontXs) |> weight(500) |> tracking(T.trackingEyebrow) |> ink(T.inkSubtle)
 
 /// Secondary muted label text.
-pub def (Live s a, Show a) => mutedText(src: s): View / {Build, Env} =
+pub def (Live s a, Display a) => mutedText(src: s): View / {Build, Env} =
     text(src) |> size(T.fontSm) |> ink(T.inkMuted)
 
 /// Read-only wrapped selectable text wired reactively to active `Theme` ink & selection colors.
-pub def (Live s a, Show a) => selectableText(src: s): View / {Build, Env} = {
+pub def (Live s a, Display a) => selectableText(src: s): View / {Build, Env} = {
     let v = text(src) |> size(13.5) |> wrap |> carafe.view.selectable;
     withNode(v, (n: TreeNode) -> withOwner(nodeEnsureOwner(n), () -> bindLive(() -> useTheme(), (th: Theme) -> {
         setNodeTextColor(n, th.colors.ink);
