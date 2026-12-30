@@ -3743,6 +3743,32 @@ def testCraftTop10Upgrades(): Void = {
     let _ = testerStep(t2);
     match @delRef { Some(d) -> assert(!peek(d)), None -> assert(false) };
 
+    // Regression: sized buttonDyn("Copy", 28, 12, 12) in a flex row beside growing wrapped text must never ellipsize to "Co…"
+    let copyBusy = signal(false);
+    let tCopy = testerNewDsl(420.0, 200.0, () ->
+        carafe.dsl.col([
+            carafe.dsl.row([
+                dslText("curl -fsSL https://loom.example/install.sh | sh && loom serve")
+                    |> carafe.view.grow(1.0) |> carafe.view.minWidth(0.0) |> carafe.view.wrap |> size(12.0),
+                intoView(
+                    buttonDyn(() -> "Copy", () -> ())
+                        |> primary
+                        |> carafe_ui.ui.btnMetrics(28.0, 12.0, 12.0)
+                        |> loading(() -> get(copyBusy))
+                ) |> testId("ct10-copy-btn"),
+            ]) |> fillW |> carafe.view.padTRBL(7.0, 7.0, 7.0, 12.0) |> carafe.view.gap(8.0) |> carafe.view.alignMid,
+        ]) |> fillW |> carafe.view.pad(20.0)
+    );
+    let _ = testerStep(tCopy);
+    let copyW0 = (testerBounds(tCopy, "ct10-copy-btn")).w;
+    assert(testerHasDrawnText(tCopy, "Copy"));
+    assert(!testerHasDrawnText(tCopy, "Co…"));
+    copyBusy := true;
+    let _ = testerStep(tCopy);
+    let copyW1 = (testerBounds(tCopy, "ct10-copy-btn")).w;
+    assert(absFloat(copyW0 - copyW1) < 0.01);
+    runtimeDispose(tCopy.rt);
+
     runtimeDispose(t.rt);
     runtimeDispose(t2.rt);
     printLn("[PASS] carafe_ui Craft Top 10 (radiusSm/FieldPlain, 0.75px floatingStroke/Drawer skirt, neutral Toast/showUndoToast, Button 0-shift/onPressChange, FormField :user-invalid, ListRow/metaColumns/metricStrip, Tooltip CJK/focus/bridge, delayedBool/DataTable/segmentedBar, CJK avatar/pageShell)")
