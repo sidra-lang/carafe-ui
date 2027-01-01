@@ -216,39 +216,51 @@ pub def sortTableRows(rows: List a, cols: List (DataColumn a), st: SortState): L
             let tmp: Vec a = vecNew();
             for r in rows { vecPush(tmp, r) };
             let widthRun = cell 1;
-            while (@widthRun < n) {
-              let step = @widthRun;
-              let lo = cell 0;
-              while (@lo < n) {
-                let mid = if (@lo + step < n) @lo + step else n;
-                let hi = if (@lo + step * 2 < n) @lo + step * 2 else n;
-                let i = cell @lo;
-                let j = cell mid;
-                let k = cell @lo;
-                while (@k < hi) {
-                  let takeLeft = if (@i >= mid) false
-                  else if (@j >= hi) true
-                  else match (vecGet(src, @i), vecGet(src, @j)) {
-                    (Some(lv), Some(rv)) -> tableEffectiveCmp(cmp(lv, rv), dir) <= 0,
-                    _ -> true,
-                  };
-                  if (takeLeft) {
-                    match vecGet(src, @i) { Some(v) -> vecSet(tmp, @k, v), None -> () };
-                    i <- @i + 1
-                  } else {
-                    match vecGet(src, @j) { Some(v) -> vecSet(tmp, @k, v), None -> () };
-                    j <- @j + 1
-                  };
-                  k <- @k + 1
+            for () {
+              if (@widthRun < n) {
+                let step = @widthRun;
+                let lo = cell 0;
+                for () {
+                  if (@lo < n) {
+                    let mid = if (@lo + step < n) @lo + step else n;
+                    let hi = if (@lo + step * 2 < n) @lo + step * 2 else n;
+                    let i = cell @lo;
+                    let j = cell mid;
+                    let k = cell @lo;
+                    for () {
+                      if (@k < hi) {
+                        let takeLeft = if (@i >= mid) false
+                        else if (@j >= hi) true
+                        else match (vecGet(src, @i), vecGet(src, @j)) {
+                          (Some(lv), Some(rv)) -> tableEffectiveCmp(cmp(lv, rv), dir) <= 0,
+                          _ -> true,
+                        };
+                        if (takeLeft) {
+                          match vecGet(src, @i) { Some(v) -> vecSet(tmp, @k, v), None -> () };
+                          i <- @i + 1
+                        } else {
+                          match vecGet(src, @j) { Some(v) -> vecSet(tmp, @k, v), None -> () };
+                          j <- @j + 1
+                        };
+                        k <- @k + 1
+                        continue()
+                      } else { () }
+                    };
+                    lo <- hi
+                    continue()
+                  } else { () }
                 };
-                lo <- hi
-              };
-              let ci = cell 0;
-              while (@ci < n) {
-                match vecGet(tmp, @ci) { Some(v) -> vecSet(src, @ci, v), None -> () };
-                ci <- @ci + 1
-              };
-              widthRun <- step * 2
+                let ci = cell 0;
+                for () {
+                  if (@ci < n) {
+                    match vecGet(tmp, @ci) { Some(v) -> vecSet(src, @ci, v), None -> () };
+                    ci <- @ci + 1
+                    continue()
+                  } else { () }
+                };
+                widthRun <- step * 2
+                continue()
+              } else { () }
             };
             vecToList(src)
           }

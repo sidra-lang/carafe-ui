@@ -216,13 +216,14 @@ def strEqAsciiCi(s: String, off: Int, len0: Int, targetLower: String): Bool = {
   if (len0 != tLen || off < 0 || off + len0 > strLen(s)) {
     false
   } else {
-    let i = cell 0;
     let ok = cell true;
-    while (@i < len0 && @ok) {
-      if (asciiLowerByte(strByteAt(s, off + @i)) != strByteAt(targetLower, @i)) {
-        ok <- false
-      };
-      i <- @i + 1
+    for (i = 0) {
+      if (i < len0 && @ok) {
+        if (asciiLowerByte(strByteAt(s, off + i)) != strByteAt(targetLower, i)) {
+          ok <- false
+        };
+        continue(i + 1)
+      } else { () }
     };
     @ok
   }
@@ -236,11 +237,12 @@ def strStartsWithAsciiCi(s: String, off: Int, targetLower: String): Bool = {
 
 def isAllAscii(s: String): Bool = {
   let n = strLen(s);
-  let i = cell 0;
   let ok = cell true;
-  while (@i < n && @ok) {
-    if (strByteAt(s, @i) >= 128) { ok <- false };
-    i <- @i + 1
+  for (i = 0) {
+    if (i < n && @ok) {
+      if (strByteAt(s, i) >= 128) { ok <- false };
+      continue(i + 1)
+    } else { () }
   };
   @ok
 }
@@ -249,11 +251,12 @@ def isAllDigitsRange(s: String, lo: Int, hi: Int): Bool =
   if (lo >= hi || lo < 0 || hi > strLen(s)) {
     false
   } else {
-    let i = cell lo;
     let ok = cell true;
-    while (@i < hi && @ok) {
-      if (!isDigitByte(strByteAt(s, @i))) { ok <- false };
-      i <- @i + 1
+    for (i = lo) {
+      if (i < hi && @ok) {
+        if (!isDigitByte(strByteAt(s, i))) { ok <- false };
+        continue(i + 1)
+      } else { () }
     };
     @ok
   }
@@ -265,11 +268,12 @@ def isAllHexRange(s: String, lo: Int, hi: Int): Bool =
   if (lo >= hi || lo < 0 || hi > strLen(s)) {
     false
   } else {
-    let i = cell lo;
     let ok = cell true;
-    while (@i < hi && @ok) {
-      if (!isHexByte(strByteAt(s, @i))) { ok <- false };
-      i <- @i + 1
+    for (i = lo) {
+      if (i < hi && @ok) {
+        if (!isHexByte(strByteAt(s, i))) { ok <- false };
+        continue(i + 1)
+      } else { () }
     };
     @ok
   }
@@ -277,8 +281,11 @@ def isAllHexRange(s: String, lo: Int, hi: Int): Bool =
 def skipWs(s: String, pos: Int): Int = {
   let n = strLen(s);
   let i = cell pos;
-  while (@i < n && isSpaceByte(strByteAt(s, @i))) {
-    i <- @i + 1
+  for () {
+    if (@i < n && isSpaceByte(strByteAt(s, @i))) {
+      i <- @i + 1
+      continue()
+    } else { () }
   };
   @i
 }
@@ -351,17 +358,20 @@ def isStatusEmojiPhrase(s: String): Bool = {
   let pos = cell 0;
   let sawSym = cell false;
   let stop = cell false;
-  while (@pos < n && !(@stop)) {
-    let cp = utf8CodepointAt(s, @pos);
-    if (isStatusSymbolCp(cp)) {
-      sawSym <- true;
-      pos <- utf8Next(s, @pos);
-      if (@pos < n && utf8CodepointAt(s, @pos) == 0xFE0F) {
-        pos <- utf8Next(s, @pos)
+  for () {
+    if (@pos < n && !(@stop)) {
+      let cp = utf8CodepointAt(s, @pos);
+      if (isStatusSymbolCp(cp)) {
+        sawSym <- true;
+        pos <- utf8Next(s, @pos);
+        if (@pos < n && utf8CodepointAt(s, @pos) == 0xFE0F) {
+          pos <- utf8Next(s, @pos)
+        }
+      } else {
+        stop <- true
       }
-    } else {
-      stop <- true
-    }
+      continue()
+    } else { () }
   };
   if (!(@sawSym)) false
   else if (@pos >= n) true
@@ -372,12 +382,13 @@ def isStatusEmojiPhrase(s: String): Bool = {
       let rem = n - afterWs;
       if (rem > 12) false
       else {
-        let i = cell afterWs;
         let ok = cell true;
-        while (@i < n && @ok) {
-          let b = strByteAt(s, @i);
-          if (!(isAlphaNumByte(b) || b == 95)) { ok <- false };
-          i <- @i + 1
+        for (i = afterWs) {
+          if (i < n && @ok) {
+            let b = strByteAt(s, i);
+            if (!(isAlphaNumByte(b) || b == 95)) { ok <- false };
+            continue(i + 1)
+          } else { () }
         };
         @ok
       }
@@ -433,15 +444,18 @@ def stripUnitAt(s: String, pos: Int): Int = {
     else {
       let cur = cell unitCandidates;
       let matched = cell (-1);
-      while (@matched < 0 && match @cur { Nil -> false, _ -> true }) {
-        match @cur {
-          Cons(u, rest) -> {
-            cur <- rest;
-            let hit = tryU(u);
-            if (hit >= 0) { matched <- hit }
-          },
-          Nil -> (),
-        }
+      for () {
+        if (@matched < 0 && match @cur { Nil -> false, _ -> true }) {
+          match @cur {
+            Cons(u, rest) -> {
+              cur <- rest;
+              let hit = tryU(u);
+              if (hit >= 0) { matched <- hit }
+            },
+            Nil -> (),
+          }
+          continue()
+        } else { () }
       };
       if (@matched >= 0) @matched else pos
     }
@@ -461,11 +475,14 @@ def parseNumAtomAt(s: String, pos0: Int): Int = {
     -1
   } else {
     pos <- @pos + 1;
-    while (@pos < n && {
-      let b = strByteAt(s, @pos);
-      isDigitByte(b) || b == 44 || b == 46 || b == 95
-    }) {
-      pos <- @pos + 1
+    for () {
+      if (@pos < n && {
+        let b = strByteAt(s, @pos);
+        isDigitByte(b) || b == 44 || b == 46 || b == 95
+      }) {
+        pos <- @pos + 1
+        continue()
+      } else { () }
     };
     let afterWs = skipWs(s, @pos);
     if (afterWs < n) {
@@ -517,11 +534,14 @@ def isStrictNum(s: String): Bool = {
           ok <- false
         } else {
           inner <- @inner + 1;
-          while (@inner < n && {
-            let b = strByteAt(s, @inner);
-            isDigitByte(b) || b == 46 || b == 44
-          }) {
-            inner <- @inner + 1
+          for () {
+            if (@inner < n && {
+              let b = strByteAt(s, @inner);
+              isDigitByte(b) || b == 46 || b == 44
+            }) {
+              inner <- @inner + 1
+              continue()
+            } else { () }
           };
           if (@inner < n && strByteAt(s, @inner) == 37) {
             inner <- @inner + 1
@@ -544,12 +564,13 @@ def isSignedIntCommasRange(s: String, lo: Int, hi: Int): Bool =
     let sign = strByteAt(s, lo);
     if ((sign != 43 && sign != 45) || !isDigitByte(strByteAt(s, lo + 1))) false
     else {
-      let i = cell (lo + 2);
       let ok = cell true;
-      while (@i < hi && @ok) {
-        let b = strByteAt(s, @i);
-        if (!(isDigitByte(b) || b == 44)) { ok <- false };
-        i <- @i + 1
+      for (i = (lo + 2)) {
+        if (i < hi && @ok) {
+          let b = strByteAt(s, i);
+          if (!(isDigitByte(b) || b == 44)) { ok <- false };
+          continue(i + 1)
+        } else { () }
       };
       @ok
     }
@@ -561,10 +582,11 @@ def isDiffStat(s: String, visChars: Int): Bool =
   else {
     let n = strLen(s);
     let slash = cell (-1);
-    let i = cell 0;
-    while (@i < n && @slash < 0) {
-      if (strByteAt(s, @i) == 47) { slash <- @i };
-      i <- @i + 1
+    for (i = 0) {
+      if (i < n && @slash < 0) {
+        if (strByteAt(s, i) == 47) { slash <- i };
+        continue(i + 1)
+      } else { () }
     };
     if (@slash <= 0 || @slash >= n - 1) false
     else {
@@ -581,33 +603,41 @@ def hasMultiSep(s: String, visChars: Int): Bool =
     let i = cell 0;
     let prevWs = cell false;
     let found = cell false;
-    while (@i < n && !(@found)) {
-      let b = strByteAt(s, @i);
-      if (isSpaceByte(b)) {
-        prevWs <- true;
-        i <- @i + 1
-      } else {
-        if (@prevWs) {
-          if (b == 40) {
-            // `( ... )` non-empty parenthetical
-            let k = cell (@i + 1);
-            while (@k < n && strByteAt(s, @k) != 41) { k <- @k + 1 };
-            if (@k < n && @k > @i + 1) { found <- true }
-          } else {
-            let sepEnd = if (@i + 2 <= n && b == 45 && strByteAt(s, @i + 1) == 62) @i + 2
-              else if (@i + 3 <= n && strEqAsciiCi(s, @i, 3, "vs.")) @i + 3
-              else if (@i + 2 <= n && strEqAsciiCi(s, @i, 2, "vs")) @i + 2
-              else if (b == 47 || b == 43) @i + 1
-              else if (utf8CodepointAt(s, @i) == 0x2192) utf8Next(s, @i)
-              else -1;
-            if (sepEnd >= 0 && sepEnd < n && isSpaceByte(strByteAt(s, sepEnd))) {
-              found <- true
+    for () {
+      if (@i < n && !(@found)) {
+        let b = strByteAt(s, @i);
+        if (isSpaceByte(b)) {
+          prevWs <- true;
+          i <- @i + 1
+        } else {
+          if (@prevWs) {
+            if (b == 40) {
+              // `( ... )` non-empty parenthetical
+              let k = cell (@i + 1);
+              for () {
+                if (@k < n && strByteAt(s, @k) != 41) {
+                  k <- @k + 1
+                  continue()
+                } else { () }
+              };
+              if (@k < n && @k > @i + 1) { found <- true }
+            } else {
+              let sepEnd = if (@i + 2 <= n && b == 45 && strByteAt(s, @i + 1) == 62) @i + 2
+                else if (@i + 3 <= n && strEqAsciiCi(s, @i, 3, "vs.")) @i + 3
+                else if (@i + 2 <= n && strEqAsciiCi(s, @i, 2, "vs")) @i + 2
+                else if (b == 47 || b == 43) @i + 1
+                else if (utf8CodepointAt(s, @i) == 0x2192) utf8Next(s, @i)
+                else -1;
+              if (sepEnd >= 0 && sepEnd < n && isSpaceByte(strByteAt(s, sepEnd))) {
+                found <- true
+              }
             }
-          }
-        };
-        prevWs <- false;
-        i <- utf8Next(s, @i)
-      }
+          };
+          prevWs <- false;
+          i <- utf8Next(s, @i)
+        }
+        continue()
+      } else { () }
     };
     @found
   }
@@ -618,28 +648,31 @@ def isSemver(s: String): Bool = {
   else {
     let start = if (strByteAt(s, 0) == 118 || strByteAt(s, 0) == 86) 1 else 0;
     let dot1 = cell (-1);
-    let i = cell start;
-    while (@i < n && @dot1 < 0) {
-      if (strByteAt(s, @i) == 46) { dot1 <- @i };
-      i <- @i + 1
+    for (i = start) {
+      if (i < n && @dot1 < 0) {
+        if (strByteAt(s, i) == 46) { dot1 <- i };
+        continue(i + 1)
+      } else { () }
     };
     if (@dot1 <= start || !isAllDigitsRange(s, start, @dot1)) false
     else {
       let dash = cell n;
-      let j = cell (@dot1 + 1);
-      while (@j < n && @dash == n) {
-        if (strByteAt(s, @j) == 45) { dash <- @j };
-        j <- @j + 1
+      for (j = (@dot1 + 1)) {
+        if (j < n && @dash == n) {
+          if (strByteAt(s, j) == 45) { dash <- j };
+          continue(j + 1)
+        } else { () }
       };
       let preOk = if (@dash < n) {
         if (@dash + 1 >= n) false
         else {
-          let k = cell (@dash + 1);
           let ok = cell true;
-          while (@k < n && @ok) {
-            let b = strByteAt(s, @k);
-            if (!(isAlphaNumByte(b) || b == 95 || b == 46)) { ok <- false };
-            k <- @k + 1
+          for (k = (@dash + 1)) {
+            if (k < n && @ok) {
+              let b = strByteAt(s, k);
+              if (!(isAlphaNumByte(b) || b == 95 || b == 46)) { ok <- false };
+              continue(k + 1)
+            } else { () }
           };
           @ok
         }
@@ -647,10 +680,11 @@ def isSemver(s: String): Bool = {
       if (!preOk) false
       else {
         let dot2 = cell (-1);
-        let m = cell (@dot1 + 1);
-        while (@m < @dash && @dot2 < 0) {
-          if (strByteAt(s, @m) == 46) { dot2 <- @m };
-          m <- @m + 1
+        for (m = (@dot1 + 1)) {
+          if (m < @dash && @dot2 < 0) {
+            if (strByteAt(s, m) == 46) { dot2 <- m };
+            continue(m + 1)
+          } else { () }
         };
         if (@dot2 >= 0) {
           isAllDigitsRange(s, @dot1 + 1, @dot2) && isAllDigitsRange(s, @dot2 + 1, @dash)
@@ -672,28 +706,31 @@ def isIdText(s: String): Bool = {
   } else if (isSemver(s)) true
   else if (n >= 7 && n <= 12 && isAllHexRange(s, 0, n)) true
   else if (n >= 10 && strStartsWithAsciiCi(s, 0, "ses_") && {
-    let i = cell 4;
     let ok = cell true;
-    while (@i < n && @ok) {
-      if (!isAlphaNumByte(strByteAt(s, @i))) { ok <- false };
-      i <- @i + 1
+    for (i = 4) {
+      if (i < n && @ok) {
+        if (!isAlphaNumByte(strByteAt(s, i))) { ok <- false };
+        continue(i + 1)
+      } else { () }
     };
     @ok
   }) true
   else {
     // `A-123` (1..4 letters, '-', 1+ digits)
     let dash = cell (-1);
-    let di = cell 0;
-    while (@di < n && @dash < 0) {
-      if (strByteAt(s, @di) == 45) { dash <- @di };
-      di <- @di + 1
+    for (di = 0) {
+      if (di < n && @dash < 0) {
+        if (strByteAt(s, di) == 45) { dash <- di };
+        continue(di + 1)
+      } else { () }
     };
     let isTicket = @dash >= 1 && @dash <= 4 && isAllDigitsRange(s, @dash + 1, n) && {
-      let k = cell 0;
       let ok = cell true;
-      while (@k < @dash && @ok) {
-        if (!isAlphaByte(strByteAt(s, @k))) { ok <- false };
-        k <- @k + 1
+      for (k = 0) {
+        if (k < @dash && @ok) {
+          if (!isAlphaByte(strByteAt(s, k))) { ok <- false };
+          continue(k + 1)
+        } else { () }
       };
       @ok
     };
@@ -701,7 +738,12 @@ def isIdText(s: String): Bool = {
     else {
       // `^[A-Z]{1,3}\d{1,3}$`
       let uEnd = cell 0;
-      while (@uEnd < n && isUpperByte(strByteAt(s, @uEnd))) { uEnd <- @uEnd + 1 };
+      for () {
+        if (@uEnd < n && isUpperByte(strByteAt(s, @uEnd))) {
+          uEnd <- @uEnd + 1
+          continue()
+        } else { () }
+      };
       let tailLen = n - @uEnd;
       if (@uEnd >= 1 && @uEnd <= 3 && tailLen >= 1 && tailLen <= 3 && isAllDigitsRange(s, @uEnd, n)) true
       else {
@@ -758,49 +800,56 @@ def hasPathLike(s: String): Bool = {
   if (n < 3) false
   else if (isAlphaByte(strByteAt(s, 0)) && strByteAt(s, 1) == 58 && strByteAt(s, 2) == 92) true
   else {
-    let i = cell 0;
     let slashes = cell 0;
     let segLen = cell 0;
     let found = cell false;
-    while (@i < n && !(@found)) {
-      let b = strByteAt(s, @i);
-      // `http://`, `https://`, `::`
-      if (b == 58 && @i + 1 < n && strByteAt(s, @i + 1) == 58) {
-        found <- true
-      } else if (b == 104 && (strStartsWithAsciiCi(s, @i, "http://") || strStartsWithAsciiCi(s, @i, "https://"))) {
-        found <- true
-      } else if (b == 47) {
-        if (@segLen > 0) {
-          slashes <- @slashes + 1;
-          if (@slashes >= 2) { found <- true }
+    for (i = 0) {
+      if (i < n && !(@found)) {
+        let b = strByteAt(s, i);
+        // `http://`, `https://`, `::`
+        if (b == 58 && i + 1 < n && strByteAt(s, i + 1) == 58) {
+          found <- true
+        } else if (b == 104 && (strStartsWithAsciiCi(s, i, "http://") || strStartsWithAsciiCi(s, i, "https://"))) {
+          found <- true
+        } else if (b == 47) {
+          if (@segLen > 0) {
+            slashes <- @slashes + 1;
+            if (@slashes >= 2) { found <- true }
+          } else {
+            slashes <- 0
+          };
+          segLen <- 0
+        } else if (isAlphaNumByte(b) || b == 95 || b == 46 || b == 45) {
+          if (b == 46 && i + 1 < n) {
+            let e = cell (i + 1);
+            for () {
+              if (@e < n && (isAlphaNumByte(strByteAt(s, @e)) || strByteAt(s, @e) == 95)) {
+                e <- @e + 1
+                continue()
+              } else { () }
+            };
+            if (isKnownPathExt(s, i + 1, @e - (i + 1))) { found <- true }
+          };
+          if (b == 95 && i + 3 < n) {
+            let j = cell (i + 1);
+            for () {
+              if (@j < n && (isLowerByte(strByteAt(s, @j)) || isDigitByte(strByteAt(s, @j)))) {
+                j <- @j + 1
+                continue()
+              } else { () }
+            };
+            if (@j > i + 1 && @j + 1 < n && strByteAt(s, @j) == 95) {
+              let b2 = strByteAt(s, @j + 1);
+              if (isLowerByte(b2) || isDigitByte(b2)) { found <- true }
+            }
+          };
+          segLen <- @segLen + 1
         } else {
-          slashes <- 0
+          slashes <- 0;
+          segLen <- 0
         };
-        segLen <- 0
-      } else if (isAlphaNumByte(b) || b == 95 || b == 46 || b == 45) {
-        if (b == 46 && @i + 1 < n) {
-          let e = cell (@i + 1);
-          while (@e < n && (isAlphaNumByte(strByteAt(s, @e)) || strByteAt(s, @e) == 95)) {
-            e <- @e + 1
-          };
-          if (isKnownPathExt(s, @i + 1, @e - (@i + 1))) { found <- true }
-        };
-        if (b == 95 && @i + 3 < n) {
-          let j = cell (@i + 1);
-          while (@j < n && (isLowerByte(strByteAt(s, @j)) || isDigitByte(strByteAt(s, @j)))) {
-            j <- @j + 1
-          };
-          if (@j > @i + 1 && @j + 1 < n && strByteAt(s, @j) == 95) {
-            let b2 = strByteAt(s, @j + 1);
-            if (isLowerByte(b2) || isDigitByte(b2)) { found <- true }
-          }
-        };
-        segLen <- @segLen + 1
-      } else {
-        slashes <- 0;
-        segLen <- 0
-      };
-      i <- @i + 1
+        continue(i + 1)
+      } else { () }
     };
     @found
   }
@@ -808,31 +857,35 @@ def hasPathLike(s: String): Bool = {
 
 def collectCodeSpanStats(inlines: List Inline, codeSpans: Cell Int, codeChars: Cell Int): Void = {
   let cur = cell inlines;
-  while (match @cur { Nil -> false, _ -> true }) {
-    match @cur {
-      Cons(node, rest) -> {
-        cur <- rest;
-        match node {
-          Code(c) -> {
-            codeSpans <- @codeSpans + 1;
-            let n = strLen(c);
-            let p = cell 0;
-            let cnt = cell 0;
-            while (@p < n) {
-              cnt <- @cnt + 1;
-              p <- utf8Next(c, @p)
-            };
-            codeChars <- @codeChars + @cnt
-          },
-          Emphasis(xs) -> collectCodeSpanStats(xs, codeSpans, codeChars),
-          Strong(xs) -> collectCodeSpanStats(xs, codeSpans, codeChars),
-          Strike(xs) -> collectCodeSpanStats(xs, codeSpans, codeChars),
-          Link { label, url: _, title: _ } -> collectCodeSpanStats(label, codeSpans, codeChars),
-          _ -> (),
-        }
-      },
-      Nil -> (),
-    }
+  for () {
+    if (match @cur { Nil -> false, _ -> true }) {
+      match @cur {
+        Cons(node, rest) -> {
+          cur <- rest;
+          match node {
+            Code(c) -> {
+              codeSpans <- @codeSpans + 1;
+              let n = strLen(c);
+              let cnt = cell 0;
+              for (p = 0) {
+                if (p < n) {
+                  cnt <- @cnt + 1
+                  continue(utf8Next(c, p))
+                } else { () }
+              };
+              codeChars <- @codeChars + @cnt
+            },
+            Emphasis(xs) -> collectCodeSpanStats(xs, codeSpans, codeChars),
+            Strong(xs) -> collectCodeSpanStats(xs, codeSpans, codeChars),
+            Strike(xs) -> collectCodeSpanStats(xs, codeSpans, codeChars),
+            Link { label, url: _, title: _ } -> collectCodeSpanStats(label, codeSpans, codeChars),
+            _ -> (),
+          }
+        },
+        Nil -> (),
+      }
+      continue()
+    } else { () }
   }
 }
 
@@ -876,44 +929,45 @@ pub def classifyTableCell(inlines: List Inline): CellKind = {
     let hasOpenParen = cell false;
     let firstWordEnd = cell (-1);
 
-    let p = cell 0;
-    while (@p < n) {
-      let b0 = strByteAt(t, @p);
-      let cp = utf8CodepointAt(t, @p);
-      let nextP = utf8Next(t, @p);
-      visChars <- @visChars + 1;
-      let cjk = isCjkCodepoint(cp);
-      if (cjk) {
-        cjkChars <- @cjkChars + 1;
-        visWidth <- @visWidth + 2
-      } else {
-        visWidth <- @visWidth + 1
-      };
-      if (b0 == 40) { hasOpenParen <- true };
-      if (isDigitByte(b0)) {
-        digits <- @digits + 1
-      } else if (isAlphaByte(b0)) {
-        letters <- @letters + 1
-      };
-      if (isSpaceByte(b0)) {
-        if (@firstWordEnd < 0 && @words > 0) { firstWordEnd <- @p };
-        inWord <- false;
-        inNonCjk <- false
-      } else {
-        if (!(@inWord)) {
-          words <- @words + 1;
-          inWord <- true
-        };
+    for (p = 0) {
+      if (p < n) {
+        let b0 = strByteAt(t, p);
+        let cp = utf8CodepointAt(t, p);
+        let nextP = utf8Next(t, p);
+        visChars <- @visChars + 1;
+        let cjk = isCjkCodepoint(cp);
         if (cjk) {
+          cjkChars <- @cjkChars + 1;
+          visWidth <- @visWidth + 2
+        } else {
+          visWidth <- @visWidth + 1
+        };
+        if (b0 == 40) { hasOpenParen <- true };
+        if (isDigitByte(b0)) {
+          digits <- @digits + 1
+        } else if (isAlphaByte(b0)) {
+          letters <- @letters + 1
+        };
+        if (isSpaceByte(b0)) {
+          if (@firstWordEnd < 0 && @words > 0) { firstWordEnd <- p };
+          inWord <- false;
           inNonCjk <- false
-        } else if (isAlphaNumByte(b0) || cp >= 128) {
-          if (!(@inNonCjk)) {
-            nonCjkWords <- @nonCjkWords + 1;
-            inNonCjk <- true
+        } else {
+          if (!(@inWord)) {
+            words <- @words + 1;
+            inWord <- true
+          };
+          if (cjk) {
+            inNonCjk <- false
+          } else if (isAlphaNumByte(b0) || cp >= 128) {
+            if (!(@inNonCjk)) {
+              nonCjkWords <- @nonCjkWords + 1;
+              inNonCjk <- true
+            }
           }
-        }
-      };
-      p <- nextP
+        };
+        continue(nextP)
+      } else { () }
     };
     let fwEnd = if (@firstWordEnd < 0) n else @firstWordEnd;
 
@@ -939,12 +993,13 @@ pub def classifyTableCell(inlines: List Inline): CellKind = {
       let isBarePath = @words == 1 && @visChars >= 10 && hasPathLike(t);
       if (isSingleCode || isBarePath) {
         let isUpperTag = @words == 1 && n >= 2 && n <= 10 && {
-          let i = cell 0;
           let ok = cell true;
-          while (@i < n && @ok) {
-            let b = strByteAt(t, @i);
-            if (!(isUpperByte(b) || isDigitByte(b) || b == 95 || b == 45)) { ok <- false };
-            i <- @i + 1
+          for (i = 0) {
+            if (i < n && @ok) {
+              let b = strByteAt(t, i);
+              if (!(isUpperByte(b) || isDigitByte(b) || b == 95 || b == 45)) { ok <- false };
+              continue(i + 1)
+            } else { () }
           };
           @ok
         };
@@ -974,19 +1029,20 @@ pub def classifyTableColumn(kinds: MutArray CellKind, naCount: Int): ColClass = 
   let cProse = cell 0;
   let cLabel = cell 0;
   let nonEmpty = cell 0;
-  let i = cell 0;
-  while (@i < n) {
-    match arrayGet(kinds, @i) {
-      CellEmpty -> (),
-      CellNum -> { nonEmpty <- @nonEmpty + 1; cNum <- @cNum + 1 },
-      CellNumList -> { nonEmpty <- @nonEmpty + 1; cNumList <- @cNumList + 1 },
-      CellStatus -> { nonEmpty <- @nonEmpty + 1; cStatus <- @cStatus + 1 },
-      CellId -> { nonEmpty <- @nonEmpty + 1; cId <- @cId + 1 },
-      CellCode -> { nonEmpty <- @nonEmpty + 1; cCode <- @cCode + 1 },
-      CellProse -> { nonEmpty <- @nonEmpty + 1; cProse <- @cProse + 1 },
-      CellLabel -> { nonEmpty <- @nonEmpty + 1; cLabel <- @cLabel + 1 },
-    };
-    i <- @i + 1
+  for (i = 0) {
+    if (i < n) {
+      match arrayGet(kinds, i) {
+        CellEmpty -> (),
+        CellNum -> { nonEmpty <- @nonEmpty + 1; cNum <- @cNum + 1 },
+        CellNumList -> { nonEmpty <- @nonEmpty + 1; cNumList <- @cNumList + 1 },
+        CellStatus -> { nonEmpty <- @nonEmpty + 1; cStatus <- @cStatus + 1 },
+        CellId -> { nonEmpty <- @nonEmpty + 1; cId <- @cId + 1 },
+        CellCode -> { nonEmpty <- @nonEmpty + 1; cCode <- @cCode + 1 },
+        CellProse -> { nonEmpty <- @nonEmpty + 1; cProse <- @cProse + 1 },
+        CellLabel -> { nonEmpty <- @nonEmpty + 1; cLabel <- @cLabel + 1 },
+      };
+      continue(i + 1)
+    } else { () }
   };
   if (@nonEmpty == 0) {
     ColClass { kind: ColEmpty, numFrac: 0.0 }
@@ -1037,19 +1093,20 @@ pub def resolveEffectiveAligns(
 ): MutArray Align = {
   let n = arrayLen(rawAligns);
   let out = arrayNew(n, AlignLeft);
-  let i = cell 0;
-  while (@i < n) {
-    let raw = arrayGet(rawAligns, @i);
-    let eff = if (autoRightAlignNum && n >= 2 && raw == AlignLeft && @i < arrayLen(colKinds)) {
-      match arrayGet(colKinds, @i) {
-        ColNum -> AlignRight,
-        _ -> raw,
-      }
-    } else {
-      raw
-    };
-    arraySet(out, @i, eff);
-    i <- @i + 1
+  for (i = 0) {
+    if (i < n) {
+      let raw = arrayGet(rawAligns, i);
+      let eff = if (autoRightAlignNum && n >= 2 && raw == AlignLeft && i < arrayLen(colKinds)) {
+        match arrayGet(colKinds, i) {
+          ColNum -> AlignRight,
+          _ -> raw,
+        }
+      } else {
+        raw
+      };
+      arraySet(out, i, eff);
+      continue(i + 1)
+    } else { () }
   };
   out
 }
@@ -1066,16 +1123,17 @@ pub def computeTablePads(
   let padR = arrayNew(n, basePadX);
   let useCompact = compact || basePadX <= 9.0;
   if (n >= 2) {
-    let j = cell 0;
-    while (@j < n - 1) {
-      let curIsRight = arrayGet(aligns, @j) == AlignRight;
-      let nextIsLeft = arrayGet(aligns, @j + 1) == AlignLeft;
-      let boost = intToFloat(tableOpticalSeamBoostInt(curIsRight, nextIsLeft, useCompact));
-      if (boost > 0.0) {
-        arraySet(padR, @j, arrayGet(padR, @j) + boost);
-        arraySet(padL, @j + 1, arrayGet(padL, @j + 1) + boost)
-      };
-      j <- @j + 1
+    for (j = 0) {
+      if (j < n - 1) {
+        let curIsRight = arrayGet(aligns, j) == AlignRight;
+        let nextIsLeft = arrayGet(aligns, j + 1) == AlignLeft;
+        let boost = intToFloat(tableOpticalSeamBoostInt(curIsRight, nextIsLeft, useCompact));
+        if (boost > 0.0) {
+          arraySet(padR, j, arrayGet(padR, j) + boost);
+          arraySet(padL, j + 1, arrayGet(padL, j + 1) + boost)
+        };
+        continue(j + 1)
+      } else { () }
     }
   };
   (padL, padR)
@@ -1087,30 +1145,38 @@ pub def computeTablePads(
 
 def sortIntArrayAsc(xs: MutArray Int, count: Int): Void = {
   // Insertion sort (count <= 64)
-  let i = cell 1;
-  while (@i < count) {
-    let v = arrayGet(xs, @i);
-    let j = cell (@i - 1);
-    while (@j >= 0 && arrayGet(xs, @j) > v) {
-      arraySet(xs, @j + 1, arrayGet(xs, @j));
-      j <- @j - 1
-    };
-    arraySet(xs, @j + 1, v);
-    i <- @i + 1
+  for (i = 1) {
+    if (i < count) {
+      let v = arrayGet(xs, i);
+      let j = cell (i - 1);
+      for () {
+        if (@j >= 0 && arrayGet(xs, @j) > v) {
+          arraySet(xs, @j + 1, arrayGet(xs, @j));
+          j <- @j - 1
+          continue()
+        } else { () }
+      };
+      arraySet(xs, @j + 1, v);
+      continue(i + 1)
+    } else { () }
   }
 }
 
 def sortFloatArrayAsc(xs: MutArray Float, count: Int): Void = {
-  let i = cell 1;
-  while (@i < count) {
-    let v = arrayGet(xs, @i);
-    let j = cell (@i - 1);
-    while (@j >= 0 && arrayGet(xs, @j) > v) {
-      arraySet(xs, @j + 1, arrayGet(xs, @j));
-      j <- @j - 1
-    };
-    arraySet(xs, @j + 1, v);
-    i <- @i + 1
+  for (i = 1) {
+    if (i < count) {
+      let v = arrayGet(xs, i);
+      let j = cell (i - 1);
+      for () {
+        if (@j >= 0 && arrayGet(xs, @j) > v) {
+          arraySet(xs, @j + 1, arrayGet(xs, @j));
+          j <- @j - 1
+          continue()
+        } else { () }
+      };
+      arraySet(xs, @j + 1, v);
+      continue(i + 1)
+    } else { () }
   }
 }
 
@@ -1139,10 +1205,11 @@ pub def sampleUnbiasedRowIndices(rowByteLens: MutArray (MutArray Int), colCount:
   if (rowCount <= 32) {
     let idxs = arrayNew(rowCount, 0);
     let unif = arrayNew(rowCount, true);
-    let i = cell 0;
-    while (@i < rowCount) {
-      arraySet(idxs, @i, @i);
-      i <- @i + 1
+    for (i = 0) {
+      if (i < rowCount) {
+        arraySet(idxs, i, i);
+        continue(i + 1)
+      } else { () }
     };
     SampledRows { indices: idxs, isUniform: unif }
   } else {
@@ -1156,63 +1223,71 @@ pub def sampleUnbiasedRowIndices(rowByteLens: MutArray (MutArray Int), colCount:
     let evalCount = cell 0;
 
     // 1. 32 evenly spaced uniform rows
-    let k = cell 0;
-    while (@k < uniformTarget) {
-      let idx = tableUniformSampleIndex(@k, rowCount);
-      if (!(arrayGet(inEval, idx)) && @evalCount < maxEval) {
-        arraySet(inUniform, idx, true);
-        arraySet(inEval, idx, true);
-        arraySet(evalBuf, @evalCount, idx);
-        evalCount <- @evalCount + 1
-      };
-      k <- @k + 1
+    for (k = 0) {
+      if (k < uniformTarget) {
+        let idx = tableUniformSampleIndex(k, rowCount);
+        if (!(arrayGet(inEval, idx)) && @evalCount < maxEval) {
+          arraySet(inUniform, idx, true);
+          arraySet(inEval, idx, true);
+          arraySet(evalBuf, @evalCount, idx);
+          evalCount <- @evalCount + 1
+        };
+        continue(k + 1)
+      } else { () }
     };
 
     // 2. Track top-8 widest byte-length rows per column
     let cEff = if (colCount > 0) colCount else 0;
     let topLen = arrayNew(cEff * topPerCol, -1);
     let topRow = arrayNew(cEff * topPerCol, -1);
-    let r = cell 0;
-    while (@r < rowCount) {
-      let rowArr = arrayGet(rowByteLens, @r);
-      let rCols = arrayLen(rowArr);
-      let c = cell 0;
-      while (@c < cEff && @c < rCols) {
-        let blen = arrayGet(rowArr, @c);
-        if (blen > 0) {
-          let base = @c * topPerCol;
-          let lastPos = base + topPerCol - 1;
-          if (blen > arrayGet(topLen, lastPos)) {
-            // Insert descending by byte length (tie-break: smaller row index first)
-            let ins = cell lastPos;
-            while (@ins > base && blen > arrayGet(topLen, @ins - 1)) {
-              arraySet(topLen, @ins, arrayGet(topLen, @ins - 1));
-              arraySet(topRow, @ins, arrayGet(topRow, @ins - 1));
-              ins <- @ins - 1
+    for (r = 0) {
+      if (r < rowCount) {
+        let rowArr = arrayGet(rowByteLens, r);
+        let rCols = arrayLen(rowArr);
+        for (c = 0) {
+          if (c < cEff && c < rCols) {
+            let blen = arrayGet(rowArr, c);
+            if (blen > 0) {
+              let base = c * topPerCol;
+              let lastPos = base + topPerCol - 1;
+              if (blen > arrayGet(topLen, lastPos)) {
+                // Insert descending by byte length (tie-break: smaller row index first)
+                let ins = cell lastPos;
+                for () {
+                  if (@ins > base && blen > arrayGet(topLen, @ins - 1)) {
+                    arraySet(topLen, @ins, arrayGet(topLen, @ins - 1));
+                    arraySet(topRow, @ins, arrayGet(topRow, @ins - 1));
+                    ins <- @ins - 1
+                    continue()
+                  } else { () }
+                };
+                arraySet(topLen, @ins, blen);
+                arraySet(topRow, @ins, r)
+              }
             };
-            arraySet(topLen, @ins, blen);
-            arraySet(topRow, @ins, @r)
-          }
+            continue(c + 1)
+          } else { () }
         };
-        c <- @c + 1
-      };
-      r <- @r + 1
+        continue(r + 1)
+      } else { () }
     };
 
     // 3. Round-robin interleave outliers by rank so wide Prose columns cannot crowd out narrow columns
-    let rank = cell 0;
-    while (@rank < topPerCol && @evalCount < maxEval) {
-      let c = cell 0;
-      while (@c < cEff && @evalCount < maxEval) {
-        let rowIdx = arrayGet(topRow, @c * topPerCol + @rank);
-        if (rowIdx >= 0 && !(arrayGet(inEval, rowIdx))) {
-          arraySet(inEval, rowIdx, true);
-          arraySet(evalBuf, @evalCount, rowIdx);
-          evalCount <- @evalCount + 1
+    for (rank = 0) {
+      if (rank < topPerCol && @evalCount < maxEval) {
+        for (c = 0) {
+          if (c < cEff && @evalCount < maxEval) {
+            let rowIdx = arrayGet(topRow, c * topPerCol + rank);
+            if (rowIdx >= 0 && !(arrayGet(inEval, rowIdx))) {
+              arraySet(inEval, rowIdx, true);
+              arraySet(evalBuf, @evalCount, rowIdx);
+              evalCount <- @evalCount + 1
+            };
+            continue(c + 1)
+          } else { () }
         };
-        c <- @c + 1
-      };
-      rank <- @rank + 1
+        continue(rank + 1)
+      } else { () }
     };
 
     // 4. Copy & sort ascending
@@ -1220,12 +1295,13 @@ pub def sampleUnbiasedRowIndices(rowByteLens: MutArray (MutArray Int), colCount:
     sortIntArrayAsc(evalBuf, finalN);
     let idxs = arrayNew(finalN, 0);
     let unif = arrayNew(finalN, false);
-    let fi = cell 0;
-    while (@fi < finalN) {
-      let rowIdx = arrayGet(evalBuf, @fi);
-      arraySet(idxs, @fi, rowIdx);
-      arraySet(unif, @fi, arrayGet(inUniform, rowIdx));
-      fi <- @fi + 1
+    for (fi = 0) {
+      if (fi < finalN) {
+        let rowIdx = arrayGet(evalBuf, fi);
+        arraySet(idxs, fi, rowIdx);
+        arraySet(unif, fi, arrayGet(inUniform, rowIdx));
+        continue(fi + 1)
+      } else { () }
     };
     SampledRows { indices: idxs, isUniform: unif }
   }
@@ -1283,42 +1359,45 @@ def tokenizeCellForWrap(text: String, exactNat: Float): (MutArray WrapTok, Int) 
     };
 
     let p = cell 0;
-    while (@p < n) {
-      let b = strByteAt(text, @p);
-      if (b == 10) {
-        flushWord();
-        maxLineEm <- maxFloat(@maxLineEm, @curLineEm);
-        curLineEm <- 0.0;
-        pendingSp <- 0.0;
-        toksRev <- Cons(WrapTok { w: 0.0, spaceBefore: 0.0, hardNewline: true }, @toksRev);
-        tokCount <- @tokCount + 1;
-        p <- @p + 1
-      } else if (b == 32 || b == 9 || b == 13) {
-        flushWord();
-        if (b != 13 && @curLineEm > 0.0 && @pendingSp == 0.0) {
-          pendingSp <- 0.30
-        };
-        p <- @p + 1
-      } else {
-        let cp = utf8CodepointAt(text, @p);
-        let nextP = utf8Next(text, @p);
-        if (isCjkCodepoint(cp)) {
+    for () {
+      if (@p < n) {
+        let b = strByteAt(text, @p);
+        if (b == 10) {
           flushWord();
-          let sp = @pendingSp;
-          let cw = 1.05;
-          toksRev <- Cons(WrapTok { w: cw, spaceBefore: sp, hardNewline: false }, @toksRev);
+          maxLineEm <- maxFloat(@maxLineEm, @curLineEm);
+          curLineEm <- 0.0;
+          pendingSp <- 0.0;
+          toksRev <- Cons(WrapTok { w: 0.0, spaceBefore: 0.0, hardNewline: true }, @toksRev);
           tokCount <- @tokCount + 1;
-          curLineEm <- @curLineEm + sp + cw;
-          pendingSp <- 0.0
+          p <- @p + 1
+        } else if (b == 32 || b == 9 || b == 13) {
+          flushWord();
+          if (b != 13 && @curLineEm > 0.0 && @pendingSp == 0.0) {
+            pendingSp <- 0.30
+          };
+          p <- @p + 1
         } else {
-          curW <- @curW + estCharEm(cp);
-          // Qualifying intra-word hyphen (`alnum-alnum`): keep `-` with left token and allow break after
-          if (b == 45 && @p > 0 && nextP < n && isAlphaNumByte(strByteAt(text, @p - 1)) && isAlphaNumByte(strByteAt(text, nextP))) {
-            flushWord()
-          }
-        };
-        p <- nextP
-      }
+          let cp = utf8CodepointAt(text, @p);
+          let nextP = utf8Next(text, @p);
+          if (isCjkCodepoint(cp)) {
+            flushWord();
+            let sp = @pendingSp;
+            let cw = 1.05;
+            toksRev <- Cons(WrapTok { w: cw, spaceBefore: sp, hardNewline: false }, @toksRev);
+            tokCount <- @tokCount + 1;
+            curLineEm <- @curLineEm + sp + cw;
+            pendingSp <- 0.0
+          } else {
+            curW <- @curW + estCharEm(cp);
+            // Qualifying intra-word hyphen (`alnum-alnum`): keep `-` with left token and allow break after
+            if (b == 45 && @p > 0 && nextP < n && isAlphaNumByte(strByteAt(text, @p - 1)) && isAlphaNumByte(strByteAt(text, nextP))) {
+              flushWord()
+            }
+          };
+          p <- nextP
+        }
+        continue()
+      } else { () }
     };
     flushWord();
     maxLineEm <- maxFloat(@maxLineEm, @curLineEm);
@@ -1332,19 +1411,22 @@ def tokenizeCellForWrap(text: String, exactNat: Float): (MutArray WrapTok, Int) 
     let arr = arrayNew(count, WrapTok { w: 0.0, spaceBefore: 0.0, hardNewline: false });
     let cur = cell listRev(@toksRev);
     let idx = cell 0;
-    while (@idx < count && match @cur { Nil -> false, _ -> true }) {
-      match @cur {
-        Cons(tk, rest) -> {
-          cur <- rest;
-          arraySet(arr, @idx, WrapTok {
-            w: tk.w * scale,
-            spaceBefore: tk.spaceBefore * scale,
-            hardNewline: tk.hardNewline,
-          });
-          idx <- @idx + 1
-        },
-        Nil -> (),
-      }
+    for () {
+      if (@idx < count && match @cur { Nil -> false, _ -> true }) {
+        match @cur {
+          Cons(tk, rest) -> {
+            cur <- rest;
+            arraySet(arr, @idx, WrapTok {
+              w: tk.w * scale,
+              spaceBefore: tk.spaceBefore * scale,
+              hardNewline: tk.hardNewline,
+            });
+            idx <- @idx + 1
+          },
+          Nil -> (),
+        }
+        continue()
+      } else { () }
     };
     (arr, count)
   }
@@ -1359,36 +1441,37 @@ def simulateWrap(toks: MutArray WrapTok, tokCount: Int, maxW: Float): WrapMetric
     let hardBreaks = cell 0;
     let curW = cell 0.0;
     let firstW = cell (-1.0);
-    let i = cell 0;
-    while (@i < tokCount) {
-      let tk = arrayGet(toks, @i);
-      if (tk.hardNewline) {
-        if (@firstW < 0.0) { firstW <- @curW };
-        lines <- @lines + 1;
-        curW <- 0.0
-      } else {
-        let need = if (@curW > 0.0) tk.spaceBefore + tk.w else tk.w;
-        if (@curW > 0.0 && @curW + need > w + 0.25) {
+    for (i = 0) {
+      if (i < tokCount) {
+        let tk = arrayGet(toks, i);
+        if (tk.hardNewline) {
           if (@firstW < 0.0) { firstW <- @curW };
           lines <- @lines + 1;
           curW <- 0.0
-        };
-        if (@curW == 0.0 && tk.w > w + 0.25) {
-          let extra = floatToInt(ceil(tk.w / w)) - 1;
-          if (extra > 0) {
-            if (@firstW < 0.0) { firstW <- w };
-            hardBreaks <- @hardBreaks + extra;
-            lines <- @lines + extra;
-            let rem = tk.w - intToFloat(extra) * w;
-            curW <- maxFloat(0.0, rem)
-          } else {
-            curW <- tk.w
-          }
         } else {
-          curW <- if (@curW > 0.0) @curW + tk.spaceBefore + tk.w else tk.w
-        }
-      };
-      i <- @i + 1
+          let need = if (@curW > 0.0) tk.spaceBefore + tk.w else tk.w;
+          if (@curW > 0.0 && @curW + need > w + 0.25) {
+            if (@firstW < 0.0) { firstW <- @curW };
+            lines <- @lines + 1;
+            curW <- 0.0
+          };
+          if (@curW == 0.0 && tk.w > w + 0.25) {
+            let extra = floatToInt(ceil(tk.w / w)) - 1;
+            if (extra > 0) {
+              if (@firstW < 0.0) { firstW <- w };
+              hardBreaks <- @hardBreaks + extra;
+              lines <- @lines + extra;
+              let rem = tk.w - intToFloat(extra) * w;
+              curW <- maxFloat(0.0, rem)
+            } else {
+              curW <- tk.w
+            }
+          } else {
+            curW <- if (@curW > 0.0) @curW + tk.spaceBefore + tk.w else tk.w
+          }
+        };
+        continue(i + 1)
+      } else { () }
     };
     let fw = if (@firstW < 0.0) @curW else @firstW;
     WrapMetrics { lines: @lines, hardBreaks: @hardBreaks, firstLineW: fw, lastLineW: @curW }
@@ -1435,16 +1518,17 @@ data TableProfile {
 def findMinWidthForLines(toks: MutArray WrapTok, tokCount: Int, loIn: Float, hiIn: Float, targetLines: Int): Float = {
   let lo = cell loIn;
   let hi = cell hiIn;
-  let step = cell 0;
-  while (@step < 7 && @hi - @lo > 2.0) {
-    let mid = (@lo + @hi) * 0.5;
-    let wm = simulateWrap(toks, tokCount, mid);
-    if (wm.lines <= targetLines) {
-      hi <- mid
-    } else {
-      lo <- mid
-    };
-    step <- @step + 1
+  for (step = 0) {
+    if (step < 7 && @hi - @lo > 2.0) {
+      let mid = (@lo + @hi) * 0.5;
+      let wm = simulateWrap(toks, tokCount, mid);
+      if (wm.lines <= targetLines) {
+        hi <- mid
+      } else {
+        lo <- mid
+      };
+      continue(step + 1)
+    } else { () }
   };
   @hi
 }
@@ -1469,18 +1553,19 @@ def buildColProfile(
   let unifN = cell 0;
   let bodyMax = cell 0.0;
   let widestRowIdx = cell (-1);
-  let r0 = cell 0;
-  while (@r0 < rCount) {
-    let cm = arrayGet(rowCells, @r0);
-    if (cm.exactNat > @bodyMax) {
-      bodyMax <- cm.exactNat;
-      widestRowIdx <- @r0
-    };
-    if (@r0 < arrayLen(isUniform) && arrayGet(isUniform, @r0) && cm.kind != CellEmpty) {
-      arraySet(unifW, @unifN, cm.exactNat);
-      unifN <- @unifN + 1
-    };
-    r0 <- @r0 + 1
+  for (r0 = 0) {
+    if (r0 < rCount) {
+      let cm = arrayGet(rowCells, r0);
+      if (cm.exactNat > @bodyMax) {
+        bodyMax <- cm.exactNat;
+        widestRowIdx <- r0
+      };
+      if (r0 < arrayLen(isUniform) && arrayGet(isUniform, r0) && cm.kind != CellEmpty) {
+        arraySet(unifW, @unifN, cm.exactNat);
+        unifN <- @unifN + 1
+      };
+      continue(r0 + 1)
+    } else { () }
   };
   sortFloatArrayAsc(unifW, @unifN);
   let bodyP50 = quantileSorted(unifW, @unifN, 0.50);
@@ -1521,13 +1606,14 @@ def buildColProfile(
   let (headToks, headTokN) = tokenizeCellForWrap(head.text, head.exactNat);
   let rowToksArr = arrayNew(rCount, arrayNew(0, WrapTok { w: 0.0, spaceBefore: 0.0, hardNewline: false }));
   let rowTokNArr = arrayNew(rCount, 0);
-  let rt = cell 0;
-  while (@rt < rCount) {
-    let cm = arrayGet(rowCells, @rt);
-    let (tks, tn) = tokenizeCellForWrap(cm.text, cm.exactNat);
-    arraySet(rowToksArr, @rt, tks);
-    arraySet(rowTokNArr, @rt, tn);
-    rt <- @rt + 1
+  for (rt = 0) {
+    if (rt < rCount) {
+      let cm = arrayGet(rowCells, rt);
+      let (tks, tn) = tokenizeCellForWrap(cm.text, cm.exactNat);
+      arraySet(rowToksArr, rt, tks);
+      arraySet(rowTokNArr, rt, tn);
+      continue(rt + 1)
+    } else { () }
   };
 
   // Collect up to 14 candidate outer widths in `[lo, hi]`
@@ -1558,11 +1644,12 @@ def buildColProfile(
     if (@widestRowIdx >= 0) {
       let wToks = arrayGet(rowToksArr, @widestRowIdx);
       let wTokN = arrayGet(rowTokNArr, @widestRowIdx);
-      let tgt = cell 2;
-      while (@tgt <= 6) {
-        let bw = findMinWidthForLines(wToks, wTokN, loIn, hiIn, @tgt);
-        pushCand(bw + padSum);
-        tgt <- @tgt + 1
+      for (tgt = 2) {
+        if (tgt <= 6) {
+          let bw = findMinWidthForLines(wToks, wTokN, loIn, hiIn, tgt);
+          pushCand(bw + padSum);
+          continue(tgt + 1)
+        } else { () }
       }
     }
   };
@@ -1571,16 +1658,17 @@ def buildColProfile(
   sortFloatArrayAsc(candBuf, @candN);
   let merged = arrayNew(16, 0.0);
   let mergedN = cell 0;
-  let ci = cell 0;
-  while (@ci < @candN) {
-    let w = arrayGet(candBuf, @ci);
-    if (@mergedN == 0 || w - arrayGet(merged, @mergedN - 1) >= 4.0) {
-      arraySet(merged, @mergedN, w);
-      mergedN <- @mergedN + 1
-    } else if (@ci == @candN - 1 && w > arrayGet(merged, @mergedN - 1)) {
-      arraySet(merged, @mergedN - 1, w)
-    };
-    ci <- @ci + 1
+  for (ci = 0) {
+    if (ci < @candN) {
+      let w = arrayGet(candBuf, ci);
+      if (@mergedN == 0 || w - arrayGet(merged, @mergedN - 1) >= 4.0) {
+        arraySet(merged, @mergedN, w);
+        mergedN <- @mergedN + 1
+      } else if (ci == @candN - 1 && w > arrayGet(merged, @mergedN - 1)) {
+        arraySet(merged, @mergedN - 1, w)
+      };
+      continue(ci + 1)
+    } else { () }
   };
 
   let refBody = maxFloat(bodyP85, bodyP50);
@@ -1593,106 +1681,108 @@ def buildColProfile(
     shadowSave: Nil,
   });
 
-  let bi = cell 0;
-  while (@bi < @mergedN) {
-    let outerW = arrayGet(merged, @bi);
-    let innerW = maxFloat(16.0, outerW - padSum);
-    let hwm = simulateWrap(headToks, headTokN, innerW);
-    let cPen = cell 0.0;
+  for (bi = 0) {
+    if (bi < @mergedN) {
+      let outerW = arrayGet(merged, bi);
+      let innerW = maxFloat(16.0, outerW - padSum);
+      let hwm = simulateWrap(headToks, headTokN, innerW);
+      let cPen = cell 0.0;
 
-    // Header per-column penalty
-    if (hwm.hardBreaks > 0) {
-      cPen <- @cPen + intToFloat(hwm.hardBreaks) * 16.0
-    };
-    if (hwm.lines == 2) {
-      cPen <- @cPen + (if (head.isSingleCode) 14.0 else if (compact) 0.12 else if (head.exactNat > 120.0) 0.35 else 0.90)
-    } else if (hwm.lines == 3) {
-      cPen <- @cPen + (if (head.isSingleCode) 18.0 else if (head.exactNat > 140.0) 3.5 else 10.0)
-    } else if (hwm.lines >= 4) {
-      cPen <- @cPen + 28.0 + intToFloat(hwm.lines - 3) * 12.0
-    };
-    if (hwm.lines >= 2 && hwm.firstLineW > 65.0 && hwm.lastLineW < minFloat(46.0, 0.26 * innerW)) {
-      cPen <- @cPen + 3.0
-    };
-
-    // Prose/Mixed comfort sweet spot & over-wide penalty (calibrated to Rune's perceptual curve)
-    let proseScale = maxFloat(1.0, intToFloat(rCount) / 3.0);
-    match colKind {
-      ColProse -> if (@bodyMax > 180.0) {
-        let sweet = if (@bodyMax > 550.0) 260.0 else if (@bodyMax > 300.0) 200.0 else 155.0;
-        if (innerW < sweet) {
-          let d = (sweet - innerW) / 35.0;
-          cPen <- @cPen + 1.15 * d * d * proseScale
-        } else if (innerW > 520.0) {
-          cPen <- @cPen + 1.6 * ((innerW - 520.0) / 45.0)
-        }
-      },
-      ColMixed -> if (@bodyMax > 180.0) {
-        let sweet = if (@bodyMax > 550.0) 260.0 else if (@bodyMax > 300.0) 200.0 else 155.0;
-        if (innerW < sweet) {
-          let d = (sweet - innerW) / 35.0;
-          cPen <- @cPen + 1.0 * d * d * proseScale
-        } else if (innerW > 520.0) {
-          cPen <- @cPen + 1.4 * ((innerW - 520.0) / 45.0)
-        }
-      },
-      _ -> (),
-    };
-
-    // Body row line counts, penalties & shadowed-row discounts
-    let rl = arrayNew(rCount, 1);
-    let shadows: Cell (List (Int, Float)) = cell Nil;
-    let ri = cell 0;
-    while (@ri < rCount) {
-      let cm = arrayGet(rowCells, @ri);
-      let wm = simulateWrap(arrayGet(rowToksArr, @ri), arrayGet(rowTokNArr, @ri), innerW);
-      arraySet(rl, @ri, wm.lines);
-      if (wm.hardBreaks > 0) {
-        cPen <- @cPen + intToFloat(wm.hardBreaks) * 14.0
+      // Header per-column penalty
+      if (hwm.hardBreaks > 0) {
+        cPen <- @cPen + intToFloat(hwm.hardBreaks) * 16.0
       };
-      if (wm.lines > 1) {
-        let bPen = baseCellWrapPenalty(cm.kind, colIdx, wm.lines, cm.hasParenBreak);
-        let extraLines = intToFloat(wm.lines - 1);
-        let wrapAdd = bPen * extraLines;
-        cPen <- @cPen + wrapAdd;
-        // Shadowed-row free-height refund when another column on row `ri` is already >= 3 lines
-        if (wm.lines == 2) {
-          match cm.kind {
-            CellNumList -> shadows <- Cons((@ri, wrapAdd * 0.60), @shadows),
-            CellLabel -> {
-              let frac = if (cm.hasParenBreak) 0.80 else 0.65;
-              shadows <- Cons((@ri, wrapAdd * frac), @shadows)
-            },
-            _ -> (),
+      if (hwm.lines == 2) {
+        cPen <- @cPen + (if (head.isSingleCode) 14.0 else if (compact) 0.12 else if (head.exactNat > 120.0) 0.35 else 0.90)
+      } else if (hwm.lines == 3) {
+        cPen <- @cPen + (if (head.isSingleCode) 18.0 else if (head.exactNat > 140.0) 3.5 else 10.0)
+      } else if (hwm.lines >= 4) {
+        cPen <- @cPen + 28.0 + intToFloat(hwm.lines - 3) * 12.0
+      };
+      if (hwm.lines >= 2 && hwm.firstLineW > 65.0 && hwm.lastLineW < minFloat(46.0, 0.26 * innerW)) {
+        cPen <- @cPen + 3.0
+      };
+
+      // Prose/Mixed comfort sweet spot & over-wide penalty (calibrated to Rune's perceptual curve)
+      let proseScale = maxFloat(1.0, intToFloat(rCount) / 3.0);
+      match colKind {
+        ColProse -> if (@bodyMax > 180.0) {
+          let sweet = if (@bodyMax > 550.0) 260.0 else if (@bodyMax > 300.0) 200.0 else 155.0;
+          if (innerW < sweet) {
+            let d = (sweet - innerW) / 35.0;
+            cPen <- @cPen + 1.15 * d * d * proseScale
+          } else if (innerW > 520.0) {
+            cPen <- @cPen + 1.6 * ((innerW - 520.0) / 45.0)
           }
-        };
-        // Orphan / ragged-2 / severe cramp penalties
-        if (wm.firstLineW > 65.0 && wm.lastLineW < minFloat(46.0, 0.26 * innerW)) {
-          cPen <- @cPen + 3.2
-        } else if (wm.lines == 2 && wm.firstLineW > 40.0 && wm.lastLineW < 0.22 * wm.firstLineW) {
-          cPen <- @cPen + 1.6
-        };
-        if (wm.lines >= 3 && innerW < 105.0) {
-          cPen <- @cPen + intToFloat(wm.lines - 2) * 4.5
-        }
+        },
+        ColMixed -> if (@bodyMax > 180.0) {
+          let sweet = if (@bodyMax > 550.0) 260.0 else if (@bodyMax > 300.0) 200.0 else 155.0;
+          if (innerW < sweet) {
+            let d = (sweet - innerW) / 35.0;
+            cPen <- @cPen + 1.0 * d * d * proseScale
+          } else if (innerW > 520.0) {
+            cPen <- @cPen + 1.4 * ((innerW - 520.0) / 45.0)
+          }
+        },
+        _ -> (),
       };
-      ri <- @ri + 1
-    };
 
-    // Dead-air penalty (long header inflating empty column, or single outlier stretching column)
-    let dHead = maxFloat(0.0, innerW - maxFloat(@bodyMax, refBody) - 28.0) / 110.0 * 0.9;
-    let dOutlier = if (rCount >= 4) maxFloat(0.0, minFloat(innerW, @bodyMax) - refBody - 72.0) / 280.0 * 0.45 else 0.0;
-    let dPen = dHead + dOutlier;
+      // Body row line counts, penalties & shadowed-row discounts
+      let rl = arrayNew(rCount, 1);
+      let shadows: Cell (List (Int, Float)) = cell Nil;
+      for (ri = 0) {
+        if (ri < rCount) {
+          let cm = arrayGet(rowCells, ri);
+          let wm = simulateWrap(arrayGet(rowToksArr, ri), arrayGet(rowTokNArr, ri), innerW);
+          arraySet(rl, ri, wm.lines);
+          if (wm.hardBreaks > 0) {
+            cPen <- @cPen + intToFloat(wm.hardBreaks) * 14.0
+          };
+          if (wm.lines > 1) {
+            let bPen = baseCellWrapPenalty(cm.kind, colIdx, wm.lines, cm.hasParenBreak);
+            let extraLines = intToFloat(wm.lines - 1);
+            let wrapAdd = bPen * extraLines;
+            cPen <- @cPen + wrapAdd;
+            // Shadowed-row free-height refund when another column on row `ri` is already >= 3 lines
+            if (wm.lines == 2) {
+              match cm.kind {
+                CellNumList -> shadows <- Cons((ri, wrapAdd * 0.60), @shadows),
+                CellLabel -> {
+                  let frac = if (cm.hasParenBreak) 0.80 else 0.65;
+                  shadows <- Cons((ri, wrapAdd * frac), @shadows)
+                },
+                _ -> (),
+              }
+            };
+            // Orphan / ragged-2 / severe cramp penalties
+            if (wm.firstLineW > 65.0 && wm.lastLineW < minFloat(46.0, 0.26 * innerW)) {
+              cPen <- @cPen + 3.2
+            } else if (wm.lines == 2 && wm.firstLineW > 40.0 && wm.lastLineW < 0.22 * wm.firstLineW) {
+              cPen <- @cPen + 1.6
+            };
+            if (wm.lines >= 3 && innerW < 105.0) {
+              cPen <- @cPen + intToFloat(wm.lines - 2) * 4.5
+            }
+          };
+          continue(ri + 1)
+        } else { () }
+      };
 
-    arraySet(bps, @bi, ColBreakpoint {
-      outer: outerW,
-      headLines: hwm.lines,
-      rowLines: rl,
-      cellPen: @cPen,
-      deadPen: dPen,
-      shadowSave: @shadows,
-    });
-    bi <- @bi + 1
+      // Dead-air penalty (long header inflating empty column, or single outlier stretching column)
+      let dHead = maxFloat(0.0, innerW - maxFloat(@bodyMax, refBody) - 28.0) / 110.0 * 0.9;
+      let dOutlier = if (rCount >= 4) maxFloat(0.0, minFloat(innerW, @bodyMax) - refBody - 72.0) / 280.0 * 0.45 else 0.0;
+      let dPen = dHead + dOutlier;
+
+      arraySet(bps, bi, ColBreakpoint {
+        outer: outerW,
+        headLines: hwm.lines,
+        rowLines: rl,
+        cellPen: @cPen,
+        deadPen: dPen,
+        shadowSave: @shadows,
+      });
+      continue(bi + 1)
+    } else { () }
   };
 
   ColProfile {
@@ -1720,14 +1810,15 @@ def evalProfileCost(prof: TableProfile, idx: MutArray Int, compact: Bool): (Floa
   let headMax = cell 1;
   let cellPen = cell 0.0;
   let deadPen = cell 0.0;
-  let j = cell 0;
-  while (@j < n) {
-    let col = arrayGet(prof.cols, @j);
-    let bp = arrayGet(col.bps, arrayGet(idx, @j));
-    if (bp.headLines > @headMax) { headMax <- bp.headLines };
-    cellPen <- @cellPen + bp.cellPen;
-    deadPen <- @deadPen + bp.deadPen;
-    j <- @j + 1
+  for (j = 0) {
+    if (j < n) {
+      let col = arrayGet(prof.cols, j);
+      let bp = arrayGet(col.bps, arrayGet(idx, j));
+      if (bp.headLines > @headMax) { headMax <- bp.headLines };
+      cellPen <- @cellPen + bp.cellPen;
+      deadPen <- @deadPen + bp.deadPen
+      continue(j + 1)
+    } else { () }
   };
 
   let rowMaxArr = arrayNew(rCount, 1);
@@ -1736,58 +1827,64 @@ def evalProfileCost(prof: TableProfile, idx: MutArray Int, compact: Bool): (Floa
   let maxRowLines = cell 1;
   let voidScale = if (n >= 5) 1.0 + intToFloat(n - 4) * 0.22 else 1.0;
 
-  let r = cell 0;
-  while (@r < rCount) {
-    let mx = cell 1;
-    let mx2 = cell 1;
-    let c = cell 0;
-    while (@c < n) {
-      let col = arrayGet(prof.cols, @c);
-      let bp = arrayGet(col.bps, arrayGet(idx, @c));
-      let l = arrayGet(bp.rowLines, @r);
-      if (l >= @mx) {
-        mx2 <- @mx;
-        mx <- l
-      } else if (l > @mx2) {
-        mx2 <- l
+  for (r = 0) {
+    if (r < rCount) {
+      let mx = cell 1;
+      let mx2 = cell 1;
+      for (c = 0) {
+        if (c < n) {
+          let col = arrayGet(prof.cols, c);
+          let bp = arrayGet(col.bps, arrayGet(idx, c));
+          let l = arrayGet(bp.rowLines, r);
+          if (l >= @mx) {
+            mx2 <- @mx;
+            mx <- l
+          } else if (l > @mx2) {
+            mx2 <- l
+          };
+          continue(c + 1)
+        } else { () }
       };
-      c <- @c + 1
-    };
-    arraySet(rowMaxArr, @r, @mx);
-    totalLines <- @totalLines + @mx;
-    if (@mx > @maxRowLines) { maxRowLines <- @mx };
-    let mxf = intToFloat(@mx);
-    let rc = cell (if (@mx <= 3) {
-      mxf - 1.0
-    } else {
-      let over5 = maxFloat(0.0, mxf - 5.0);
-      2.0 + (mxf - 3.0) * 1.35 + (if (over5 > 0.0) pow(over5, 1.55) * 0.95 else 0.0)
-    });
-    if (n >= 5 && @mx >= 4 && @mx > @mx2 + 1) {
-      rc <- @rc + intToFloat(@mx - @mx2 - 1) * 0.85 * voidScale
-    };
-    rowCost <- @rowCost + @rc;
-    r <- @r + 1
+      arraySet(rowMaxArr, r, @mx);
+      totalLines <- @totalLines + @mx;
+      if (@mx > @maxRowLines) { maxRowLines <- @mx };
+      let mxf = intToFloat(@mx);
+      let rc = cell (if (@mx <= 3) {
+        mxf - 1.0
+      } else {
+        let over5 = maxFloat(0.0, mxf - 5.0);
+        2.0 + (mxf - 3.0) * 1.35 + (if (over5 > 0.0) pow(over5, 1.55) * 0.95 else 0.0)
+      });
+      if (n >= 5 && @mx >= 4 && @mx > @mx2 + 1) {
+        rc <- @rc + intToFloat(@mx - @mx2 - 1) * 0.85 * voidScale
+      };
+      rowCost <- @rowCost + @rc
+      continue(r + 1)
+    } else { () }
   };
 
   // Apply shadowed-row free-height refunds
-  let cj = cell 0;
-  while (@cj < n) {
-    let col = arrayGet(prof.cols, @cj);
-    let bp = arrayGet(col.bps, arrayGet(idx, @cj));
-    let sc = cell bp.shadowSave;
-    while (match @sc { Nil -> false, _ -> true }) {
-      match @sc {
-        Cons((rowIdx, save), rest) -> {
-          sc <- rest;
-          if (rowIdx >= 0 && rowIdx < rCount && arrayGet(rowMaxArr, rowIdx) >= 3) {
-            cellPen <- @cellPen - save
+  for (cj = 0) {
+    if (cj < n) {
+      let col = arrayGet(prof.cols, cj);
+      let bp = arrayGet(col.bps, arrayGet(idx, cj));
+      let sc = cell bp.shadowSave;
+      for () {
+        if (match @sc { Nil -> false, _ -> true }) {
+          match @sc {
+            Cons((rowIdx, save), rest) -> {
+              sc <- rest;
+              if (rowIdx >= 0 && rowIdx < rCount && arrayGet(rowMaxArr, rowIdx) >= 3) {
+                cellPen <- @cellPen - save
+              }
+            },
+            Nil -> (),
           }
-        },
-        Nil -> (),
-      }
-    };
-    cj <- @cj + 1
+          continue()
+        } else { () }
+      };
+      continue(cj + 1)
+    } else { () }
   };
 
   let extraHead = if (@headMax <= 1) 0.0
@@ -1801,11 +1898,12 @@ def solveProfileAtWidth(prof: TableProfile, availW: Float, compact: Bool): (MutA
   let n = prof.colCount;
   let idx = arrayNew(n, 0);
   let sumW = cell 0.0;
-  let j0 = cell 0;
-  while (@j0 < n) {
-    let col = arrayGet(prof.cols, @j0);
-    sumW <- @sumW + (arrayGet(col.bps, 0)).outer;
-    j0 <- @j0 + 1
+  for (j0 = 0) {
+    if (j0 < n) {
+      let col = arrayGet(prof.cols, j0);
+      sumW <- @sumW + (arrayGet(col.bps, 0)).outer
+      continue(j0 + 1)
+    } else { () }
   };
   let (c0, l0, mr0) = evalProfileCost(prof, idx, compact);
   let curCost = cell c0;
@@ -1816,137 +1914,153 @@ def solveProfileAtWidth(prof: TableProfile, availW: Float, compact: Bool): (MutA
     // Stage 1: Steepest-descent greedy (`max (-ΔC) / max(1, Δw)`)
     let step = cell 0;
     let cont = cell true;
-    while (@step < 64 && @cont) {
-      let bestJ = cell (-1);
-      let bestK = cell 0;
-      let bestCost = cell @curCost;
-      let bestLines = cell @curLines;
-      let bestMaxRow = cell @curMaxRow;
-      let bestRatio = cell 0.0004;
+    for () {
+      if (@step < 64 && @cont) {
+        let bestJ = cell (-1);
+        let bestK = cell 0;
+        let bestCost = cell @curCost;
+        let bestLines = cell @curLines;
+        let bestMaxRow = cell @curMaxRow;
+        let bestRatio = cell 0.0004;
 
-      let j = cell 0;
-      while (@j < n) {
-        let col = arrayGet(prof.cols, @j);
-        let curK = arrayGet(idx, @j);
-        let curW = (arrayGet(col.bps, curK)).outer;
-        let bpLen = arrayLen(col.bps);
-        let k = cell (curK + 1);
-        let kStop = cell false;
-        while (@k < bpLen && !(@kStop)) {
-          let dw = (arrayGet(col.bps, @k)).outer - curW;
-          if (@sumW + dw > availW + 0.5) {
-            kStop <- true
-          } else {
-            arraySet(idx, @j, @k);
-            let (nc, nl, nmr) = evalProfileCost(prof, idx, compact);
-            let gain = @curCost - nc;
-            if (gain > 0.0) {
-              let ratio = gain / maxFloat(1.0, dw);
-              if (ratio > @bestRatio) {
-                bestRatio <- ratio;
-                bestJ <- @j;
-                bestK <- @k;
-                bestCost <- nc;
-                bestLines <- nl;
-                bestMaxRow <- nmr
-              }
+        for (j = 0) {
+          if (j < n) {
+            let col = arrayGet(prof.cols, j);
+            let curK = arrayGet(idx, j);
+            let curW = (arrayGet(col.bps, curK)).outer;
+            let bpLen = arrayLen(col.bps);
+            let k = cell (curK + 1);
+            let kStop = cell false;
+            for () {
+              if (@k < bpLen && !(@kStop)) {
+                let dw = (arrayGet(col.bps, @k)).outer - curW;
+                if (@sumW + dw > availW + 0.5) {
+                  kStop <- true
+                } else {
+                  arraySet(idx, j, @k);
+                  let (nc, nl, nmr) = evalProfileCost(prof, idx, compact);
+                  let gain = @curCost - nc;
+                  if (gain > 0.0) {
+                    let ratio = gain / maxFloat(1.0, dw);
+                    if (ratio > @bestRatio) {
+                      bestRatio <- ratio;
+                      bestJ <- j;
+                      bestK <- @k;
+                      bestCost <- nc;
+                      bestLines <- nl;
+                      bestMaxRow <- nmr
+                    }
+                  };
+                  k <- @k + 1
+                }
+                continue()
+              } else { () }
             };
-            k <- @k + 1
-          }
+            arraySet(idx, j, curK);
+            continue(j + 1)
+          } else { () }
         };
-        arraySet(idx, @j, curK);
-        j <- @j + 1
-      };
 
-      if (@bestJ < 0) {
-        cont <- false
-      } else {
-        let col = arrayGet(prof.cols, @bestJ);
-        let oldK = arrayGet(idx, @bestJ);
-        sumW <- @sumW + (arrayGet(col.bps, @bestK)).outer - (arrayGet(col.bps, oldK)).outer;
-        arraySet(idx, @bestJ, @bestK);
-        curCost <- @bestCost;
-        curLines <- @bestLines;
-        curMaxRow <- @bestMaxRow;
-        step <- @step + 1
-      }
+        if (@bestJ < 0) {
+          cont <- false
+        } else {
+          let col = arrayGet(prof.cols, @bestJ);
+          let oldK = arrayGet(idx, @bestJ);
+          sumW <- @sumW + (arrayGet(col.bps, @bestK)).outer - (arrayGet(col.bps, oldK)).outer;
+          arraySet(idx, @bestJ, @bestK);
+          curCost <- @bestCost;
+          curLines <- @bestLines;
+          curMaxRow <- @bestMaxRow;
+          step <- @step + 1
+        }
+        continue()
+      } else { () }
     };
 
     // Stage 2: Lightweight 1-opt swap polish (n <= 14, up to 4 rounds)
     if (n <= 14) {
       let round = cell 0;
       let improved = cell true;
-      while (@round < 4 && @improved) {
-        improved <- false;
-        let bestA = cell (-1);
-        let bestNewA = cell 0;
-        let bestB = cell (-1);
-        let bestNewB = cell 0;
-        let bestNextSum = cell @sumW;
-        let bestCost = cell (@curCost - 0.02);
-        let bestLines = cell @curLines;
-        let bestMaxRow = cell @curMaxRow;
+      for () {
+        if (@round < 4 && @improved) {
+          improved <- false;
+          let bestA = cell (-1);
+          let bestNewA = cell 0;
+          let bestB = cell (-1);
+          let bestNewB = cell 0;
+          let bestNextSum = cell @sumW;
+          let bestCost = cell (@curCost - 0.02);
+          let bestLines = cell @curLines;
+          let bestMaxRow = cell @curMaxRow;
 
-        let a = cell 0;
-        while (@a < n) {
-          let oldA = arrayGet(idx, @a);
-          if (oldA > 0) {
-            let colA = arrayGet(prof.cols, @a);
-            let minA = if (oldA >= 2) oldA - 2 else 0;
-            let newA = cell (oldA - 1);
-            while (@newA >= minA) {
-              let freed = (arrayGet(colA.bps, oldA)).outer - (arrayGet(colA.bps, @newA)).outer;
-              arraySet(idx, @a, @newA);
-              let b = cell 0;
-              while (@b < n) {
-                if (@b != @a) {
-                  let oldB = arrayGet(idx, @b);
-                  let colB = arrayGet(prof.cols, @b);
-                  let bLen = arrayLen(colB.bps);
-                  let kb = cell (oldB + 1);
-                  let bStop = cell false;
-                  while (@kb < bLen && !(@bStop)) {
-                    let need = (arrayGet(colB.bps, @kb)).outer - (arrayGet(colB.bps, oldB)).outer;
-                    let nextSum = @sumW - freed + need;
-                    if (nextSum > availW + 0.5) {
-                      bStop <- true
-                    } else {
-                      arraySet(idx, @b, @kb);
-                      let (nc, nl, nmr) = evalProfileCost(prof, idx, compact);
-                      if (nc < @bestCost - 0.001) {
-                        bestA <- @a;
-                        bestNewA <- @newA;
-                        bestB <- @b;
-                        bestNewB <- @kb;
-                        bestNextSum <- nextSum;
-                        bestCost <- nc;
-                        bestLines <- nl;
-                        bestMaxRow <- nmr
-                      };
-                      kb <- @kb + 1
-                    }
-                  };
-                  arraySet(idx, @b, oldB)
+          for (a = 0) {
+            if (a < n) {
+              let oldA = arrayGet(idx, a);
+              if (oldA > 0) {
+                let colA = arrayGet(prof.cols, a);
+                let minA = if (oldA >= 2) oldA - 2 else 0;
+                for (newA = (oldA - 1)) {
+                  if (newA >= minA) {
+                    let freed = (arrayGet(colA.bps, oldA)).outer - (arrayGet(colA.bps, newA)).outer;
+                    arraySet(idx, a, newA);
+                    for (b = 0) {
+                      if (b < n) {
+                        if (b != a) {
+                          let oldB = arrayGet(idx, b);
+                          let colB = arrayGet(prof.cols, b);
+                          let bLen = arrayLen(colB.bps);
+                          let kb = cell (oldB + 1);
+                          let bStop = cell false;
+                          for () {
+                            if (@kb < bLen && !(@bStop)) {
+                              let need = (arrayGet(colB.bps, @kb)).outer - (arrayGet(colB.bps, oldB)).outer;
+                              let nextSum = @sumW - freed + need;
+                              if (nextSum > availW + 0.5) {
+                                bStop <- true
+                              } else {
+                                arraySet(idx, b, @kb);
+                                let (nc, nl, nmr) = evalProfileCost(prof, idx, compact);
+                                if (nc < @bestCost - 0.001) {
+                                  bestA <- a;
+                                  bestNewA <- newA;
+                                  bestB <- b;
+                                  bestNewB <- @kb;
+                                  bestNextSum <- nextSum;
+                                  bestCost <- nc;
+                                  bestLines <- nl;
+                                  bestMaxRow <- nmr
+                                };
+                                kb <- @kb + 1
+                              }
+                              continue()
+                            } else { () }
+                          };
+                          arraySet(idx, b, oldB)
+                        };
+                        continue(b + 1)
+                      } else { () }
+                    };
+                    continue(newA - 1)
+                  } else { () }
                 };
-                b <- @b + 1
+                arraySet(idx, a, oldA)
               };
-              newA <- @newA - 1
-            };
-            arraySet(idx, @a, oldA)
+              continue(a + 1)
+            } else { () }
           };
-          a <- @a + 1
-        };
 
-        if (@bestA >= 0 && @bestB >= 0) {
-          arraySet(idx, @bestA, @bestNewA);
-          arraySet(idx, @bestB, @bestNewB);
-          sumW <- @bestNextSum;
-          curCost <- @bestCost;
-          curLines <- @bestLines;
-          curMaxRow <- @bestMaxRow;
-          improved <- true;
-          round <- @round + 1
-        }
+          if (@bestA >= 0 && @bestB >= 0) {
+            arraySet(idx, @bestA, @bestNewA);
+            arraySet(idx, @bestB, @bestNewB);
+            sumW <- @bestNextSum;
+            curCost <- @bestCost;
+            curLines <- @bestLines;
+            curMaxRow <- @bestMaxRow;
+            improved <- true;
+            round <- @round + 1
+          }
+          continue()
+        } else { () }
       }
     }
   };
@@ -1967,49 +2081,63 @@ pub def equalizeTableSiblings(ws: MutArray Float, colKinds: MutArray ColKind, av
   if (n >= 2) {
     let total = cell 0.0;
     let t0 = cell 0;
-    while (@t0 < n) {
-      total <- @total + arrayGet(ws, @t0);
-      t0 <- @t0 + 1
+    for () {
+      if (@t0 < n) {
+        total <- @total + arrayGet(ws, @t0);
+        t0 <- @t0 + 1
+        continue()
+      } else { () }
     };
     let i = cell 0;
-    while (@i < n) {
-      if (@i < arrayLen(colKinds) && isSiblingEqualizable(arrayGet(colKinds, @i))) {
-        let start = @i;
-        let end = cell (@i + 1);
-        while (@end < n && @end < arrayLen(colKinds) && isSiblingEqualizable(arrayGet(colKinds, @end))) {
-          end <- @end + 1
-        };
-        if (@end - start >= 2) {
-          let mn = cell (arrayGet(ws, start));
-          let mx = cell (arrayGet(ws, start));
-          let k = cell (start + 1);
-          while (@k < @end) {
-            let w = arrayGet(ws, @k);
-            if (w < @mn) { mn <- w };
-            if (w > @mx) { mx <- w };
-            k <- @k + 1
+    for () {
+      if (@i < n) {
+        if (@i < arrayLen(colKinds) && isSiblingEqualizable(arrayGet(colKinds, @i))) {
+          let start = @i;
+          let end = cell (@i + 1);
+          for () {
+            if (@end < n && @end < arrayLen(colKinds) && isSiblingEqualizable(arrayGet(colKinds, @end))) {
+              end <- @end + 1
+              continue()
+            } else { () }
           };
-          if (@mn > 0.0 && @mx <= @mn * 1.18 && @mx > @mn + 0.5) {
-            let need = cell 0.0;
-            let k2 = cell start;
-            while (@k2 < @end) {
-              need <- @need + (@mx - arrayGet(ws, @k2));
-              k2 <- @k2 + 1
+          if (@end - start >= 2) {
+            let mn = cell (arrayGet(ws, start));
+            let mx = cell (arrayGet(ws, start));
+            for (k = (start + 1)) {
+              if (k < @end) {
+                let w = arrayGet(ws, k);
+                if (w < @mn) { mn <- w };
+                if (w > @mx) { mx <- w };
+                continue(k + 1)
+              } else { () }
             };
-            if (@total + @need <= availW + 0.5) {
-              let k3 = cell start;
-              while (@k3 < @end) {
-                arraySet(ws, @k3, @mx);
-                k3 <- @k3 + 1
+            if (@mn > 0.0 && @mx <= @mn * 1.18 && @mx > @mn + 0.5) {
+              let need = cell 0.0;
+              let k2 = cell start;
+              for () {
+                if (@k2 < @end) {
+                  need <- @need + (@mx - arrayGet(ws, @k2));
+                  k2 <- @k2 + 1
+                  continue()
+                } else { () }
               };
-              total <- @total + @need
+              if (@total + @need <= availW + 0.5) {
+                for (k3 = start) {
+                  if (k3 < @end) {
+                    arraySet(ws, k3, @mx);
+                    continue(k3 + 1)
+                  } else { () }
+                };
+                total <- @total + @need
+              }
             }
-          }
-        };
-        i <- @end
-      } else {
-        i <- @i + 1
-      }
+          };
+          i <- @end
+        } else {
+          i <- @i + 1
+        }
+        continue()
+      } else { () }
     }
   }
 }
@@ -2025,29 +2153,35 @@ def fillTableSlack(
   let n = arrayLen(ws);
   let sum = cell 0.0;
   let i0 = cell 0;
-  while (@i0 < n) { sum <- @sum + arrayGet(ws, @i0); i0 <- @i0 + 1 };
+  for () {
+    if (@i0 < n) {
+      sum <- @sum + arrayGet(ws, @i0); i0 <- @i0 + 1
+      continue()
+    } else { () }
+  };
   let rem = cell (availW - @sum);
 
   if (@rem > 1.0) {
     // 1. Finish near-1-line Label/NumList/Code columns first if full body fits in slack
-    let c1 = cell 0;
-    while (@c1 < n && @rem > 1.0) {
-      let col = arrayGet(prof.cols, @c1);
-      let prio = match col.kind {
-        ColLabel -> true,
-        ColNumList -> true,
-        ColCode -> true,
-        _ -> false,
-      };
-      if (prio) {
-        let target = maxFloat(arrayGet(ws, @c1), col.bodyMax + arrayGet(padL, @c1) + arrayGet(padR, @c1) + 2.0);
-        let need = target - arrayGet(ws, @c1);
-        if (need > 1.0 && need <= @rem + 0.01) {
-          arraySet(ws, @c1, target);
-          rem <- @rem - need
-        }
-      };
-      c1 <- @c1 + 1
+    for (c1 = 0) {
+      if (c1 < n && @rem > 1.0) {
+        let col = arrayGet(prof.cols, c1);
+        let prio = match col.kind {
+          ColLabel -> true,
+          ColNumList -> true,
+          ColCode -> true,
+          _ -> false,
+        };
+        if (prio) {
+          let target = maxFloat(arrayGet(ws, c1), col.bodyMax + arrayGet(padL, c1) + arrayGet(padR, c1) + 2.0);
+          let need = target - arrayGet(ws, c1);
+          if (need > 1.0 && need <= @rem + 0.01) {
+            arraySet(ws, c1, target);
+            rem <- @rem - need
+          }
+        };
+        continue(c1 + 1)
+      } else { () }
     };
 
     // 2. Weighted distribution across still-wrapping columns (Prose 2.4x, Mixed 1.6x)
@@ -2055,38 +2189,40 @@ def fillTableSlack(
       let wtSum = cell 0.0;
       let wts = arrayNew(n, 0.0);
       let caps = arrayNew(n, 0.0);
-      let c2 = cell 0;
-      while (@c2 < n) {
-        let col = arrayGet(prof.cols, @c2);
-        let rawCap = maxFloat(col.bodyMax, col.headNat) + arrayGet(padL, @c2) + arrayGet(padR, @c2) + 2.0;
-        let cap = maxFloat(arrayGet(ws, @c2), minFloat(col.hi, rawCap));
-        let need = maxFloat(0.0, cap - arrayGet(ws, @c2));
-        arraySet(caps, @c2, cap);
-        if (need > 1.0) {
-          let mult = match col.kind {
-            ColProse -> 2.4,
-            ColMixed -> 1.6,
-            _ -> 1.0,
+      for (c2 = 0) {
+        if (c2 < n) {
+          let col = arrayGet(prof.cols, c2);
+          let rawCap = maxFloat(col.bodyMax, col.headNat) + arrayGet(padL, c2) + arrayGet(padR, c2) + 2.0;
+          let cap = maxFloat(arrayGet(ws, c2), minFloat(col.hi, rawCap));
+          let need = maxFloat(0.0, cap - arrayGet(ws, c2));
+          arraySet(caps, c2, cap);
+          if (need > 1.0) {
+            let mult = match col.kind {
+              ColProse -> 2.4,
+              ColMixed -> 1.6,
+              _ -> 1.0,
+            };
+            let wt = mult * sqrt(need);
+            arraySet(wts, c2, wt);
+            wtSum <- @wtSum + wt
           };
-          let wt = mult * sqrt(need);
-          arraySet(wts, @c2, wt);
-          wtSum <- @wtSum + wt
-        };
-        c2 <- @c2 + 1
+          continue(c2 + 1)
+        } else { () }
       };
       if (@wtSum > 0.0) {
         let given = cell 0.0;
-        let c3 = cell 0;
-        while (@c3 < n) {
-          let wt = arrayGet(wts, @c3);
-          if (wt > 0.0) {
-            let add = minFloat(arrayGet(caps, @c3) - arrayGet(ws, @c3), @rem * (wt / @wtSum));
-            if (add > 0.0) {
-              arraySet(ws, @c3, arrayGet(ws, @c3) + add);
-              given <- @given + add
-            }
-          };
-          c3 <- @c3 + 1
+        for (c3 = 0) {
+          if (c3 < n) {
+            let wt = arrayGet(wts, c3);
+            if (wt > 0.0) {
+              let add = minFloat(arrayGet(caps, c3) - arrayGet(ws, c3), @rem * (wt / @wtSum));
+              if (add > 0.0) {
+                arraySet(ws, c3, arrayGet(ws, c3) + add);
+                given <- @given + add
+              }
+            };
+            continue(c3 + 1)
+          } else { () }
         };
         rem <- @rem - @given
       }
@@ -2097,10 +2233,11 @@ def fillTableSlack(
     let got = availW - @rem;
     if (got > 0.0) {
       let k = availW / got;
-      let c4 = cell 0;
-      while (@c4 < n) {
-        arraySet(ws, @c4, arrayGet(ws, @c4) * k);
-        c4 <- @c4 + 1
+      for (c4 = 0) {
+        if (c4 < n) {
+          arraySet(ws, c4, arrayGet(ws, c4) * k);
+          continue(c4 + 1)
+        } else { () }
       }
     }
   }
@@ -2117,29 +2254,30 @@ def fastComfortableScrollWidths(
 ): MutArray Float = {
   let n = arrayLen(colKinds);
   let ws = arrayNew(n, 44.0);
-  let j = cell 0;
-  while (@j < n) {
-    let bmax = arrayGet(bodyMaxArr, @j);
-    let h = (arrayGet(headMetrics, @j)).exactNat;
-    let inner = match arrayGet(colKinds, @j) {
-      ColProse -> {
-        let want = if (arrayGet(bodyP85Arr, @j) > 260.0) 340.0 else 240.0;
-        minFloat(maxFloat(bmax, h) + 3.0, want)
-      },
-      ColMixed -> {
-        let want = if (arrayGet(bodyP85Arr, @j) > 260.0) 340.0 else 240.0;
-        minFloat(maxFloat(bmax, h) + 3.0, want)
-      },
-      ColCode -> {
-        let want = if (arrayGet(bodyP85Arr, @j) > 260.0) 340.0 else 240.0;
-        minFloat(maxFloat(bmax, h) + 3.0, want)
-      },
-      ColNumList -> minFloat(maxFloat(bmax, minFloat(h, 180.0)) + 3.0, 210.0),
-      _ -> minFloat(maxFloat(bmax, h) + 3.0, 180.0),
-    };
-    let outer = ceil(maxFloat(22.0, inner) + arrayGet(padL, @j) + arrayGet(padR, @j));
-    arraySet(ws, @j, maxFloat(minColFloor, outer));
-    j <- @j + 1
+  for (j = 0) {
+    if (j < n) {
+      let bmax = arrayGet(bodyMaxArr, j);
+      let h = (arrayGet(headMetrics, j)).exactNat;
+      let inner = match arrayGet(colKinds, j) {
+        ColProse -> {
+          let want = if (arrayGet(bodyP85Arr, j) > 260.0) 340.0 else 240.0;
+          minFloat(maxFloat(bmax, h) + 3.0, want)
+        },
+        ColMixed -> {
+          let want = if (arrayGet(bodyP85Arr, j) > 260.0) 340.0 else 240.0;
+          minFloat(maxFloat(bmax, h) + 3.0, want)
+        },
+        ColCode -> {
+          let want = if (arrayGet(bodyP85Arr, j) > 260.0) 340.0 else 240.0;
+          minFloat(maxFloat(bmax, h) + 3.0, want)
+        },
+        ColNumList -> minFloat(maxFloat(bmax, minFloat(h, 180.0)) + 3.0, 210.0),
+        _ -> minFloat(maxFloat(bmax, h) + 3.0, 180.0),
+      };
+      let outer = ceil(maxFloat(22.0, inner) + arrayGet(padL, j) + arrayGet(padR, j));
+      arraySet(ws, j, maxFloat(minColFloor, outer));
+      continue(j + 1)
+    } else { () }
   };
   ws
 }
@@ -2148,7 +2286,12 @@ def sumFloatArray(xs: MutArray Float): Float = {
   let n = arrayLen(xs);
   let s = cell 0.0;
   let i = cell 0;
-  while (@i < n) { s <- @s + arrayGet(xs, @i); i <- @i + 1 };
+  for () {
+    if (@i < n) {
+      s <- @s + arrayGet(xs, @i); i <- @i + 1
+      continue()
+    } else { () }
+  };
   @s
 }
 
@@ -2199,54 +2342,57 @@ pub def solveOptimalTableLayout(
   let proseCols = cell 0;
   let numCols = cell 0;
 
-  let c = cell 0;
-  while (@c < colCount) {
-    let uKinds = arrayNew(rCount, CellEmpty);
-    let uCount = cell 0;
-    let naCnt = cell 0;
-    let uWidths = arrayNew(rCount, 0.0);
-    let uWCount = cell 0;
-    let bMax = cell 0.0;
+  for (c = 0) {
+    if (c < colCount) {
+      let uKinds = arrayNew(rCount, CellEmpty);
+      let uCount = cell 0;
+      let naCnt = cell 0;
+      let uWidths = arrayNew(rCount, 0.0);
+      let uWCount = cell 0;
+      let bMax = cell 0.0;
 
-    let r = cell 0;
-    while (@r < rCount) {
-      let rowArr = arrayGet(rowMetrics, @r);
-      if (@c < arrayLen(rowArr)) {
-        let cm = arrayGet(rowArr, @c);
-        if (cm.exactNat > @bMax) { bMax <- cm.exactNat };
-        if (@r < arrayLen(isUniform) && arrayGet(isUniform, @r)) {
-          arraySet(uKinds, @uCount, cm.kind);
-          uCount <- @uCount + 1;
-          if (cm.isNa) { naCnt <- @naCnt + 1 };
-          if (cm.kind != CellEmpty) {
-            arraySet(uWidths, @uWCount, cm.exactNat);
-            uWCount <- @uWCount + 1
-          }
-        }
+      for (r = 0) {
+        if (r < rCount) {
+          let rowArr = arrayGet(rowMetrics, r);
+          if (c < arrayLen(rowArr)) {
+            let cm = arrayGet(rowArr, c);
+            if (cm.exactNat > @bMax) { bMax <- cm.exactNat };
+            if (r < arrayLen(isUniform) && arrayGet(isUniform, r)) {
+              arraySet(uKinds, @uCount, cm.kind);
+              uCount <- @uCount + 1;
+              if (cm.isNa) { naCnt <- @naCnt + 1 };
+              if (cm.kind != CellEmpty) {
+                arraySet(uWidths, @uWCount, cm.exactNat);
+                uWCount <- @uWCount + 1
+              }
+            }
+          };
+          continue(r + 1)
+        } else { () }
       };
-      r <- @r + 1
-    };
-    let trimmedKinds = arrayNew(@uCount, CellEmpty);
-    let tk = cell 0;
-    while (@tk < @uCount) {
-      arraySet(trimmedKinds, @tk, arrayGet(uKinds, @tk));
-      tk <- @tk + 1
-    };
-    let cls = classifyTableColumn(trimmedKinds, @naCnt);
-    arraySet(colKinds, @c, cls.kind);
-    arraySet(bodyMaxArr, @c, @bMax);
-    sortFloatArrayAsc(uWidths, @uWCount);
-    arraySet(bodyP85Arr, @c, quantileSorted(uWidths, @uWCount, 0.85));
-    match cls.kind {
-      ColProse -> proseCols <- @proseCols + 1,
-      ColMixed -> proseCols <- @proseCols + 1,
-      ColNum -> numCols <- @numCols + 1,
-      ColNumList -> numCols <- @numCols + 1,
-      ColStatus -> numCols <- @numCols + 1,
-      ColId -> numCols <- @numCols + 1,
-      _ -> (),
-    };
-    c <- @c + 1
+      let trimmedKinds = arrayNew(@uCount, CellEmpty);
+      for (tk = 0) {
+        if (tk < @uCount) {
+          arraySet(trimmedKinds, tk, arrayGet(uKinds, tk));
+          continue(tk + 1)
+        } else { () }
+      };
+      let cls = classifyTableColumn(trimmedKinds, @naCnt);
+      arraySet(colKinds, c, cls.kind);
+      arraySet(bodyMaxArr, c, @bMax);
+      sortFloatArrayAsc(uWidths, @uWCount);
+      arraySet(bodyP85Arr, c, quantileSorted(uWidths, @uWCount, 0.85));
+      match cls.kind {
+        ColProse -> proseCols <- @proseCols + 1,
+        ColMixed -> proseCols <- @proseCols + 1,
+        ColNum -> numCols <- @numCols + 1,
+        ColNumList -> numCols <- @numCols + 1,
+        ColStatus -> numCols <- @numCols + 1,
+        ColId -> numCols <- @numCols + 1,
+        _ -> (),
+      };
+      continue(c + 1)
+    } else { () }
   };
 
   // 2. Effective alignments & optical seam padding
@@ -2268,16 +2414,17 @@ pub def solveOptimalTableLayout(
   // 3. Natural unwrapped widths check (Rule A fast path)
   let natWs = arrayNew(colCount, minColFloor);
   let hasAbsurdHead = cell false;
-  let cj = cell 0;
-  while (@cj < colCount) {
-    let hNat = (arrayGet(headMetrics, @cj)).exactNat;
-    let bMax = arrayGet(bodyMaxArr, @cj);
-    if (hNat > 220.0 && hNat > maxFloat(bMax, 20.0) * 2.5) {
-      hasAbsurdHead <- true
-    };
-    let w = ceil(maxFloat(hNat, bMax) + arrayGet(basePadL, @cj) + arrayGet(basePadR, @cj) + 2.0);
-    arraySet(natWs, @cj, maxFloat(minColFloor, w));
-    cj <- @cj + 1
+  for (cj = 0) {
+    if (cj < colCount) {
+      let hNat = (arrayGet(headMetrics, cj)).exactNat;
+      let bMax = arrayGet(bodyMaxArr, cj);
+      if (hNat > 220.0 && hNat > maxFloat(bMax, 20.0) * 2.5) {
+        hasAbsurdHead <- true
+      };
+      let w = ceil(maxFloat(hNat, bMax) + arrayGet(basePadL, cj) + arrayGet(basePadR, cj) + 2.0);
+      arraySet(natWs, cj, maxFloat(minColFloor, w));
+      continue(cj + 1)
+    } else { () }
   };
   let totalNat = sumFloatArray(natWs);
   let compactPadX = minFloat(basePadX, if (colCount >= 8) 8.0 else 9.0);
@@ -2308,10 +2455,11 @@ pub def solveOptimalTableLayout(
     let nearCol = proseWi - got <= hugSnap;
     if (nearCol && got > 0.0 && got < proseWi - 0.5) {
       let k = proseWi / got;
-      let si = cell 0;
-      while (@si < colCount) {
-        arraySet(natWs, @si, arrayGet(natWs, @si) * k);
-        si <- @si + 1
+      for (si = 0) {
+        if (si < colCount) {
+          arraySet(natWs, si, arrayGet(natWs, si) * k);
+          continue(si + 1)
+        } else { () }
       }
     };
     let finalTot = sumFloatArray(natWs);
@@ -2335,31 +2483,33 @@ pub def solveOptimalTableLayout(
         kind: ColLabel, lo: minColFloor, hi: minColFloor, bodyMax: 0.0, headNat: 0.0,
         bps: arrayNew(0, ColBreakpoint { outer: minColFloor, headLines: 1, rowLines: arrayNew(0, 1), cellPen: 0.0, deadPen: 0.0, shadowSave: Nil }),
       });
-      let ci = cell 0;
-      while (@ci < colCount) {
-        let colRows = arrayNew(rCount, TableCellMetric { text: "", exactNat: 0.0, kind: CellEmpty, isSingleCode: false, hasParenBreak: false, isNa: true });
-        let ri = cell 0;
-        while (@ri < rCount) {
-          let rowArr = arrayGet(rowMetrics, @ri);
-          if (@ci < arrayLen(rowArr)) {
-            arraySet(colRows, @ri, arrayGet(rowArr, @ci))
+      for (ci = 0) {
+        if (ci < colCount) {
+          let colRows = arrayNew(rCount, TableCellMetric { text: "", exactNat: 0.0, kind: CellEmpty, isSingleCode: false, hasParenBreak: false, isNa: true });
+          for (ri = 0) {
+            if (ri < rCount) {
+              let rowArr = arrayGet(rowMetrics, ri);
+              if (ci < arrayLen(rowArr)) {
+                arraySet(colRows, ri, arrayGet(rowArr, ci))
+              };
+              continue(ri + 1)
+            } else { () }
           };
-          ri <- @ri + 1
-        };
-        let cp = buildColProfile(
-          @ci,
-          arrayGet(colKinds, @ci),
-          arrayGet(headMetrics, @ci),
-          colRows,
-          isUniform,
-          arrayGet(pl, @ci),
-          arrayGet(pr, @ci),
-          minColFloor,
-          proseMaxW,
-          isComp
-        );
-        arraySet(cols, @ci, cp);
-        ci <- @ci + 1
+          let cp = buildColProfile(
+            ci,
+            arrayGet(colKinds, ci),
+            arrayGet(headMetrics, ci),
+            colRows,
+            isUniform,
+            arrayGet(pl, ci),
+            arrayGet(pr, ci),
+            minColFloor,
+            proseMaxW,
+            isComp
+          );
+          arraySet(cols, ci, cp);
+          continue(ci + 1)
+        } else { () }
       };
       TableProfile { colCount: colCount, rowCount: rCount, cols: cols }
     };
@@ -2367,9 +2517,12 @@ pub def solveOptimalTableLayout(
     let prof0 = buildProfFor(basePadL, basePadR, false);
     let sumLo0 = cell 0.0;
     let sl0 = cell 0;
-    while (@sl0 < colCount) {
-      sumLo0 <- @sumLo0 + (arrayGet(prof0.cols, @sl0)).lo;
-      sl0 <- @sl0 + 1
+    for () {
+      if (@sl0 < colCount) {
+        sumLo0 <- @sumLo0 + (arrayGet(prof0.cols, @sl0)).lo;
+        sl0 <- @sl0 + 1
+        continue()
+      } else { () }
     };
 
     let useCompact = @sumLo0 > localMaxW + 0.5;
@@ -2382,12 +2535,13 @@ pub def solveOptimalTableLayout(
 
     let sumLo = cell 0.0;
     let sumHi = cell 0.0;
-    let sli = cell 0;
-    while (@sli < colCount) {
-      let cp = arrayGet(prof.cols, @sli);
-      sumLo <- @sumLo + cp.lo;
-      sumHi <- @sumHi + cp.hi;
-      sli <- @sli + 1
+    for (sli = 0) {
+      if (sli < colCount) {
+        let cp = arrayGet(prof.cols, sli);
+        sumLo <- @sumLo + cp.lo;
+        sumHi <- @sumHi + cp.hi
+        continue(sli + 1)
+      } else { () }
     };
 
     // If even compact minimum column widths exceed `localMaxW`, use comfortable horizontal scroll
@@ -2417,11 +2571,12 @@ pub def solveOptimalTableLayout(
           arraySet(cands, @candLen, minFit);
           candLen <- @candLen + 1
         };
-        let w = cell (proseWi + deadzone);
-        while (@w <= localMaxW + 0.5 && @candLen < 23) {
-          arraySet(cands, @candLen, @w);
-          candLen <- @candLen + 1;
-          w <- @w + gridStep
+        for (w = (proseWi + deadzone)) {
+          if (w <= localMaxW + 0.5 && @candLen < 23) {
+            arraySet(cands, @candLen, w);
+            candLen <- @candLen + 1
+            continue(w + gridStep)
+          } else { () }
         };
         if (localMaxW - arrayGet(cands, @candLen - 1) > 2.0 && @candLen < 24) {
           arraySet(cands, @candLen, localMaxW);
@@ -2447,44 +2602,46 @@ pub def solveOptimalTableLayout(
       let bestLines = cell 1000000000;
       let bestOver = cell 1000000000.0;
 
-      let ci = cell 0;
-      while (@ci < @candLen) {
-        let candW = arrayGet(cands, @ci);
-        let (idx, sumW, colCost, lines, _maxRow) = solveProfileAtWidth(prof, candW, useCompact);
-        let overflow = maxFloat(0.0, sumW - candW);
-        let effW = if (overflow > 0.0) {
-          candW
-        } else if (sumW <= proseWi) {
-          sumW
-        } else {
-          minFloat(candW, sumW)
-        };
-        let bleedPx = maxFloat(0.0, effW - proseWi);
-        // Enforce ~40px deadzone against micro-bleed whenever minimum widths fit in `proseW`
-        let skipMicroBleed = @ci > 0 && overflow == 0.0 && bleedPx > 0.0 && bleedPx < deadzone && @sumLo <= proseWi;
-        if (!skipMicroBleed) {
-          let bPen = 1.05 * bleedSymmetricPenalty(bleedPx) * spineMult * rowFactor;
-          let sPen = if (overflow > 0.0) 3.8 * (22.0 + overflow / 16.0) else 0.0;
-          let totalObj = colCost + bPen + sPen;
-          // Monotonic acceptance guard: accept if resolving overflow or beating cost without increasing lines
-          let better = @ci == 0 || (totalObj < @bestCost - 0.01 && (@bestOver > 1.0 || (overflow <= 1.0 && lines <= @bestLines)));
-          if (better) {
-            bestCost <- totalObj;
-            bestCardW <- effW;
-            bestIdx <- idx;
-            bestLines <- lines;
-            bestOver <- overflow
-          }
-        };
-        ci <- @ci + 1
+      for (ci = 0) {
+        if (ci < @candLen) {
+          let candW = arrayGet(cands, ci);
+          let (idx, sumW, colCost, lines, _maxRow) = solveProfileAtWidth(prof, candW, useCompact);
+          let overflow = maxFloat(0.0, sumW - candW);
+          let effW = if (overflow > 0.0) {
+            candW
+          } else if (sumW <= proseWi) {
+            sumW
+          } else {
+            minFloat(candW, sumW)
+          };
+          let bleedPx = maxFloat(0.0, effW - proseWi);
+          // Enforce ~40px deadzone against micro-bleed whenever minimum widths fit in `proseW`
+          let skipMicroBleed = ci > 0 && overflow == 0.0 && bleedPx > 0.0 && bleedPx < deadzone && @sumLo <= proseWi;
+          if (!skipMicroBleed) {
+            let bPen = 1.05 * bleedSymmetricPenalty(bleedPx) * spineMult * rowFactor;
+            let sPen = if (overflow > 0.0) 3.8 * (22.0 + overflow / 16.0) else 0.0;
+            let totalObj = colCost + bPen + sPen;
+            // Monotonic acceptance guard: accept if resolving overflow or beating cost without increasing lines
+            let better = ci == 0 || (totalObj < @bestCost - 0.01 && (@bestOver > 1.0 || (overflow <= 1.0 && lines <= @bestLines)));
+            if (better) {
+              bestCost <- totalObj;
+              bestCardW <- effW;
+              bestIdx <- idx;
+              bestLines <- lines;
+              bestOver <- overflow
+            }
+          };
+          continue(ci + 1)
+        } else { () }
       };
 
       let ws = arrayNew(colCount, minColFloor);
-      let wi = cell 0;
-      while (@wi < colCount) {
-        let col = arrayGet(prof.cols, @wi);
-        arraySet(ws, @wi, (arrayGet(col.bps, arrayGet(@bestIdx, @wi))).outer);
-        wi <- @wi + 1
+      for (wi = 0) {
+        if (wi < colCount) {
+          let col = arrayGet(prof.cols, wi);
+          arraySet(ws, wi, (arrayGet(col.bps, arrayGet(@bestIdx, wi))).outer);
+          continue(wi + 1)
+        } else { () }
       };
 
       let targetAvail = if (@bestCardW <= proseWi) proseWi else @bestCardW;

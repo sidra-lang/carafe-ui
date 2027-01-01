@@ -362,16 +362,17 @@ def testVectorIcons(): Void = {
   let scCtrl = scrollController();
   let t = testerNewDsl(640.0, 420.0, () -> {
     let rows = carafe.dsl.buildList(() -> {
-      let k = cell 0;
-      while (@k < 18) {
-        let idx = @k;
-        carafe.dsl.emit(
-          dslRow([
-            icon(iconClock()) |> iconSize(14.0),
-            dslText("Row " + intToStr(idx)) |> size(13.0),
-          ]) |> fillW |> height(36.0) |> padXY(12.0, 4.0) |> gap(8.0) |> alignMid
-        );
-        k <- idx + 1
+      for (k = 0) {
+        if (k < 18) {
+          let idx = k;
+          carafe.dsl.emit(
+            dslRow([
+              icon(iconClock()) |> iconSize(14.0),
+              dslText("Row " + intToStr(idx)) |> size(13.0),
+            ]) |> fillW |> height(36.0) |> padXY(12.0, 4.0) |> gap(8.0) |> alignMid
+          );
+          continue(idx + 1)
+        } else { () }
       }
     });
     let headRow = dslRow([
@@ -393,29 +394,30 @@ def testVectorIcons(): Void = {
   let sawCustomStroke = cell false;
   let sawFilledFlag = cell false;
   let sawChevronRight = cell false;
-  let oi = cell 0;
   let fi = cell 0;
   let ii = cell 0;
-  while (@oi < fb0.opCount) {
-    let op = arrayGet(fb0.ops, @oi);
-    if (op == opQuad()) { fi <- @fi + 22 }
-    else if (op == opText()) { fi <- @fi + 13; ii <- @ii + 3 }
-    else if (op == opLine()) { fi <- @fi + 13 }
-    else if (op == opImage()) { fi <- @fi + 14; ii <- @ii + 1 }
-    else if (op == opIcon()) {
-      iconCount <- @iconCount + 1;
-      let sw = f32ToFloat(arrayGet(fb0.f32s, @fi + 3));
-      let sid = i32ToInt(arrayGet(fb0.i32s, @ii));
-      let fl = i32ToInt(arrayGet(fb0.i32s, @ii + 1));
-      if (absFloat(sw - 1.75) < 0.01) { sawCustomStroke <- true };
-      if (fl == iconFlagFill()) { sawFilledFlag <- true };
-      if (arrayGet(fb0.strs, sid) == (iconChevronRight()).path) { sawChevronRight <- true };
-      fi <- @fi + 13;
-      ii <- @ii + 2
-    } else if (op == opLayerMeta()) { ii <- @ii + 4 }
-    else if (op == opLayerDef()) { fi <- @fi + 20; ii <- @ii + 6 }
-    else if (op == opScrollClip()) { fi <- @fi + 4 };
-    oi <- @oi + 1
+  for (oi = 0) {
+    if (oi < fb0.opCount) {
+      let op = arrayGet(fb0.ops, oi);
+      if (op == opQuad()) { fi <- @fi + 22 }
+      else if (op == opText()) { fi <- @fi + 13; ii <- @ii + 3 }
+      else if (op == opLine()) { fi <- @fi + 13 }
+      else if (op == opImage()) { fi <- @fi + 14; ii <- @ii + 1 }
+      else if (op == opIcon()) {
+        iconCount <- @iconCount + 1;
+        let sw = f32ToFloat(arrayGet(fb0.f32s, @fi + 3));
+        let sid = i32ToInt(arrayGet(fb0.i32s, @ii));
+        let fl = i32ToInt(arrayGet(fb0.i32s, @ii + 1));
+        if (absFloat(sw - 1.75) < 0.01) { sawCustomStroke <- true };
+        if (fl == iconFlagFill()) { sawFilledFlag <- true };
+        if (arrayGet(fb0.strs, sid) == (iconChevronRight()).path) { sawChevronRight <- true };
+        fi <- @fi + 13;
+        ii <- @ii + 2
+      } else if (op == opLayerMeta()) { ii <- @ii + 4 }
+      else if (op == opLayerDef()) { fi <- @fi + 20; ii <- @ii + 6 }
+      else if (op == opScrollClip()) { fi <- @fi + 4 };
+      continue(oi + 1)
+    } else { () }
   };
   assert(@iconCount >= 3);
   assert(@sawCustomStroke);
@@ -473,17 +475,20 @@ def testVectorIcons(): Void = {
     iconInfo(), iconAlertCircle(), iconCheckCircle(), iconSidebar(), iconArchive(), iconPin()
   ];
   let cur = cell lib;
-  while (match @cur { Nil -> false, _ -> true }) {
-    match @cur {
-      Cons(ic, rest) -> {
-        assert(strLen(ic.path) > 4);
-        assert(ic.viewBox == 24.0);
-        assert(ic.strokeWidth == 1.5);
-        assert(ic.flags == iconFlagStroke());
-        cur <- rest
-      },
-      Nil -> (),
-    }
+  for () {
+    if (match @cur { Nil -> false, _ -> true }) {
+      match @cur {
+        Cons(ic, rest) -> {
+          assert(strLen(ic.path) > 4);
+          assert(ic.viewBox == 24.0);
+          assert(ic.strokeWidth == 1.5);
+          assert(ic.flags == iconFlagStroke());
+          cur <- rest
+        },
+        Nil -> (),
+      }
+      continue()
+    } else { () }
   };
   printLn("[PASS] carafe_ui.icon (OP_ICON stream, reactive size/stroke/ink, overlay isolation, 50 built-in icons)")
 }
@@ -496,14 +501,17 @@ def testMarkdownParserAndRenderer(): Void = {
   let hasSpan = (spans: List TextSpan, pred: TextSpan -> Bool) -> {
     let cur = cell spans;
     let ok = cell false;
-    while (match @cur { Nil -> false, _ -> !(@ok) }) {
-      match @cur {
-        Cons(sp, r) -> {
-          if (pred(sp)) { ok <- true };
-          cur <- r
-        },
-        Nil -> (),
-      }
+    for () {
+      if (match @cur { Nil -> false, _ -> !(@ok) }) {
+        match @cur {
+          Cons(sp, r) -> {
+            if (pred(sp)) { ok <- true };
+            cur <- r
+          },
+          Nil -> (),
+        }
+        continue()
+      } else { () }
     };
     @ok
   };
@@ -536,26 +544,29 @@ def testMarkdownParserAndRenderer(): Void = {
   let sawTable = cell false;
   let sawCode = cell false;
   let cur = cell blocks;
-  while (match @cur { Nil -> false, _ -> true }) {
-    match @cur {
-      Cons(blk, r) -> {
-        cur <- r;
-        match blk {
-          Heading { level: 1, inlines: _ } -> sawHeading <- true,
-          ListBlock { ordered: true, start: 3, items: _ } -> sawOlStart3 <- true,
-          Callout { kind: CalloutTip, title: "Pro Tip", blocks: _ } -> sawCalloutTip <- true,
-          Quote(_) -> sawQuote <- true,
-          Rule -> sawRule <- true,
-          Table { headers: _, aligns, rows: _ } -> {
-            assert(aligns == [AlignLeft, AlignCenter, AlignRight]);
-            sawTable <- true
-          },
-          CodeBlock { info: _, lang: "rust", code: "fn main() {}" } -> sawCode <- true,
-          _ -> (),
-        }
-      },
-      Nil -> (),
-    }
+  for () {
+    if (match @cur { Nil -> false, _ -> true }) {
+      match @cur {
+        Cons(blk, r) -> {
+          cur <- r;
+          match blk {
+            Heading { level: 1, inlines: _ } -> sawHeading <- true,
+            ListBlock { ordered: true, start: 3, items: _ } -> sawOlStart3 <- true,
+            Callout { kind: CalloutTip, title: "Pro Tip", blocks: _ } -> sawCalloutTip <- true,
+            Quote(_) -> sawQuote <- true,
+            Rule -> sawRule <- true,
+            Table { headers: _, aligns, rows: _ } -> {
+              assert(aligns == [AlignLeft, AlignCenter, AlignRight]);
+              sawTable <- true
+            },
+            CodeBlock { info: _, lang: "rust", code: "fn main() {}" } -> sawCode <- true,
+            _ -> (),
+          }
+        },
+        Nil -> (),
+      }
+      continue()
+    } else { () }
   };
   assert(@sawHeading && @sawOlStart3 && @sawCalloutTip && @sawQuote && @sawRule && @sawTable && @sawCode);
 
@@ -600,36 +611,37 @@ def testMarkdownParserAndRenderer(): Void = {
   let fbCode = painterFinish(mdCodeFgT.rt.painter);
   let foundCustomCodeInk = cell false;
   let foundSoftLinkUl = cell false;
-  let cOi = cell 0;
   let cFi = cell 0;
   let cIi = cell 0;
   let cR = intToFloat(colorR(codeFgVal)) / 255.0;
   let cG = intToFloat(colorG(codeFgVal)) / 255.0;
   let cB = intToFloat(colorB(codeFgVal)) / 255.0;
-  while (@cOi < fbCode.opCount) {
-    let op = arrayGet(fbCode.ops, @cOi);
-    if (op == opQuad()) { cFi <- @cFi + 22 }
-    else if (op == opText()) {
-      let sid = i32ToInt(arrayGet(fbCode.i32s, @cIi + 0));
-      let s = arrayGet(fbCode.strs, sid);
-      if (s == "carafe.js") {
-        let tr = f32ToFloat(arrayGet(fbCode.f32s, @cFi + 4));
-        let tg = f32ToFloat(arrayGet(fbCode.f32s, @cFi + 5));
-        let tb = f32ToFloat(arrayGet(fbCode.f32s, @cFi + 6));
-        if (absFloat(tr - cR) < 0.02 && absFloat(tg - cG) < 0.02 && absFloat(tb - cB) < 0.02) {
-          foundCustomCodeInk <- true
-        }
-      };
-      cFi <- @cFi + 13; cIi <- @cIi + 3
-    } else if (op == opLine()) {
-      let la = f32ToFloat(arrayGet(fbCode.f32s, @cFi + 8));
-      if (la > 0.30 && la < 0.55) { foundSoftLinkUl <- true };
-      cFi <- @cFi + 13
-    } else if (op == opImage()) { cFi <- @cFi + 14; cIi <- @cIi + 1 }
-    else if (op == opLayerMeta()) { cIi <- @cIi + 4 }
-    else if (op == opLayerDef()) { cFi <- @cFi + 20; cIi <- @cIi + 6 }
-    else if (op == opScrollClip()) { cFi <- @cFi + 4 };
-    cOi <- @cOi + 1
+  for (cOi = 0) {
+    if (cOi < fbCode.opCount) {
+      let op = arrayGet(fbCode.ops, cOi);
+      if (op == opQuad()) { cFi <- @cFi + 22 }
+      else if (op == opText()) {
+        let sid = i32ToInt(arrayGet(fbCode.i32s, @cIi + 0));
+        let s = arrayGet(fbCode.strs, sid);
+        if (s == "carafe.js") {
+          let tr = f32ToFloat(arrayGet(fbCode.f32s, @cFi + 4));
+          let tg = f32ToFloat(arrayGet(fbCode.f32s, @cFi + 5));
+          let tb = f32ToFloat(arrayGet(fbCode.f32s, @cFi + 6));
+          if (absFloat(tr - cR) < 0.02 && absFloat(tg - cG) < 0.02 && absFloat(tb - cB) < 0.02) {
+            foundCustomCodeInk <- true
+          }
+        };
+        cFi <- @cFi + 13; cIi <- @cIi + 3
+      } else if (op == opLine()) {
+        let la = f32ToFloat(arrayGet(fbCode.f32s, @cFi + 8));
+        if (la > 0.30 && la < 0.55) { foundSoftLinkUl <- true };
+        cFi <- @cFi + 13
+      } else if (op == opImage()) { cFi <- @cFi + 14; cIi <- @cIi + 1 }
+      else if (op == opLayerMeta()) { cIi <- @cIi + 4 }
+      else if (op == opLayerDef()) { cFi <- @cFi + 20; cIi <- @cIi + 6 }
+      else if (op == opScrollClip()) { cFi <- @cFi + 4 };
+      continue(cOi + 1)
+    } else { () }
   };
   assert(@foundCustomCodeInk);
   assert(@foundSoftLinkUl);
@@ -679,31 +691,37 @@ def testMarkdownParserAndRenderer(): Void = {
     Some(rn) -> {
       let found: Cell (Option Color) = cell None;
       let walk = cell [nodeIdOf(rn)];
-      while (match @found { None -> match @walk { Cons(_, _) -> true, Nil -> false }, Some(_) -> false }) {
-        match @walk {
-          Cons(cid, rest) -> {
-            walk <- rest;
-            match treeGet(mdT.rt.tree, cid) {
-              Some(cn) -> {
-                if (nodeHasRichText(cn) || nodeHasText(cn)) {
-                  found <- Some(nodeTextColor(cn))
-                } else {
-                  let cc = nodeChildCount(cn);
-                  let i = cell 0;
-                  while (@i < cc) {
-                    match carafe.tree.nodeChildAt(cn, @i) {
-                      Some(chid) -> walk <- Cons(chid, @walk),
-                      None -> (),
-                    };
-                    i <- @i + 1
+      for () {
+        if (match @found { None -> match @walk { Cons(_, _) -> true, Nil -> false }, Some(_) -> false }) {
+          match @walk {
+            Cons(cid, rest) -> {
+              walk <- rest;
+              match treeGet(mdT.rt.tree, cid) {
+                Some(cn) -> {
+                  if (nodeHasRichText(cn) || nodeHasText(cn)) {
+                    found <- Some(nodeTextColor(cn))
+                  } else {
+                    let cc = nodeChildCount(cn);
+                    let i = cell 0;
+                    for () {
+                      if (@i < cc) {
+                        match carafe.tree.nodeChildAt(cn, @i) {
+                          Some(chid) -> walk <- Cons(chid, @walk),
+                          None -> (),
+                        };
+                        i <- @i + 1
+                        continue()
+                      } else { () }
+                    }
                   }
-                }
-              },
-              None -> (),
-            }
-          },
-          Nil -> (),
-        }
+                },
+                None -> (),
+              }
+            },
+            Nil -> (),
+          }
+          continue()
+        } else { () }
       };
       @found
     },
@@ -1951,12 +1969,13 @@ data TableSampleRow {
 
 def makeSampleRows(n: Int): List TableSampleRow = {
   let rev: Cell (List TableSampleRow) = cell Nil;
-  let i = cell (n - 1);
-  while (@i >= 0) {
-    let id = @i;
-    let sc = (id * 37) % 100;
-    rev <- Cons(TableSampleRow { tId: id, tName: "Item " + intToStr(id), tScore: sc }, @rev);
-    i <- @i - 1
+  for (i = (n - 1)) {
+    if (i >= 0) {
+      let id = i;
+      let sc = (id * 37) % 100;
+      rev <- Cons(TableSampleRow { tId: id, tName: "Item " + intToStr(id), tScore: sc }, @rev)
+      continue(i - 1)
+    } else { () }
   };
   @rev
 }
@@ -3419,12 +3438,13 @@ def testOptimalMarkdownTableLayout(): Void = {
   // 4. Unbiased sampling on 100-row table with late outlier at row 95
   let emptyRowLens: MutArray Int = arrayNew(0, 0);
   let lens100 = arrayNew(100, emptyRowLens);
-  let r = cell 0;
-  while (@r < 100) {
-    let rowL = arrayNew(2, 6);
-    if (@r == 95) { arraySet(rowL, 1, 240) };
-    arraySet(lens100, @r, rowL);
-    r <- @r + 1
+  for (r = 0) {
+    if (r < 100) {
+      let rowL = arrayNew(2, 6);
+      if (r == 95) { arraySet(rowL, 1, 240) };
+      arraySet(lens100, r, rowL);
+      continue(r + 1)
+    } else { () }
   };
   let sampled = carafe_ui.markdown_table.sampleUnbiasedRowIndices(lens100, 2);
   let evalN = arrayLen(sampled.indices);
@@ -3432,10 +3452,11 @@ def testOptimalMarkdownTableLayout(): Void = {
   assert(arrayGet(sampled.indices, 0) == 0);
   assert(arrayGet(sampled.indices, evalN - 1) == 99);
   let hasRow95 = cell false;
-  let si = cell 0;
-  while (@si < evalN) {
-    if (arrayGet(sampled.indices, @si) == 95) { hasRow95 <- true };
-    si <- @si + 1
+  for (si = 0) {
+    if (si < evalN) {
+      if (arrayGet(sampled.indices, si) == 95) { hasRow95 <- true };
+      continue(si + 1)
+    } else { () }
   };
   assert(@hasRow95);
 

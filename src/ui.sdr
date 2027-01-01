@@ -363,17 +363,14 @@ def (Live s Color) => btnLoadingSpinner(fgSrc: s): View / { Build, Env } = {
       let startRad = phase * (2.0 * pi());
       let drawArc = (a0: Float, sweep: Float, col: Color, segs: Int) -> {
         let step = sweep / intToFloat(segs);
-        let i = cell 0;
-        let px = cell (cx + r * cos(a0));
-        let py = cell (cy + r * sin(a0));
-        while (@i < segs) {
-          let a = a0 + step * intToFloat(@i + 1);
-          let nx = cx + r * cos(a);
-          let ny = cy + r * sin(a);
-          drawLine(p, @px, @py, nx, ny, sw, col);
-          px <- nx;
-          py <- ny;
-          i <- @i + 1
+        for (px = (cx + r * cos(a0)), py = (cy + r * sin(a0)), i = 0) {
+          if (i < segs) {
+            let a = a0 + step * intToFloat(i + 1);
+            let nx = cx + r * cos(a);
+            let ny = cy + r * sin(a);
+            drawLine(p, px, py, nx, ny, sw, col);
+            continue(nx, ny, i + 1)
+          } else { () }
         }
       };
       drawArc(0.0, 2.0 * pi(), trackCol, 16);
@@ -1312,11 +1309,12 @@ data SlidingPillTracker {
 def slidingPillTrackerNew(total: Int, selectedIdxFn: () -> Int): SlidingPillTracker = {
   let xs: Vec Float = vecNew();
   let ws: Vec Float = vecNew();
-  let i = cell 0;
-  while (@i < total) {
-    vecPush(xs, 0.0);
-    vecPush(ws, 0.0);
-    i <- @i + 1
+  for (i = 0) {
+    if (i < total) {
+      vecPush(xs, 0.0);
+      vecPush(ws, 0.0);
+      continue(i + 1)
+    } else { () }
   };
   SlidingPillTracker {
     itemXs: xs,

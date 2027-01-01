@@ -149,15 +149,18 @@ def wireInputKeyRecursive(t: UiTree, n: TreeNode, handler: (String, Bool, Bool) 
   };
   let cnt = nodeChildCount(n);
   let i = cell 0;
-  while (@i < cnt) {
-    match nodeChildAt(n, @i) {
-      Some(cid) -> match treeGet(t, cid) {
-        Some(ch) -> wireInputKeyRecursive(t, ch, handler),
+  for () {
+    if (@i < cnt) {
+      match nodeChildAt(n, @i) {
+        Some(cid) -> match treeGet(t, cid) {
+          Some(ch) -> wireInputKeyRecursive(t, ch, handler),
+          None -> (),
+        },
         None -> (),
-      },
-      None -> (),
-    };
-    i <- @i + 1
+      };
+      i <- @i + 1
+      continue()
+    } else { () }
   }
 }
 

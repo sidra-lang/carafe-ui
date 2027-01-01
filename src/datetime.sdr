@@ -166,17 +166,23 @@ pub def dateAddDays(d: DateVal, delta: Int): DateVal = {
   let y = cell c.year;
   let m = cell c.month;
   let dd = cell (c.day + delta);
-  while (@dd > daysInMonth(@y, @m)) {
-    dd <- @dd - daysInMonth(@y, @m);
-    let (ny, nm) = dateShiftMonth(if (@y < 1) 1 else if (@y > 9999) 9999 else @y, @m, 1);
-    y <- ny;
-    m <- nm
+  for () {
+    if (@dd > daysInMonth(@y, @m)) {
+      dd <- @dd - daysInMonth(@y, @m);
+      let (ny, nm) = dateShiftMonth(if (@y < 1) 1 else if (@y > 9999) 9999 else @y, @m, 1);
+      y <- ny;
+      m <- nm
+      continue()
+    } else { () }
   };
-  while (@dd < 1) {
-    let (py, pm) = dateShiftMonth(if (@y < 1) 1 else if (@y > 9999) 9999 else @y, @m, -1);
-    y <- py;
-    m <- pm;
-    dd <- @dd + daysInMonth(@y, @m)
+  for () {
+    if (@dd < 1) {
+      let (py, pm) = dateShiftMonth(if (@y < 1) 1 else if (@y > 9999) 9999 else @y, @m, -1);
+      y <- py;
+      m <- pm;
+      dd <- @dd + daysInMonth(@y, @m)
+      continue()
+    } else { () }
   };
   DateVal { year: @y, month: @m, day: @dd }
 }
@@ -447,72 +453,78 @@ instance IntoView DatePickerSpec {
         let dim = daysInMonth(safeY, safeM);
         let weekRows = buildList(() -> {
           let w = cell 0;
-          while (@w < 6) {
-            let wk = @w;
-            let cells = buildList(() -> {
-              let c = cell 0;
-              while (@c < 7) {
-                let cellIdx = wk * 7 + @c;
-                let dayNum = cellIdx - firstDow + 1;
-                if (dayNum < 1 || dayNum > dim) {
-                  emit(emptyBox() |> width(34.0) |> height(30.0))
-                } else {
-                  let d = DateVal { year: safeY, month: safeM, day: dayNum };
-                  let allowed = dateInBounds(d, sp.minDateVal, sp.maxDateVal);
-                  let isToday = dateCompare(d, sp.todayVal) == 0;
-                  let isSel = () -> match get(sp.valueSig) {
-                    Some(cur) -> dateCompare(cur, d) == 0,
-                    None -> false,
-                  };
-                  let isFoc = () -> dateCompare(get(focusDateSig), d) == 0;
-                  let bgTok = tok(th ->
-                    if (isSel()) th.colors.accent
-                    else if (isFoc()) th.colors.surfaceHover
-                    else transparent()
-                  );
-                  let fgTok = tok(th ->
-                    if (!allowed) th.colors.inkSubtle
-                    else if (isSel()) th.colors.accentInk
-                    else if (isToday) th.colors.accent
-                    else th.colors.ink
-                  );
-                  let bTok = tok(th ->
-                    if (isToday && !(isSel())) th.colors.accent
-                    else transparent()
-                  );
-                  emit(
-                    row([
-                      text(intToStr(dayNum))
-                      |> size(T.fontXs)
-                      |> weight(if (isSel() || isToday) 600 else 450)
-                      |> tabularNums
-                      |> ink(fgTok),
-                    ])
-                    |> width(34.0)
-                    |> height(30.0)
-                    |> alignMid
-                    |> justifyMid
-                    |> bg(bgTok)
-                    |> hoverBg(tok(th ->
-                      if (!allowed) transparent()
-                      else if (isSel()) th.colors.accentHover
-                      else th.colors.surfaceHover
-                    ))
-                    |> border(1.0, bTok)
-                    |> radius(T.radiusSm)
-                    |> cursor(if (allowed) CursorPointer else CursorNotAllowed)
-                    |> opacity(if (allowed) 1.0 else 0.42)
-                    |> onClick(() -> if (allowed) commitDate(d))
-                    |> ariaLabel(formatDateIso(d))
-                    |> ariaSelected(isSel)
-                    |> testId(sp.panelTid + "-day-" + intToStr(dayNum))
-                  )
-                };
-                c <- @c + 1
-              }
-            });
-            emit(row(cells) |> fillW |> gap(2.0) |> alignMid);
-            w <- wk + 1
+          for () {
+            if (@w < 6) {
+              let wk = @w;
+              let cells = buildList(() -> {
+                let c = cell 0;
+                for () {
+                  if (@c < 7) {
+                    let cellIdx = wk * 7 + @c;
+                    let dayNum = cellIdx - firstDow + 1;
+                    if (dayNum < 1 || dayNum > dim) {
+                      emit(emptyBox() |> width(34.0) |> height(30.0))
+                    } else {
+                      let d = DateVal { year: safeY, month: safeM, day: dayNum };
+                      let allowed = dateInBounds(d, sp.minDateVal, sp.maxDateVal);
+                      let isToday = dateCompare(d, sp.todayVal) == 0;
+                      let isSel = () -> match get(sp.valueSig) {
+                        Some(cur) -> dateCompare(cur, d) == 0,
+                        None -> false,
+                      };
+                      let isFoc = () -> dateCompare(get(focusDateSig), d) == 0;
+                      let bgTok = tok(th ->
+                        if (isSel()) th.colors.accent
+                        else if (isFoc()) th.colors.surfaceHover
+                        else transparent()
+                      );
+                      let fgTok = tok(th ->
+                        if (!allowed) th.colors.inkSubtle
+                        else if (isSel()) th.colors.accentInk
+                        else if (isToday) th.colors.accent
+                        else th.colors.ink
+                      );
+                      let bTok = tok(th ->
+                        if (isToday && !(isSel())) th.colors.accent
+                        else transparent()
+                      );
+                      emit(
+                        row([
+                          text(intToStr(dayNum))
+                          |> size(T.fontXs)
+                          |> weight(if (isSel() || isToday) 600 else 450)
+                          |> tabularNums
+                          |> ink(fgTok),
+                        ])
+                        |> width(34.0)
+                        |> height(30.0)
+                        |> alignMid
+                        |> justifyMid
+                        |> bg(bgTok)
+                        |> hoverBg(tok(th ->
+                          if (!allowed) transparent()
+                          else if (isSel()) th.colors.accentHover
+                          else th.colors.surfaceHover
+                        ))
+                        |> border(1.0, bTok)
+                        |> radius(T.radiusSm)
+                        |> cursor(if (allowed) CursorPointer else CursorNotAllowed)
+                        |> opacity(if (allowed) 1.0 else 0.42)
+                        |> onClick(() -> if (allowed) commitDate(d))
+                        |> ariaLabel(formatDateIso(d))
+                        |> ariaSelected(isSel)
+                        |> testId(sp.panelTid + "-day-" + intToStr(dayNum))
+                      )
+                    };
+                    c <- @c + 1
+                    continue()
+                  } else { () }
+                }
+              });
+              emit(row(cells) |> fillW |> gap(2.0) |> alignMid);
+              w <- wk + 1
+              continue()
+            } else { () }
           }
         });
         col(weekRows) |> fillW |> gap(2.0) |> alignStretch
