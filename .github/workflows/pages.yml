@@ -76,6 +76,7 @@ jobs:
           export PATH="$HOME/.binaryen/bin:$PATH"
           cd gallery
           mkdir -p build
+          sidra fmt --check
           sidra check
           sidra build --target wasm-gc -o build/gallery.raw.wasm
           wasm-opt -Oz --closed-world --gufa --type-merging --merge-similar-functions -Oz \

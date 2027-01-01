@@ -64,6 +64,7 @@ jobs:
 
       - name: Typecheck, Z3 verify, docs, headless tests & WasmGC build
         run: |
+          sidra fmt --check
           sidra check
           sidra verify --timeout 15000
           sidra doc carafe_ui >/dev/null
