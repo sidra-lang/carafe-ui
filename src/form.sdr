@@ -19,7 +19,7 @@ use carafe.tree.{
   TreeNode, nodeEditState, nodeEnsureOwner,
   setNodeBg, setNodeBorderColor, setNodeBorders, setNodeCaretColor, setNodeCursor,
   setNodeEditState, setNodeEnterKeyHint, setNodeFocusBorderColor, setNodeFocusable,
-  setNodeInert, setNodeIsTextInput, setNodeMultiline, setNodeOnEditChange, setNodePad,
+  setNodeInert, setNodeInputSensitive, setNodeIsTextInput, setNodeMultiline, setNodeOnEditChange, setNodePad,
   setNodePointerEvents, setNodeRadius, setNodeSelectionColor, setNodeTextColor,
   setTreeFocusedId, setTreeImeStateGen, treeFocusedId, treeImeStateGen, markNodePaintDirty
 }
@@ -842,7 +842,11 @@ instance IntoView PasswordFieldSpec {
       };
       let tf5 = match sp.customH { Some(h) -> tf4 |> fieldHeight(h), None -> tf4 };
       let tf6 = match sp.customFs { Some(fs) -> tf5 |> fieldFontSize(fs), None -> tf5 };
-      if (isPlainBare) bareTextInput(tf6) else intoView(tf6)
+      let v = if (isPlainBare) bareTextInput(tf6) else intoView(tf6);
+      carafe.view.withNode(v, (node: TreeNode) -> match findTextInput(v.tree, node) {
+        Some(inp) -> setNodeInputSensitive(inp, !vis),
+        None -> (),
+      })
     }) |> growW(1.0) |> minWidth(0.0);
 
     // Keep real password signal and masked bullets bidirectionally synchronized with cursor preservation.
