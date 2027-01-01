@@ -207,18 +207,21 @@ pub def computeThumbAspectSize(
 pub def chunkPairs(xs: List a): List (List a) = {
   let rowsRev: Cell (List (List a)) = cell Nil;
   let cur = cell xs;
-  while (match @cur { Nil -> false, _ -> true }) {
-    match @cur {
-      Cons(a, Cons(b, rest)) -> {
-        rowsRev <- Cons([a, b], @rowsRev);
-        cur <- rest
-      },
-      Cons(a, Nil) -> {
-        rowsRev <- Cons([a], @rowsRev);
-        cur <- Nil
-      },
-      Nil -> (),
-    }
+  for () {
+    if (match @cur { Nil -> false, _ -> true }) {
+      match @cur {
+        Cons(a, Cons(b, rest)) -> {
+          rowsRev <- Cons([a, b], @rowsRev);
+          cur <- rest
+        },
+        Cons(a, Nil) -> {
+          rowsRev <- Cons([a], @rowsRev);
+          cur <- Nil
+        },
+        Nil -> (),
+      }
+      continue()
+    } else { () }
   };
   listRev(@rowsRev)
 }
@@ -839,32 +842,38 @@ pub def imageGalleryGridView(
     let idx = cell 0;
     let rows = buildList(() -> {
       let pairs = cell (chunkPairs(items));
-      while (match @pairs { Nil -> false, _ -> true }) {
-        match @pairs {
-          Cons(pair, rest) -> {
-            pairs <- rest;
-            let cards = buildList(() -> {
-              let pc = cell pair;
-              while (match @pc { Nil -> false, _ -> true }) {
-                match @pc {
-                  Cons(it, pr) -> {
-                    pc <- pr;
-                    let curI = @idx;
-                    idx <- curI + 1;
-                    let sp = imageThumbSpec(it.thumbUrl, it.title, () -> onOpenAt(curI))
-                      |> imageThumbBounds(tMaxW, tMaxH, tMin, tMin, tFbW, tFbH)
-                      |> imageThumbCompact(true)
-                      |> imageThumbTestId(tidPrefix + "-image");
-                    emit(imageThumbCardView(sp))
-                  },
-                  Nil -> (),
+      for () {
+        if (match @pairs { Nil -> false, _ -> true }) {
+          match @pairs {
+            Cons(pair, rest) -> {
+              pairs <- rest;
+              let cards = buildList(() -> {
+                let pc = cell pair;
+                for () {
+                  if (match @pc { Nil -> false, _ -> true }) {
+                    match @pc {
+                      Cons(it, pr) -> {
+                        pc <- pr;
+                        let curI = @idx;
+                        idx <- curI + 1;
+                        let sp = imageThumbSpec(it.thumbUrl, it.title, () -> onOpenAt(curI))
+                          |> imageThumbBounds(tMaxW, tMaxH, tMin, tMin, tFbW, tFbH)
+                          |> imageThumbCompact(true)
+                          |> imageThumbTestId(tidPrefix + "-image");
+                        emit(imageThumbCardView(sp))
+                      },
+                      Nil -> (),
+                    }
+                    continue()
+                  } else { () }
                 }
-              }
-            });
-            emit(row(cards) |> gap(8.0) |> alignEnd)
-          },
-          Nil -> (),
-        }
+              });
+              emit(row(cards) |> gap(8.0) |> alignEnd)
+            },
+            Nil -> (),
+          }
+          continue()
+        } else { () }
       }
     });
     col(rows) |> maxWidth(maxW) |> gap(8.0) |> alignStart |> testId(tidPrefix + "-grid")

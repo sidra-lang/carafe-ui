@@ -95,18 +95,19 @@ def stripPrefix(s: String, prefix: String): String =
 
 def parseDecimalAt(line: String, start: Int): (Int, Bool, Int) = {
   let n = strLen(line);
-  let j = cell start;
-  let acc = cell 0;
-  let seen = cell false;
-  while (@j < n) {
-    let db = strByteAt(line, @j) & 255;
-    if (db >= 48 && db <= 57) {
-      if (@acc < 100000000) { acc <- @acc * 10 + (db - 48) };
-      seen <- true;
-      j <- @j + 1
-    } else { break }
-  };
-  (@acc, @seen, @j)
+  for (j = start, acc = 0, seen = false) {
+    if (j < n) {
+      let db = strByteAt(line, j) & 255;
+      if (db >= 48 && db <= 57) {
+        let nextAcc = if (acc < 100000000) acc * 10 + (db - 48) else acc;
+        continue(j + 1, nextAcc, true)
+      } else {
+        (acc, seen, j)
+      }
+    } else {
+      (acc, seen, j)
+    }
+  }
 }
 
 def parseHunkStart(line: String): (Int, Int) = {
@@ -115,19 +116,22 @@ def parseHunkStart(line: String): (Int, Int) = {
   let oldV = cell 1;
   let newV = cell 1;
   let i = cell 0;
-  while (@i < n) {
-    let b = strByteAt(line, @i) & 255;
-    if (b == 45) { // '-'
-      let (acc, seen, nextI) = parseDecimalAt(line, @i + 1);
-      if (seen) { oldV <- if (acc > 0) acc else 1 };
-      i <- nextI
-    } else if (b == 43) { // '+'
-      let (acc, seen, _) = parseDecimalAt(line, @i + 1);
-      if (seen) { newV <- if (acc > 0) acc else 1 };
-      i <- n
-    } else {
-      i <- @i + 1
-    }
+  for () {
+    if (@i < n) {
+      let b = strByteAt(line, @i) & 255;
+      if (b == 45) { // '-'
+        let (acc, seen, nextI) = parseDecimalAt(line, @i + 1);
+        if (seen) { oldV <- if (acc > 0) acc else 1 };
+        i <- nextI
+      } else if (b == 43) { // '+'
+        let (acc, seen, _) = parseDecimalAt(line, @i + 1);
+        if (seen) { newV <- if (acc > 0) acc else 1 };
+        i <- n
+      } else {
+        i <- @i + 1
+      }
+      continue()
+    } else { () }
   };
   (@oldV, @newV)
 }
@@ -138,14 +142,20 @@ def splitLines(raw: String): List String = {
   else {
     let out: Vec String = vecNew();
     let i = cell 0;
-    while (@i <= n) {
-      let s = @i;
-      while (@i < n && (strByteAt(raw, @i) & 255) != 10) {
-        i <- @i + 1
-      };
-      let end = if (@i > s && (strByteAt(raw, @i - 1) & 255) == 13) @i - 1 else @i;
-      vecPush(out, strSlice(raw, s, end));
-      if (@i == n) { i <- n + 1 } else { i <- @i + 1 }
+    for () {
+      if (@i <= n) {
+        let s = @i;
+        for () {
+          if (@i < n && (strByteAt(raw, @i) & 255) != 10) {
+            i <- @i + 1
+            continue()
+          } else { () }
+        };
+        let end = if (@i > s && (strByteAt(raw, @i - 1) & 255) == 13) @i - 1 else @i;
+        vecPush(out, strSlice(raw, s, end));
+        if (@i == n) { i <- n + 1 } else { i <- @i + 1 }
+        continue()
+      } else { () }
     };
     vecToList(out)
   }
@@ -331,15 +341,18 @@ def takeDiffLines(xs: List DiffLine, count: Int): List DiffLine = {
   let acc = cell Nil;
   let cur = cell xs;
   let left = cell count;
-  while (@left > 0 && match @cur { Nil -> false, _ -> true }) {
-    match @cur {
-      Cons(h, t) -> {
-        acc <- Cons(h, @acc);
-        cur <- t;
-        left <- @left - 1
-      },
-      Nil -> (),
-    }
+  for () {
+    if (@left > 0 && match @cur { Nil -> false, _ -> true }) {
+      match @cur {
+        Cons(h, t) -> {
+          acc <- Cons(h, @acc);
+          cur <- t;
+          left <- @left - 1
+        },
+        Nil -> (),
+      }
+      continue()
+    } else { () }
   };
   listRev(@acc)
 }

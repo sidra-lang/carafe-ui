@@ -212,18 +212,19 @@ def iconFnName(kebab: String): String = {
   let n = strLen(kebab);
   let out = cell "icon";
   let capNext = cell true;
-  let i = cell 0;
-  while (@i < n) {
-    let ch = strSlice(kebab, @i, @i + 1);
-    if (ch == "-") {
-      capNext <- true
-    } else if (@capNext) {
-      out <- @out + strToUpperAscii(ch);
-      capNext <- false
-    } else {
-      out <- @out + ch
-    };
-    i <- @i + 1
+  for (i = 0) {
+    if (i < n) {
+      let ch = strSlice(kebab, i, i + 1);
+      if (ch == "-") {
+        capNext <- true
+      } else if (@capNext) {
+        out <- @out + strToUpperAscii(ch);
+        capNext <- false
+      } else {
+        out <- @out + ch
+      };
+      continue(i + 1)
+    } else { () }
   };
   @out
 }
@@ -698,18 +699,24 @@ def chunkList(items: List a, cols: Int): List (List a) = {
   let n = len(items);
   let outRows: Vec (List a) = vecNew();
   let i = cell 0;
-  while (@i < n) {
-    let rowBuf: Vec a = vecNew();
-    let j = cell 0;
-    while (@j < effCols && (@i + @j) < n) {
-      match lookup(items, @i + @j) {
-        Some(it) -> vecPush(rowBuf, it),
-        None -> (),
+  for () {
+    if (@i < n) {
+      let rowBuf: Vec a = vecNew();
+      let j = cell 0;
+      for () {
+        if (@j < effCols && (@i + @j) < n) {
+          match lookup(items, @i + @j) {
+            Some(it) -> vecPush(rowBuf, it),
+            None -> (),
+          };
+          j <- @j + 1
+          continue()
+        } else { () }
       };
-      j <- @j + 1
-    };
-    vecPush(outRows, vecToList(rowBuf));
-    i <- @i + effCols
+      vecPush(outRows, vecToList(rowBuf));
+      i <- @i + effCols
+      continue()
+    } else { () }
   };
   vecToList(outRows)
 }
@@ -722,21 +729,22 @@ def wrapRow(items: List (Float, View), maxW: Float, gapPx: Float): View / { Buil
   let startIdx = cell 0;
   let curW = cell 0.0;
   let curCount = cell 0;
-  let i = cell 0;
-  while (@i < n) {
-    let itemW = match lookup(items, @i) { Some((w, _)) -> w, None -> 80.0 };
-    let needed = if (@curCount == 0) itemW else @curW + gapPx + itemW;
-    if (@curCount > 0 && needed > safeMax) {
-      vecPush(rowStarts, @startIdx);
-      vecPush(rowEnds, @i);
-      startIdx <- @i;
-      curW <- itemW;
-      curCount <- 1
-    } else {
-      curW <- needed;
-      curCount <- @curCount + 1
-    };
-    i <- @i + 1
+  for (i = 0) {
+    if (i < n) {
+      let itemW = match lookup(items, i) { Some((w, _)) -> w, None -> 80.0 };
+      let needed = if (@curCount == 0) itemW else @curW + gapPx + itemW;
+      if (@curCount > 0 && needed > safeMax) {
+        vecPush(rowStarts, @startIdx);
+        vecPush(rowEnds, i);
+        startIdx <- i;
+        curW <- itemW;
+        curCount <- 1
+      } else {
+        curW <- needed;
+        curCount <- @curCount + 1
+      };
+      continue(i + 1)
+    } else { () }
   };
   if (@curCount > 0) {
     vecPush(rowStarts, @startIdx);
@@ -745,21 +753,25 @@ def wrapRow(items: List (Float, View), maxW: Float, gapPx: Float): View / { Buil
   let rc = vecLen(rowStarts);
   let rowNodes = buildList(() -> {
     let r = cell 0;
-    while (@r < rc) {
-      let s = match vecGet(rowStarts, @r) { Some(x) -> x, None -> 0 };
-      let e = match vecGet(rowEnds, @r) { Some(x) -> x, None -> 0 };
-      let rViews = buildList(() -> {
-        let k = cell s;
-        while (@k < e) {
-          match lookup(items, @k) {
-            Some((_, v)) -> emit(v),
-            None -> (),
-          };
-          k <- @k + 1
-        }
-      });
-      emit(row(rViews) |> fillW |> gap(gapPx) |> alignMid);
-      r <- @r + 1
+    for () {
+      if (@r < rc) {
+        let s = match vecGet(rowStarts, @r) { Some(x) -> x, None -> 0 };
+        let e = match vecGet(rowEnds, @r) { Some(x) -> x, None -> 0 };
+        let rViews = buildList(() -> {
+          for (k = s) {
+            if (k < e) {
+              match lookup(items, k) {
+                Some((_, v)) -> emit(v),
+                None -> (),
+              };
+              continue(k + 1)
+            } else { () }
+          }
+        });
+        emit(row(rViews) |> fillW |> gap(gapPx) |> alignMid);
+        r <- @r + 1
+        continue()
+      } else { () }
     }
   });
   col(rowNodes) |> fillW |> gap(gapPx) |> alignStretch
@@ -773,21 +785,22 @@ def wrapRowCentered(items: List (Float, View), maxW: Float, gapPx: Float): View 
   let startIdx = cell 0;
   let curW = cell 0.0;
   let curCount = cell 0;
-  let i = cell 0;
-  while (@i < n) {
-    let itemW = match lookup(items, @i) { Some((w, _)) -> w, None -> 80.0 };
-    let needed = if (@curCount == 0) itemW else @curW + gapPx + itemW;
-    if (@curCount > 0 && needed > safeMax) {
-      vecPush(rowStarts, @startIdx);
-      vecPush(rowEnds, @i);
-      startIdx <- @i;
-      curW <- itemW;
-      curCount <- 1
-    } else {
-      curW <- needed;
-      curCount <- @curCount + 1
-    };
-    i <- @i + 1
+  for (i = 0) {
+    if (i < n) {
+      let itemW = match lookup(items, i) { Some((w, _)) -> w, None -> 80.0 };
+      let needed = if (@curCount == 0) itemW else @curW + gapPx + itemW;
+      if (@curCount > 0 && needed > safeMax) {
+        vecPush(rowStarts, @startIdx);
+        vecPush(rowEnds, i);
+        startIdx <- i;
+        curW <- itemW;
+        curCount <- 1
+      } else {
+        curW <- needed;
+        curCount <- @curCount + 1
+      };
+      continue(i + 1)
+    } else { () }
   };
   if (@curCount > 0) {
     vecPush(rowStarts, @startIdx);
@@ -796,21 +809,25 @@ def wrapRowCentered(items: List (Float, View), maxW: Float, gapPx: Float): View 
   let rc = vecLen(rowStarts);
   let rowNodes = buildList(() -> {
     let r = cell 0;
-    while (@r < rc) {
-      let s = match vecGet(rowStarts, @r) { Some(x) -> x, None -> 0 };
-      let e = match vecGet(rowEnds, @r) { Some(x) -> x, None -> 0 };
-      let rViews = buildList(() -> {
-        let k = cell s;
-        while (@k < e) {
-          match lookup(items, @k) {
-            Some((_, v)) -> emit(v),
-            None -> (),
-          };
-          k <- @k + 1
-        }
-      });
-      emit(row(rViews) |> fillW |> gap(gapPx) |> alignMid |> justifyMid);
-      r <- @r + 1
+    for () {
+      if (@r < rc) {
+        let s = match vecGet(rowStarts, @r) { Some(x) -> x, None -> 0 };
+        let e = match vecGet(rowEnds, @r) { Some(x) -> x, None -> 0 };
+        let rViews = buildList(() -> {
+          for (k = s) {
+            if (k < e) {
+              match lookup(items, k) {
+                Some((_, v)) -> emit(v),
+                None -> (),
+              };
+              continue(k + 1)
+            } else { () }
+          }
+        });
+        emit(row(rViews) |> fillW |> gap(gapPx) |> alignMid |> justifyMid);
+        r <- @r + 1
+        continue()
+      } else { () }
     }
   });
   col(rowNodes) |> fillW |> gap(gapPx) |> alignStretch
@@ -2532,10 +2549,11 @@ def renderIcons(st: GalleryState, isMobile: Bool, stageW: Float): View / { Build
                 });
                 let rem = cols - len(gr);
                 let pads = buildList(() -> {
-                  let p = cell 0;
-                  while (@p < rem) {
-                    emit(emptyBox() |> growW(1.0) |> minWidth(0.0));
-                    p <- @p + 1
+                  for (p = 0) {
+                    if (p < rem) {
+                      emit(emptyBox() |> growW(1.0) |> minWidth(0.0));
+                      continue(p + 1)
+                    } else { () }
                   }
                 });
                 emit(row(listAppend(tiles, pads)) |> fillW |> gap(7.0) |> alignMid)

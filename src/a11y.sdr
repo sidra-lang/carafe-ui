@@ -210,28 +210,31 @@ pub def rovingFindEnabled(
     let steps = cell 0;
     let result: Cell (Option Int) = cell None;
     let done = cell false;
-    while (!(@done)) {
-      let p = @pos;
-      let st = @steps;
-      let enabled = isEnabled(p);
-      let decision = rovingScanDecision(p, st, count, enabled, forward, scanMode);
-      if (enabled) {
-        result <- Some(p);
-        done <- true
-      } else if (decision < 0) {
-        // In clamp mode, fall back to staying on `clampedCur` if it is enabled.
-        if (clampedCur >= 0 && clampedCur < count && isEnabled(clampedCur)) {
-          match dir {
-            RovingHome -> result <- None,
-            RovingEnd -> result <- None,
-            _ -> result <- Some(clampedCur),
-          }
-        };
-        done <- true
-      } else {
-        pos <- decision;
-        steps <- st + 1
-      }
+    for () {
+      if (!(@done)) {
+        let p = @pos;
+        let st = @steps;
+        let enabled = isEnabled(p);
+        let decision = rovingScanDecision(p, st, count, enabled, forward, scanMode);
+        if (enabled) {
+          result <- Some(p);
+          done <- true
+        } else if (decision < 0) {
+          // In clamp mode, fall back to staying on `clampedCur` if it is enabled.
+          if (clampedCur >= 0 && clampedCur < count && isEnabled(clampedCur)) {
+            match dir {
+              RovingHome -> result <- None,
+              RovingEnd -> result <- None,
+              _ -> result <- Some(clampedCur),
+            }
+          };
+          done <- true
+        } else {
+          pos <- decision;
+          steps <- st + 1
+        }
+        continue()
+      } else { () }
     };
     @result
   }

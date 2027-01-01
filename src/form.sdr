@@ -123,18 +123,21 @@ pub def (Choice a, Eq a) => choicePicker(active: Signal a): View / { Build, Env 
   let names = choiceNames(peek(active));
   let opts: Cell (List (String, a)) = cell Nil;
   let cur = cell names;
-  while (match @cur { Nil -> false, _ -> true }) {
-    match @cur {
-      Cons(name, rest) -> {
-        cur <- rest;
-        let optVal: Option a = choiceFromTag(name);
-        match optVal {
-          Some(v) -> opts <- listAppend(@opts, [(name, v)]),
-          None -> (),
-        }
-      },
-      Nil -> (),
-    }
+  for () {
+    if (match @cur { Nil -> false, _ -> true }) {
+      match @cur {
+        Cons(name, rest) -> {
+          cur <- rest;
+          let optVal: Option a = choiceFromTag(name);
+          match optVal {
+            Some(v) -> opts <- listAppend(@opts, [(name, v)]),
+            None -> (),
+          }
+        },
+        Nil -> (),
+      }
+      continue()
+    } else { () }
   };
   segmented(@opts, active)
 }
@@ -164,14 +167,17 @@ pub concept Form a {
 def lookupField(fields: List (String, FormVal), key: String): Option FormVal = {
   let cur = cell fields;
   let found: Cell (Option FormVal) = cell None;
-  while (match @cur { Nil -> false, _ -> match @found { Some(_) -> false, None -> true } }) {
-    match @cur {
-      Cons((k, v), rest) -> {
-        if (k == key) { found <- Some(v) };
-        cur <- rest
-      },
-      Nil -> (),
-    }
+  for () {
+    if (match @cur { Nil -> false, _ -> match @found { Some(_) -> false, None -> true } }) {
+      match @cur {
+        Cons((k, v), rest) -> {
+          if (k == key) { found <- Some(v) };
+          cur <- rest
+        },
+        Nil -> (),
+      }
+      continue()
+    } else { () }
   };
   @found
 }
@@ -179,15 +185,18 @@ def lookupField(fields: List (String, FormVal), key: String): Option FormVal = {
 def replaceField(fields: List (String, FormVal), key: String, nextVal: FormVal): List (String, FormVal) = {
   let acc: Vec (String, FormVal) = vecNew();
   let cur = cell fields;
-  while (match @cur { Nil -> false, _ -> true }) {
-    match @cur {
-      Cons((k, v), rest) -> {
-        if (k == key) { vecPush(acc, (k, nextVal)) }
-        else { vecPush(acc, (k, v)) };
-        cur <- rest
-      },
-      Nil -> (),
-    }
+  for () {
+    if (match @cur { Nil -> false, _ -> true }) {
+      match @cur {
+        Cons((k, v), rest) -> {
+          if (k == key) { vecPush(acc, (k, nextVal)) }
+          else { vecPush(acc, (k, v)) };
+          cur <- rest
+        },
+        Nil -> (),
+      }
+      continue()
+    } else { () }
   };
   vecToList(acc)
 }
@@ -544,13 +553,16 @@ def utf8CpLen(s: String): Int = {
   let n = strLen(s);
   let i = cell 0;
   let cnt = cell 0;
-  while (@i < n) {
-    let b = strByteAt(s, @i) & 255;
-    if (b < 0x80) { i <- @i + 1 }
-    else if (b >= 0xF0) { i <- @i + 4 }
-    else if (b >= 0xE0) { i <- @i + 3 }
-    else { i <- @i + 2 };
-    cnt <- @cnt + 1
+  for () {
+    if (@i < n) {
+      let b = strByteAt(s, @i) & 255;
+      if (b < 0x80) { i <- @i + 1 }
+      else if (b >= 0xF0) { i <- @i + 4 }
+      else if (b >= 0xE0) { i <- @i + 3 }
+      else { i <- @i + 2 };
+      cnt <- @cnt + 1
+      continue()
+    } else { () }
   };
   @cnt
 }
@@ -558,24 +570,26 @@ def utf8CpLen(s: String): Int = {
 def utf8PrefixBytes(s: String, cpCount: Int): Int = {
   let n = strLen(s);
   let i = cell 0;
-  let cnt = cell 0;
-  while (@i < n && @cnt < cpCount) {
-    let b = strByteAt(s, @i) & 255;
-    if (b < 0x80) { i <- @i + 1 }
-    else if (b >= 0xF0) { i <- @i + 4 }
-    else if (b >= 0xE0) { i <- @i + 3 }
-    else { i <- @i + 2 };
-    cnt <- @cnt + 1
+  for (cnt = 0) {
+    if (@i < n && cnt < cpCount) {
+      let b = strByteAt(s, @i) & 255;
+      if (b < 0x80) { i <- @i + 1 }
+      else if (b >= 0xF0) { i <- @i + 4 }
+      else if (b >= 0xE0) { i <- @i + 3 }
+      else { i <- @i + 2 };
+      continue(cnt + 1)
+    } else { () }
   };
   @i
 }
 
 def repeatBullets(count: Int): String = {
   let out = cell "";
-  let i = cell 0;
-  while (@i < count) {
-    out <- @out + "•";
-    i <- @i + 1
+  for (i = 0) {
+    if (i < count) {
+      out <- @out + "•"
+      continue(i + 1)
+    } else { () }
   };
   @out
 }
@@ -585,19 +599,22 @@ def utf8ByteToCpIdx(s: String, targetByte: Int): Int = {
   let lim = if (targetByte < 0) 0 else if (targetByte > n) n else targetByte;
   let i = cell 0;
   let cnt = cell 0;
-  while (@i < lim) {
-    let b = strByteAt(s, @i) & 255;
-    let step = if (b < 0x80) 1
-      else if (b >= 0xF0) 4
-      else if (b >= 0xE0) 3
-      else if (b >= 0xC0) 2
-      else 1;
-    if (@i + step > lim) {
-      i <- lim
-    } else {
-      i <- @i + step;
-      cnt <- @cnt + 1
-    }
+  for () {
+    if (@i < lim) {
+      let b = strByteAt(s, @i) & 255;
+      let step = if (b < 0x80) 1
+        else if (b >= 0xF0) 4
+        else if (b >= 0xE0) 3
+        else if (b >= 0xC0) 2
+        else 1;
+      if (@i + step > lim) {
+        i <- lim
+      } else {
+        i <- @i + step;
+        cnt <- @cnt + 1
+      }
+      continue()
+    } else { () }
   };
   @cnt
 }
@@ -633,22 +650,23 @@ pub def passwordSyncMaskedWithCursor(
   else {
     let firstIns = cell (-1);
     let lastIns = cell (-1);
-    let i = cell 0;
     let ci = cell 0;
-    while (@i < n) {
-      let isBul = isBulletAt(nextDisp, @i, n);
-      if (!isBul) {
-        if (@firstIns < 0) { firstIns <- @ci };
-        lastIns <- @ci
-      };
-      let b = strByteAt(nextDisp, @i) & 255;
-      let step = if (b < 0x80) 1
-        else if (b >= 0xF0) 4
-        else if (b >= 0xE0) 3
-        else if (b >= 0xC0) 2
-        else 1;
-      i <- @i + (if (@i + step > n) n - @i else step);
-      ci <- @ci + 1
+    for (i = 0) {
+      if (i < n) {
+        let isBul = isBulletAt(nextDisp, i, n);
+        if (!isBul) {
+          if (@firstIns < 0) { firstIns <- @ci };
+          lastIns <- @ci
+        };
+        let b = strByteAt(nextDisp, i) & 255;
+        let step = if (b < 0x80) 1
+          else if (b >= 0xF0) 4
+          else if (b >= 0xE0) 3
+          else if (b >= 0xC0) 2
+          else 1;
+        ci <- @ci + 1
+        continue(i + (if (i + step > n) n - i else step))
+      } else { () }
     };
     let totalCps = @ci;
     if (@firstIns >= 0) {
@@ -787,15 +805,18 @@ instance IntoView PasswordFieldSpec {
           } else {
             let cnt = carafe.tree.nodeChildCount(cur);
             let idx = cell 0;
-            while (@idx < cnt) {
-              match carafe.tree.nodeChildAt(cur, @idx) {
-                Some(cid) -> match carafe.tree.treeGet(t, cid) {
-                  Some(ch) -> visit(ch, depth + 1),
+            for () {
+              if (@idx < cnt) {
+                match carafe.tree.nodeChildAt(cur, @idx) {
+                  Some(cid) -> match carafe.tree.treeGet(t, cid) {
+                    Some(ch) -> visit(ch, depth + 1),
+                    None -> (),
+                  },
                   None -> (),
-                },
-                None -> (),
-              };
-              idx <- @idx + 1
+                };
+                idx <- @idx + 1
+                continue()
+              } else { () }
             }
           }
         }
@@ -951,14 +972,15 @@ pub def otpFilterDigits(raw: String, maxLen: Int): String = {
     let n = strLen(raw);
     let out = cell "";
     let taken = cell 0;
-    let i = cell 0;
-    while (@i < n && @taken < maxLen) {
-      let b = strByteAt(raw, @i) & 255;
-      if (b >= 48 && b <= 57) {
-        out <- @out + strSlice(raw, @i, @i + 1);
-        taken <- @taken + 1
-      };
-      i <- @i + 1
+    for (i = 0) {
+      if (i < n && @taken < maxLen) {
+        let b = strByteAt(raw, i) & 255;
+        if (b >= 48 && b <= 57) {
+          out <- @out + strSlice(raw, i, i + 1);
+          taken <- @taken + 1
+        };
+        continue(i + 1)
+      } else { () }
     };
     @out
   }
@@ -1175,44 +1197,47 @@ instance IntoView OTPInputSpec {
 
     let boxes = buildList(() -> {
       let i = cell 0;
-      while (@i < len) {
-        let idx = @i;
-        let charAtFn = () -> otpSlotAt(get(sp.sig), idx);
-        let dispFn = () -> {
-          let ch = charAtFn();
-          if (sp.masked && strLen(ch) > 0) "•" else ch
-        };
-        let isActive = () -> get(activeIdx) == idx;
-        let b0 = row([
-          text(dispFn)
-          |> maxLines(1)
-          |> size(T.fontLg)
-          |> weight(600)
-          |> mono
-          |> tabularNums
-          |> ink(T.ink),
-        ])
-          |> width(tok(th -> if (isTouchScale(th)) 44.0 else 40.0))
-          |> height(tok(th -> if (isTouchScale(th)) 50.0 else 46.0))
-          |> alignMid
-          |> justifyMid
-          |> bg(T.surface)
-          |> border(tok(_ -> if (isActive() || (sp.invalidFn)()) 1.5 else 1.0), tok(th ->
-            if ((sp.invalidFn)()) th.colors.danger
-            else if (isActive()) th.surfaces.focusBorder
-            else th.colors.border
-          ))
-          |> focusVisibleRing
-          |> radius(T.radiusMd)
-          |> cursor(() -> if ((sp.disabledFn)()) CursorNotAllowed else CursorText)
-          |> opacity(() -> if ((sp.disabledFn)()) 0.5 else 1.0)
-          |> onClick(() -> if (!((sp.disabledFn)())) focusSlot(idx))
-          |> onKey(handleKey)
-          |> ariaLabel("Digit " + intToStr(idx + 1) + " of " + intToStr(len))
-          |> ariaRole("textbox")
-          |> testId(sp.tid + "-slot-" + intToStr(idx));
-        emit(b0);
-        i <- idx + 1
+      for () {
+        if (@i < len) {
+          let idx = @i;
+          let charAtFn = () -> otpSlotAt(get(sp.sig), idx);
+          let dispFn = () -> {
+            let ch = charAtFn();
+            if (sp.masked && strLen(ch) > 0) "•" else ch
+          };
+          let isActive = () -> get(activeIdx) == idx;
+          let b0 = row([
+            text(dispFn)
+            |> maxLines(1)
+            |> size(T.fontLg)
+            |> weight(600)
+            |> mono
+            |> tabularNums
+            |> ink(T.ink),
+          ])
+            |> width(tok(th -> if (isTouchScale(th)) 44.0 else 40.0))
+            |> height(tok(th -> if (isTouchScale(th)) 50.0 else 46.0))
+            |> alignMid
+            |> justifyMid
+            |> bg(T.surface)
+            |> border(tok(_ -> if (isActive() || (sp.invalidFn)()) 1.5 else 1.0), tok(th ->
+              if ((sp.invalidFn)()) th.colors.danger
+              else if (isActive()) th.surfaces.focusBorder
+              else th.colors.border
+            ))
+            |> focusVisibleRing
+            |> radius(T.radiusMd)
+            |> cursor(() -> if ((sp.disabledFn)()) CursorNotAllowed else CursorText)
+            |> opacity(() -> if ((sp.disabledFn)()) 0.5 else 1.0)
+            |> onClick(() -> if (!((sp.disabledFn)())) focusSlot(idx))
+            |> onKey(handleKey)
+            |> ariaLabel("Digit " + intToStr(idx + 1) + " of " + intToStr(len))
+            |> ariaRole("textbox")
+            |> testId(sp.tid + "-slot-" + intToStr(idx));
+          emit(b0);
+          i <- idx + 1
+          continue()
+        } else { () }
       }
     });
     stack([

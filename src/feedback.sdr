@@ -111,17 +111,14 @@ def drawThinArc(
 ): Void = {
   if (r > 0.5 && sweepRad > 0.001 && segments > 0) {
     let step = sweepRad / intToFloat(segments);
-    let i = cell 0;
-    let prevX = cell (cx + r * cos(startRad));
-    let prevY = cell (cy + r * sin(startRad));
-    while (@i < segments) {
-      let a = startRad + step * intToFloat(@i + 1);
-      let nx = cx + r * cos(a);
-      let ny = cy + r * sin(a);
-      drawLine(p, @prevX, @prevY, nx, ny, thickness, color);
-      prevX <- nx;
-      prevY <- ny;
-      i <- @i + 1
+    for (prevX = (cx + r * cos(startRad)), prevY = (cy + r * sin(startRad)), i = 0) {
+      if (i < segments) {
+        let a = startRad + step * intToFloat(i + 1);
+        let nx = cx + r * cos(a);
+        let ny = cy + r * sin(a);
+        drawLine(p, prevX, prevY, nx, ny, thickness, color);
+        continue(nx, ny, i + 1)
+      } else { () }
     }
   }
 }
@@ -627,19 +624,20 @@ pub def skeletonLines(count: Int): View / { Build, Env } = {
     30.0
   );
   let kids = buildList(() -> {
-    let i = cell 0;
-    while (@i < n) {
-      let idx = @i;
-      let isLast = n > 1 && idx == n - 1;
-      let ln = if (isLast) {
-        row([
-          intoView(skeletonLine(0.0) |> skeletonFillW |> skeletonAnimated(false)),
-        ]) |> padTRBL(0.0, 72.0, 0.0, 0.0) |> fillW
-      } else {
-        intoView(skeletonLine(0.0) |> skeletonFillW |> skeletonAnimated(false))
-      };
-      emit(ln);
-      i <- idx + 1
+    for (i = 0) {
+      if (i < n) {
+        let idx = i;
+        let isLast = n > 1 && idx == n - 1;
+        let ln = if (isLast) {
+          row([
+            intoView(skeletonLine(0.0) |> skeletonFillW |> skeletonAnimated(false)),
+          ]) |> padTRBL(0.0, 72.0, 0.0, 0.0) |> fillW
+        } else {
+          intoView(skeletonLine(0.0) |> skeletonFillW |> skeletonAnimated(false))
+        };
+        emit(ln);
+        continue(idx + 1)
+      } else { () }
     }
   });
   col(kids)

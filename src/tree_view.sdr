@@ -444,24 +444,25 @@ instance IntoView (TreeViewSpec a) {
               setNodeCustomPaint(gn, Some((p: Painter, inner: Rect) -> {
                 let lineCol = (useTheme()).surfaces.borderSubtle;
                 let midY = inner.y + inner.h * 0.5;
-                let d = cell 1;
-                while (@d <= depthNow) {
-                  let gx = inner.x + 15.0 + intToFloat(@d - 1) * stepF;
-                  if (@d == depthNow) {
-                    let bendR = 4.0;
-                    let armEnd = gx + maxFloat(6.0, stepF * 0.55);
-                    if (isLast) {
-                      drawLine(p, gx, inner.y, gx, maxFloat(inner.y, midY - bendR), 1.0, lineCol);
-                      drawLine(p, gx, maxFloat(inner.y, midY - bendR), gx + bendR, midY, 1.0, lineCol);
-                      drawLine(p, gx + bendR, midY, armEnd, midY, 1.0, lineCol)
+                for (d = 1) {
+                  if (d <= depthNow) {
+                    let gx = inner.x + 15.0 + intToFloat(d - 1) * stepF;
+                    if (d == depthNow) {
+                      let bendR = 4.0;
+                      let armEnd = gx + maxFloat(6.0, stepF * 0.55);
+                      if (isLast) {
+                        drawLine(p, gx, inner.y, gx, maxFloat(inner.y, midY - bendR), 1.0, lineCol);
+                        drawLine(p, gx, maxFloat(inner.y, midY - bendR), gx + bendR, midY, 1.0, lineCol);
+                        drawLine(p, gx + bendR, midY, armEnd, midY, 1.0, lineCol)
+                      } else {
+                        drawLine(p, gx, inner.y, gx, inner.y + inner.h, 1.0, lineCol);
+                        drawLine(p, gx, midY, armEnd, midY, 1.0, lineCol)
+                      }
                     } else {
-                      drawLine(p, gx, inner.y, gx, inner.y + inner.h, 1.0, lineCol);
-                      drawLine(p, gx, midY, armEnd, midY, 1.0, lineCol)
-                    }
-                  } else {
-                    drawLine(p, gx, inner.y, gx, inner.y + inner.h, 1.0, lineCol)
-                  };
-                  d <- @d + 1
+                      drawLine(p, gx, inner.y, gx, inner.y + inner.h, 1.0, lineCol)
+                    };
+                    continue(d + 1)
+                  } else { () }
                 }
               }));
               setNodeCustomPaintCacheable(gn, false);

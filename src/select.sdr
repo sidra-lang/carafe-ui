@@ -86,19 +86,21 @@ pub def selectContainsFold(haystack: String, needle: String): Bool = {
     if (nLen > hLen) false
     else {
       let maxStart = hLen - nLen;
-      let i = cell 0;
       let found = cell false;
-      while (@i <= maxStart && !(@found)) {
-        let j = cell 0;
-        let ok = cell true;
-        while (@j < nLen && @ok) {
-          let hb = asciiLowerByte(strByteAt(haystack, @i + @j) & 255);
-          let nb = asciiLowerByte(strByteAt(needle, @j) & 255);
-          if (hb != nb) { ok <- false };
-          j <- @j + 1
-        };
-        if (@ok) { found <- true };
-        i <- @i + 1
+      for (i = 0) {
+        if (i <= maxStart && !(@found)) {
+          let ok = cell true;
+          for (j = 0) {
+            if (j < nLen && @ok) {
+              let hb = asciiLowerByte(strByteAt(haystack, i + j) & 255);
+              let nb = asciiLowerByte(strByteAt(needle, j) & 255);
+              if (hb != nb) { ok <- false };
+              continue(j + 1)
+            } else { () }
+          };
+          if (@ok) { found <- true };
+          continue(i + 1)
+        } else { () }
       };
       @found
     }
