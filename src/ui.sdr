@@ -21,10 +21,10 @@ use carafe.reactive.Env
 use carafe.signal.{
   Signal, Live, liveRead, signal, get, set, setEq, update, peek, effect, bindLive, withOwner, onCleanup, (:=), (~=)
 }
-use carafe.anim.{Anim, Instant, Linear, LoopRepeat, easeOut, springSnappy, motionSpring, animate, animLoopFps, animValue, animTo, animToThen, getAnim, reducedMotion}
+use carafe.anim.{Anim, Motion, Instant, Linear, LoopRepeat, easeOut, springSnappy, motionSpring, animate, animLoopFps, animValue, animTo, animToThen, getAnim, reducedMotion}
 use carafe.async.{setTimeout, clearTimer}
 use carafe.text.{editNew, editSetPreedit}
-use carafe.tree.{TreeNode, nodeEditState, nodeEnsureOwner, nodeIsLayer, nodeLayoutRect, nodeInnerRect, nodeMinH, nodeMinW, nodeMultiline, nodeOffsetX, nodeOpacity, nodePad, nodePlaceholder, nodeScale, setNodeBg, setNodeBorderColor, setNodeBorders, setNodeCaretColor, setNodeCaretScrollPending, setNodeCursor, setNodeCustomPaint, setNodeCustomPaintCacheable, setNodeEditState, setNodeEnterKeyHint, setNodeFocusBorderColor, setNodeFocusable, setNodeInert, setNodeIntrinsicValid, setNodeIsTextInput, setNodeMinH, setNodeMinW, setNodeMultiline, setNodeOffsetX, setNodeOnAfterLayout, setNodeOnEditChange, setNodeOnEditSubmit, setNodeOpacity, setNodePad, setNodePlaceholder, setNodePlaceholderColor, setNodePointerEvents, setNodeRadius, setNodeScale, setNodeSelectionColor, setNodeSubmitOnEnter, setNodeTextColor, setTreeCaretToolbarVisible, setTreeDesktopSelMenuVisible, setTreeFocusedId, setTreeImeStateGen, setTreePendingFocusIme, treeFocusedId, treeImeStateGen, markNodeLayoutDirty, markNodePaintDirty, markLayerTransformDirty, promoteNodeLayer, demoteNodeLayer}
+use carafe.tree.{TreeNode, nodeAlive, nodeEditState, nodeEnsureOwner, nodeIsLayer, nodeLayoutRect, nodeInnerRect, nodeMinH, nodeMinW, nodeMultiline, nodeOffsetX, nodeOpacity, nodePad, nodePlaceholder, nodeScale, setNodeBg, setNodeBorderColor, setNodeBorders, setNodeCaretColor, setNodeCaretScrollPending, setNodeCursor, setNodeCustomPaint, setNodeCustomPaintCacheable, setNodeEditState, setNodeEnterKeyHint, setNodeFocusBorderColor, setNodeFocusable, setNodeInert, setNodeIntrinsicValid, setNodeIsTextInput, setNodeMinH, setNodeMinW, setNodeMultiline, setNodeOffsetX, setNodeOnAfterLayout, setNodeOnEditChange, setNodeOnEditSubmit, setNodeOpacity, setNodePad, setNodePlaceholder, setNodePlaceholderColor, setNodePointerEvents, setNodeRadius, setNodeScale, setNodeSelectionColor, setNodeSubmitOnEnter, setNodeTextColor, setTreeCaretToolbarVisible, setTreeDesktopSelMenuVisible, setTreeFocusedId, setTreeImeStateGen, setTreePendingFocusIme, treeFocusedId, treeImeStateGen, markNodeLayoutDirty, markNodePaintDirty, markLayerTransformDirty, promoteNodeLayer, demoteNodeLayer}
 use carafe.view.{
   View, FocusController, focusController, bindFocus, focusInput, focusInputEnd,
   withNode, minHitTarget,
@@ -444,6 +444,57 @@ def autoLayerOffsetX(anim: Anim Float): View -> View = (v: View) -> withNode(v, 
       }
     }
   }))
+)
+
+/// AutoLayer-safe reactive horizontal offset driven by a target getter and spring motion:
+/// 0 permanent GPU layers at rest (even at non-zero resting offsets such as toggle ON = 16/20pt);
+/// promotes the node only while an animated slide is in flight and demotes cleanly back to Base Layer 0 on settle.
+def autoLayerSpringOffsetX(targetFn: () -> Float, mot: Motion): View -> View = (v: View) -> withNode(v, n ->
+  withOwner(nodeEnsureOwner(n), () -> {
+    let initX = targetFn();
+    let anim = animValue(initX);
+    let slideGen = cell 0;
+    let inited = cell false;
+    let lastTarget = cell initX;
+    bindLive(anim, dx -> {
+      if (nodeOffsetX(n) != dx) {
+        setNodeOffsetX(n, dx);
+        if (nodeIsLayer(n)) {
+          markLayerTransformDirty(v.tree, v.id)
+        } else {
+          markNodePaintDirty(v.tree, v.id)
+        }
+      }
+    });
+    effect(() -> {
+      let nextX = targetFn();
+      if (!(@inited)) {
+        inited <- true;
+        lastTarget <- nextX;
+        if (nodeOffsetX(n) != nextX) {
+          setNodeOffsetX(n, nextX);
+          markNodePaintDirty(v.tree, v.id)
+        };
+        animTo(anim, nextX, Instant)
+      } else if (nextX != @lastTarget) {
+        lastTarget <- nextX;
+        if (reducedMotion() || themeReducedMotion()) {
+          slideGen <- @slideGen + 1;
+          if (nodeAlive(n) && nodeIsLayer(n)) { demoteNodeLayer(v.tree, v.id) };
+          animTo(anim, nextX, Instant)
+        } else {
+          let gen = @slideGen + 1;
+          slideGen <- gen;
+          if (nodeAlive(n) && !(nodeIsLayer(n))) { promoteNodeLayer(v.tree, v.id) };
+          animToThen(anim, nextX, mot, () -> {
+            if (@slideGen == gen && nodeAlive(n) && nodeIsLayer(n)) {
+              demoteNodeLayer(v.tree, v.id)
+            }
+          })
+        }
+      }
+    })
+  })
 )
 
 // ============================================================================
@@ -2090,11 +2141,13 @@ pub def checkbox(label: String, checked: Signal Bool): View / { Build, Env } = {
 }
 
 /// Controlled flat crisp pill toggle switch driven by `(checkedFn, onToggle)` with borderless spring knob.
+/// Uses transient AutoLayer promotion: 0 permanent GPU layers at rest (both ON and OFF),
+/// promoting the knob only while its spring slide is in flight and demoting cleanly on settle.
 pub def toggleOn(label: String, checkedFn: () -> Bool, onToggle: () -> Void): View / { Build, Env } = {
-  let knobX = animate(() -> {
+  let targetKnobX = () -> {
     let th = useTheme();
     if (checkedFn()) (if (isTouchScale(th)) 20.0 else 16.0) else 0.0
-  }, springSnappy());
+  };
   let trackBg = animate(() -> {
     let th = useTheme();
     if (checkedFn()) th.colors.accent
@@ -2118,7 +2171,7 @@ pub def toggleOn(label: String, checkedFn: () -> Bool, onToggle: () -> Void): Vi
     |> height(knobSz)
     |> bg(knobBg)
     |> radius(knobRad)
-    |> offsetX(knobX),
+    |> autoLayerSpringOffsetX(targetKnobX, springSnappy()),
   ])
     |> width(trackW)
     |> height(trackH)

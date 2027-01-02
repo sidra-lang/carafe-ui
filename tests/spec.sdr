@@ -3799,6 +3799,7 @@ def main(): Void = {
   testCraftTop10Upgrades();
   testMarkdownCacheEvictionAndOptsKey();
   testWave6Upstreams();
+  testToggleOnAutoLayerZeroAtRest();
   printLn("ALL carafe_ui tests passed.")
 }
 
@@ -3874,4 +3875,57 @@ def testWave6Upstreams(): Void = {
   assert(strLen((carafe_ui.icon.iconListChecks()).path) > 0);
   assert(strLen((carafe_ui.icon.iconImageOff()).path) > 0);
   printLn("[PASS] carafe_ui.wave6_upstreams (diffTextLines, highlightCodeLinesWith, universal icons)")
+}
+
+def testToggleOnAutoLayerZeroAtRest(): Void = {
+  setThemeScale(ScaleTouch);
+  let onA = signal(true);
+  let onB = signal(false);
+  let t = testerNewDsl(360.0, 480.0, () ->
+    carafe.dsl.col([
+      toggleOn("On Toggle", () -> get(onA), () -> onA := !peek(onA)) |> testId("tgl-al-a"),
+      toggleOn("Off Toggle", () -> get(onB), () -> onB := !peek(onB)) |> testId("tgl-al-b"),
+    ]) |> fillW |> pad(12.0) |> gap(8.0)
+  );
+  let _ = testerStep(t);
+  // Both ON (offsetX = 20pt) and OFF (offsetX = 0pt) MUST occupy 0 permanent GPU layers at rest!
+  assert(testerActiveLayerCount(t) == 0);
+
+  // Clicking toggles promotes ONLY the sliding knob during spring motion, then demotes cleanly back to 0 on settle.
+  assert(testerClickTag(t, "tgl-al-b"));
+  let _ = testerStep(t);
+  assert(get(onB) == true);
+  assert(testerActiveLayerCount(t) == 1);
+  let _ = testerSettleAnims(t);
+  assert(testerActiveLayerCount(t) == 0);
+
+  // Reduced motion snaps cleanly with 0 promoted layers even mid-transition.
+  testerSetReducedMotion(t, true);
+  assert(testerClickTag(t, "tgl-al-a"));
+  let _ = testerStep(t);
+  assert(get(onA) == false);
+  assert(testerActiveLayerCount(t) == 0);
+  testerSetReducedMotion(t, false);
+
+  // Stress test: 64 resting toggles (mix of ON and OFF) MUST occupy 0 GPU layers at rest!
+  let items: Cell (List Int) = cell Nil;
+  for (i = 63) {
+    if (i >= 0) {
+      items <- Cons(i, @items);
+      continue(i - 1)
+    }
+  };
+  let listSig = signal(@items);
+  let tMany = testerNewDsl(360.0, 640.0, () ->
+    carafe.dsl.col([
+      carafe.dsl.each(listSig, (idx: Int) -> intToStr(idx), (idxSig: Signal Int) ->
+        toggleOn("", () -> (get(idxSig) % 2) == 0, () -> ())
+      ),
+    ]) |> fillW
+  );
+  let _ = testerStep(tMany);
+  assert(testerActiveLayerCount(tMany) == 0);
+
+  setThemeScale(ScaleCompact);
+  printLn("[PASS] carafe_ui.toggleOn_autoLayer (0 GPU layers at rest for ON/OFF & 64-item list, transient promote during spring slide, demote on settle)")
 }
