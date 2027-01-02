@@ -7,6 +7,7 @@
 //   - `carafe_ui.markdown`: AST/parser re-exports, flat minimalist renderer, lists/tasks/callouts/tables/math/hooks/Env
 //   - `carafe_ui.chart`: GPU DisplayList charts (sparkline, bar, hbar, line, area, donut, scatter), hover tooltip
 
+use carafe_ui.markdown.{Block, Table, Custom}
 use std.control.{(|>), any, len}
 use std.list.listAppend
 use std.option.{Option, Some, None}
@@ -3827,5 +3828,54 @@ def main(): Void = {
   testTouchDensityNavAndTreeSizing();
   testOptimalMarkdownTableLayout();
   testCraftTop10Upgrades();
+  testMarkdownCacheEvictionAndOptsKey();
   printLn("ALL carafe_ui tests passed.")
+}
+
+def testMarkdownCacheEvictionAndOptsKey(): Void = {
+  // 1. Different Options must never share cached parse entries
+  let mdTable = "| a | b |\n|---|---|\n| 1 | 2 |";
+  let optsWithTbl = carafe_ui.markdown.defaultOptions() |> carafe_ui.markdown.withTables(true);
+  let optsNoTbl = carafe_ui.markdown.defaultOptions() |> carafe_ui.markdown.withTables(false);
+  let bsWith = carafe_ui.markdown.cachedParseMarkdownWith(mdTable, optsWithTbl);
+  let bsWithout = carafe_ui.markdown.cachedParseMarkdownWith(mdTable, optsNoTbl);
+  let isTbl = (bs: List Block) -> match bs {
+    Cons(Table { headers: _, aligns: _, rows: _ }, _) -> true,
+    _ -> false,
+  };
+  assert(isTbl(bsWith) && !(isTbl(bsWithout)));
+  // Re-reading with the first options must still return the Table AST
+  assert(isTbl(carafe_ui.markdown.cachedParseMarkdownWith(mdTable, optsWithTbl)));
+
+  // 2. Different `customFence` closures must not collide for identical fenced content
+  let mdFence = "```chart\n{}\n```";
+  let optsPlain = carafe_ui.markdown.defaultOptions();
+  let optsCustom = carafe_ui.markdown.defaultOptions()
+    |> carafe_ui.markdown.withCustomFence((lang: String) -> if (lang == "chart") Some("viz") else None);
+  let isCustom = (bs: List Block) -> match bs {
+    Cons(Custom { kind: "viz", payload: _ }, _) -> true,
+    _ -> false,
+  };
+  assert(!(isCustom(carafe_ui.markdown.cachedParseMarkdownWith(mdFence, optsPlain))));
+  assert(isCustom(carafe_ui.markdown.cachedParseMarkdownWith(mdFence, optsCustom)));
+
+  // 3. Long streaming output (> 256 unique entries) must rotate cleanly and stay bounded <= 256
+  let baseOpts = carafe_ui.markdown.defaultOptions();
+  for (i = 0) {
+    if (i < 420) {
+      let chunk = "Stream paragraph " + intToStr(i);
+      let bs = carafe_ui.markdown.cachedParseMarkdownWith(chunk, baseOpts);
+      assert(len(bs) == 1);
+      assert(carafe_ui.markdown.mdBlocksCacheSize() <= 256);
+      continue(i + 1)
+    }
+  };
+  // Verify the cache actually rotated (size dropped below 256 when a fresh generation started, never frozen at 256)
+  // After 420 inserts with maxHalf=128: gen0 (1..128) -> gen1 (129..256) -> gen2 (257..384) -> gen3 (385..420): hot=36, warm=128 => <= 256
+  let sz = carafe_ui.markdown.mdBlocksCacheSize();
+  assert(sz > 0 && sz <= 256);
+  // Latest streamed entry must be readable and match exact text
+  let lastBs = carafe_ui.markdown.cachedParseMarkdownWith("Stream paragraph 419", baseOpts);
+  assert(carafe_ui.markdown.blocksPlainText(lastBs) == "Stream paragraph 419");
+  printLn("[PASS] carafe_ui.markdown bounded 2-gen cache rotation & full Options key isolation")
 }

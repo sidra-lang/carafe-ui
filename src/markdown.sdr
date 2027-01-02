@@ -79,6 +79,7 @@ pub use markdown.ast.{
   Options, clampMaxDepth, defaultOptions, commonMarkOptions,
   withTables, withStrikethrough, withTaskLists, withCallouts, withDisplayMath, withMaxDepth, withCustomFence
 }
+use markdown.scan.asciiLower
 pub use markdown.scan.{isSafeUrl, isWebUrl}
 pub use markdown.inline.{hasInlineSyntax, parseInline, parseInlineWith}
 pub use markdown.block.{parse, parseWith, parseBlocks, parseBlocksWith}
@@ -876,8 +877,59 @@ def inlinesIsSingleCodeSpan(inlines: List Inline): Bool = match inlines {
   _ -> false,
 }
 
-def mdTableLayoutCache: Map String TableLayoutResult = mapNew()
-def mdTableLayoutCacheCount: Cell Int = cell 0
+data GenCache v {
+  hot: Cell (Map String v),
+  warm: Cell (Map String v),
+  hotCount: Cell Int,
+  warmCount: Cell Int,
+  maxHalf: Int,
+}
+
+def genCacheNew(maxHalf: Int): GenCache v = GenCache {
+  hot: cell mapNew(),
+  warm: cell mapNew(),
+  hotCount: cell 0,
+  warmCount: cell 0,
+  maxHalf: if (maxHalf < 1) 1 else maxHalf,
+}
+
+def genCacheGet(c: GenCache v, key: String): Option v =
+  match mapGet(@c.hot, key) {
+    Some(v) -> Some(v),
+    None -> match mapGet(@c.warm, key) {
+      Some(v) -> {
+        if (@c.hotCount < c.maxHalf) {
+          mapInsert(@c.hot, key, v);
+          c.hotCount <- @c.hotCount + 1
+        };
+        Some(v)
+      },
+      None -> None,
+    },
+  }
+
+def genCachePut(c: GenCache v, key: String, val: v): Void = {
+  let alreadyHot = match mapGet(@c.hot, key) {
+    Some(_) -> true,
+    None -> false,
+  };
+  if (alreadyHot) {
+    mapInsert(@c.hot, key, val)
+  } else {
+    if (@c.hotCount >= c.maxHalf) {
+      c.warm <- @c.hot;
+      c.warmCount <- @c.hotCount;
+      c.hot <- mapNew();
+      c.hotCount <- 0
+    };
+    mapInsert(@c.hot, key, val);
+    c.hotCount <- @c.hotCount + 1
+  }
+}
+
+def genCacheSize(c: GenCache v): Int = @c.hotCount + @c.warmCount
+
+def mdTableLayoutCache: GenCache TableLayoutResult = genCacheNew(64)
 
 def alignTagInt(a: Align): Int = match a {
   AlignLeft -> 0,
@@ -1042,7 +1094,7 @@ def renderMdTable(
     let effStageMaxW = if (stageWi > proseWi) intToFloat(stageWi) else proseW;
 
     let cacheKey = buildMdTableCacheKey(headers, aligns, rows, s, proseWi, stageWi, hooks.tableAutoRightAlign);
-    let layout = match mapGet(mdTableLayoutCache, cacheKey) {
+    let layout = match genCacheGet(mdTableLayoutCache, cacheKey) {
       Some(cached) if (arrayLen(cached.colWidths) == colCount) -> cached,
       _ -> {
         // Convert rows into arrays once for unbiased sampling
@@ -1174,10 +1226,7 @@ def renderMdTable(
           proseCap,
           hooks.tableAutoRightAlign
         );
-        if (@mdTableLayoutCacheCount < 128) {
-          mapInsert(mdTableLayoutCache, cacheKey, solved);
-          mdTableLayoutCacheCount <- @mdTableLayoutCacheCount + 1
-        };
+        genCachePut(mdTableLayoutCache, cacheKey, solved);
         solved
       },
     };
@@ -2224,22 +2273,85 @@ pub def richMarkdownHooks(ext: MdRichExtensions): MdHooks = {
     |> withTableAutoRightAlign(ext.tableAutoRightAlign)
 }
 
-def richMdBlocksCache: Map String (List Block) = mapNew()
-def richMdBlocksCacheCount: Cell Int = cell 0
+def richMdBlocksCache: GenCache (List Block) = genCacheNew(128)
 
-/// Parse Markdown blocks with a bounded 256-entry cache (bypassing very large payloads > 64 KB).
+/// Current entry count across both hot and warm generations of the Markdown parse cache.
+pub def mdBlocksCacheSize(): Int = genCacheSize(richMdBlocksCache)
+
+def pushFenceTagKey(b: Bytes, raw: String, opts: Options): Void = {
+  if (strContains(raw, "```") || strContains(raw, "~~~")) {
+    let n = strLen(raw);
+    for (i = 0) {
+      if (i < n) {
+        let lineEnd = for (j = i) {
+          if (j < n && strByteAt(raw, j) != 10) continue(j + 1) else j
+        };
+        // Skip up to 3 leading spaces (CommonMark fenced code block rule)
+        let s0 = for (k = i) {
+          if (k < lineEnd && k - i < 3 && strByteAt(raw, k) == 32) continue(k + 1) else k
+        };
+        if (s0 + 2 < lineEnd) {
+          let ch = strByteAt(raw, s0);
+          if ((ch == 96 || ch == 126) && strByteAt(raw, s0 + 1) == ch && strByteAt(raw, s0 + 2) == ch) {
+            let fEnd = for (k = s0 + 3) {
+              if (k < lineEnd && strByteAt(raw, k) == ch) continue(k + 1) else k
+            };
+            let t0 = for (k = fEnd) {
+              if (k < lineEnd && (strByteAt(raw, k) == 32 || strByteAt(raw, k) == 9)) continue(k + 1) else k
+            };
+            let t1 = for (k = t0) {
+              let cb = if (k < lineEnd) strByteAt(raw, k) else 0;
+              if (k < lineEnd && cb != 32 && cb != 9 && cb != 13) continue(k + 1) else k
+            };
+            if (t1 > t0) {
+              let lang = asciiLower(strSlice(raw, t0, t1));
+              bytesPushStr(b, lang);
+              bytesPushStr(b, "=");
+              match (opts.customFence)(lang) {
+                Some(kind) -> {
+                  bytesPushStr(b, "1:");
+                  bytesPushStr(b, kind)
+                },
+                None -> bytesPushStr(b, "0"),
+              };
+              bytesPushStr(b, ";")
+            }
+          }
+        };
+        continue(lineEnd + 1)
+      }
+    }
+  }
+}
+
+def buildMdBlocksCacheKey(raw: String, opts: Options): String = {
+  let b = bytesNew();
+  bytesPushStr(b, if (opts.tables) "1" else "0");
+  bytesPushStr(b, if (opts.strikethrough) "1" else "0");
+  bytesPushStr(b, if (opts.taskLists) "1" else "0");
+  bytesPushStr(b, if (opts.callouts) "1" else "0");
+  bytesPushStr(b, if (opts.displayMath) "1" else "0");
+  bytesPushStr(b, ":");
+  bytesPushStr(b, intToStr(clampMaxDepth(opts.maxDepth)));
+  bytesPushStr(b, ":");
+  pushFenceTagKey(b, raw, opts);
+  let header = bytesToString(b);
+  intToStr(strLen(header)) + ":" + header + raw
+}
+
+/// Parse Markdown blocks with a bounded 2-generation cache (max 256 entries, rotating cleanly
+/// so long streaming outputs never freeze the cache; payloads > 64 KB bypass caching).
+/// Cache key includes all `Options` fields plus `customFence` classifications for fenced blocks.
 pub def cachedParseMarkdownWith(raw: String, opts: Options): List Block =
   if (strLen(raw) > 65536) {
     parseMarkdownWith(raw, opts)
   } else {
-    match mapGet(richMdBlocksCache, raw) {
+    let key = buildMdBlocksCacheKey(raw, opts);
+    match genCacheGet(richMdBlocksCache, key) {
       Some(bs) -> bs,
       None -> {
         let bs = parseMarkdownWith(raw, opts);
-        if (@richMdBlocksCacheCount < 256) {
-          mapInsert(richMdBlocksCache, raw, bs);
-          richMdBlocksCacheCount <- @richMdBlocksCacheCount + 1
-        };
+        genCachePut(richMdBlocksCache, key, bs);
         bs
       },
     }
