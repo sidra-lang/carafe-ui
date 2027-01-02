@@ -12,6 +12,7 @@
    - Keep the legacy `kit.sdr` out of this package — all controls use the pipeable `carafe_ui.ui` API built on L1 DSL (`View / {Build, Env}`), `T.*` token lenses, and `carafe.motion.crossfadeReveal`.
    - Dependencies flow strictly upward (`theme` -> `icon` -> `ui` -> `form`; `theme` -> `markdown`/`chart`; `theme` + `icon` -> `overlay`). Never duplicate `carafe` core layout, gesture, overlay, or physics logic here.
 3. **Visual Identity & Sidra Style**:
+   - Canonical design rules and the verified primitive mapping live in [`DESIGN_GUIDE.md`](./DESIGN_GUIDE.md) (companion agent skill: [`skills/carafe-ui-design/SKILL.md`](./skills/carafe-ui-design/SKILL.md)). Update `DESIGN_GUIDE.md` whenever exported API names or design tokens change.
    - Zero gradients; zero shadows on flat content. Reserve soft diffuse shadows and translucent hairlines for floating surfaces (tooltips, menus, popovers, dialogs).
    - No `Mk*` constructor prefixes; use `cell`/`@`/`<-`.
 4. **macOS Deployment Target**:

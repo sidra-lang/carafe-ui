@@ -50,6 +50,11 @@ let save = button("New Issue", onCreate)
     |> primary |> sm |> btnIcon(iconPlus()) |> intoView
 ```
 
+## Design Guide & Agent Skill
+
+- **[`DESIGN_GUIDE.md`](./DESIGN_GUIDE.md)** — Canonical minimalist UI design standard for `carafe-ui` (visual baseline, information subtraction, concentric geometry, low-ink data, critically damped spring motion, 3-part error recovery, verified primitive mapping table, and 10-second pre-ship checklist).
+- **[`skills/carafe-ui-design/SKILL.md`](./skills/carafe-ui-design/SKILL.md)** — Companion AI coding agent skill referencing `DESIGN_GUIDE.md` as the single source of truth.
+
 ## Interactive Gallery
 
 An interactive component gallery lives in [`gallery/`](./gallery) showcasing every component, Light / Dark / High Contrast / Compact / Touch / Reduced Motion toggles, `Cmd+K` command palette, an interactive workspace demo, and a searchable 174-icon catalog.
