@@ -41,7 +41,7 @@ use carafe.dsl.{Build, empty, emptyBox, spacer, col, row, stack, scrollBox, scro
 use carafe.anim.easeOut
 use carafe.motion.{transitionSpec, collapsibleReveal}
 use carafe.view.{
-  View, withNode, withBuildScope, popoverAnchor, bindAnchor, PopoverStart, PopoverEnd,
+  View, withNode, popoverAnchor, bindAnchor, PopoverStart, PopoverEnd,
   fill, fillW, fillH, growW, growH, width, height, minWidth,
   pad, padXY, padTRBL, gap, alignStart, alignMid, alignStretch, justifyMid, justifyBetween,
   clip, bg, hoverBg, border, borderTRBL, radius,

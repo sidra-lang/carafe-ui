@@ -7,7 +7,7 @@
 
 use std.option.{Option, Some, None}
 use std.control.{(|>), forEach}
-use std.list.listRev
+use std.list.{listAppend, listRev}
 use std.map.{Map, mapNew, mapGet, mapInsert, mapRemove}
 use std.bytes.{Bytes, bytesNew, bytesLen, bytesClear, bytesPushByte, bytesPushStr, bytesToString}
 use std.str.{
@@ -1533,6 +1533,182 @@ pub def highlightCode(rawLang: String, code: String, pal: SyntaxPalette): List T
     let toks = highlightTokens(rawLang, code);
     let spans = tokensToSyntaxSpans(toks, pal);
     match spans { Nil -> [spanPlain("")], _ -> spans }
+  }
+}
+
+/// Verified chunk upper-bound step guaranteeing strict forward progress `pos < end <= total`.
+pub verified def syntaxChunkHardEnd(pos: Int, total: Int, maxChunk: Int): Int
+  requires pos >= 0 && pos < total && maxChunk > 0
+  ensures e -> e > pos && e <= total && e - pos <= maxChunk
+= if (total - pos <= maxChunk) total else pos + maxChunk
+
+def findChunkSplitPoint(code: String, start: Int, hardEnd: Int): (Int, Bool) = {
+  let total = strLen(code);
+  if (hardEnd >= total) {
+    (total, true)
+  } else {
+    let halfStart = start + (hardEnd - start) / 2;
+    let blankPos = for (i = hardEnd - 1) {
+      if (i > halfStart) {
+        if ((strByteAt(code, i) & 255) == 10 && (strByteAt(code, i - 1) & 255) == 10) i + 1
+        else continue(i - 1)
+      } else -1
+    };
+    if (blankPos > start) {
+      (blankPos, true)
+    } else {
+      let nlPos = for (j = hardEnd - 1) {
+        if (j >= start) {
+          if ((strByteAt(code, j) & 255) == 10) j + 1 else continue(j - 1)
+        } else -1
+      };
+      if (nlPos > start) {
+        (nlPos, true)
+      } else {
+        let cut = for (c = hardEnd) {
+          if (c > start + 1 && ((strByteAt(code, c) & 192) == 128)) continue(c - 1) else c
+        };
+        (cut, false)
+      }
+    }
+  }
+}
+
+def appendHighlightedChunkLinesRev(
+  lang: String,
+  chunk: String,
+  colorFor: HlTok -> Option Color,
+  mergeFirstIntoPrev: Bool,
+  outLinesRev: Cell (List (List TextSpan))
+): Void = {
+  if (strLen(chunk) == 0) {
+    ()
+  } else {
+    let toks = highlightTokens(lang, chunk);
+    let initLines: List (List (HlTok, String)) = Nil;
+    let initCur: List (HlTok, String) = Nil;
+    let (linesRev, curLineRev) = for (curToks = toks, lrs = initLines, clr = initCur) {
+      match curToks {
+        Nil -> (lrs, clr),
+        Cons((tk, txt), rest) -> {
+          let n = strLen(txt);
+          let (nextSegStart, nextCurLineRev, nextLinesRev) =
+            for (i = 0, segStart = 0, innerClr = clr, innerLrs = lrs) {
+              if (i < n) {
+                if ((strByteAt(txt, i) & 255) == 10) {
+                  let segEnd = if (i > segStart && (strByteAt(txt, i - 1) & 255) == 13) i - 1 else i;
+                  let clr2 = if (segEnd > segStart) Cons((tk, strSlice(txt, segStart, segEnd)), innerClr) else innerClr;
+                  continue(i + 1, i + 1, Nil, Cons(listRev(clr2), innerLrs))
+                } else {
+                  continue(i + 1, segStart, innerClr, innerLrs)
+                }
+              } else {
+                (segStart, innerClr, innerLrs)
+              }
+            };
+          let tailCurLineRev = if (nextSegStart < n) {
+            let tailEnd = if (n > nextSegStart && (strByteAt(txt, n - 1) & 255) == 13) n - 1 else n;
+            if (tailEnd > nextSegStart) Cons((tk, strSlice(txt, nextSegStart, tailEnd)), nextCurLineRev)
+            else nextCurLineRev
+          } else nextCurLineRev;
+          continue(rest, nextLinesRev, tailCurLineRev)
+        },
+      }
+    };
+    let endsWithNl = (strByteAt(chunk, strLen(chunk) - 1) & 255) == 10;
+    let finalLinesRev = match curLineRev {
+      Nil -> if (endsWithNl) linesRev else Cons(Nil, linesRev),
+      _ -> Cons(listRev(curLineRev), linesRev),
+    };
+    for (scan = listRev(finalLinesRev), isFirst = true) {
+      match scan {
+        Nil -> (),
+        Cons(lineToks, rest) -> {
+          let lineSpans = tokensToSpansWith(lineToks, colorFor);
+          if (isFirst && mergeFirstIntoPrev) {
+            match @outLinesRev {
+              Cons(prevSpans, tail) -> outLinesRev <- Cons(listAppend(prevSpans, lineSpans), tail),
+              Nil -> outLinesRev <- Cons(lineSpans, Nil),
+            }
+          } else {
+            outLinesRev <- Cons(lineSpans, @outLinesRev)
+          };
+          continue(rest, false)
+        },
+      }
+    }
+  }
+}
+
+def highlightMarkdownLinesWith(code: String, colorFor: HlTok -> Option Color): List (List TextSpan) = {
+  let n = strLen(code);
+  let mkSpan = (line: String, tk: HlTok) -> match colorFor(tk) {
+    Some(c) -> [spanColor(line, c)],
+    None -> [spanPlain(line)],
+  };
+  let initOutRev: List (List TextSpan) = Nil;
+  let outRev = for (i = 0, start = 0, inFence = false, accRev = initOutRev) {
+    if (i <= n) {
+      let isEnd = i == n || (strByteAt(code, i) & 255) == 10;
+      if (isEnd) {
+        let lineEnd = if (i > start && (strByteAt(code, i - 1) & 255) == 13) i - 1 else i;
+        let isTrailingEmpty = i == n && lineEnd == start && n > 0;
+        if (!isTrailingEmpty) {
+          let line = strSlice(code, start, lineEnd);
+          let (spList, nextFence) = if (strLen(line) == 0) {
+            (Nil, inFence)
+          } else if (strLen(line) >= 3 && (strByteAt(line, 0) & 255) == 96 && (strByteAt(line, 1) & 255) == 96 && (strByteAt(line, 2) & 255) == 96) {
+            (mkSpan(line, HtFn), !inFence)
+          } else if (inFence) {
+            (mkSpan(line, HtString), inFence)
+          } else if ((strByteAt(line, 0) & 255) == 35) {
+            (mkSpan(line, HtKeyword), inFence)
+          } else if ((strByteAt(line, 0) & 255) == 62) {
+            (mkSpan(line, HtComment), inFence)
+          } else {
+            ([spanPlain(line)], inFence)
+          };
+          continue(i + 1, i + 1, nextFence, Cons(spList, accRev))
+        } else {
+          continue(i + 1, i + 1, inFence, accRev)
+        }
+      } else {
+        continue(i + 1, start, inFence, accRev)
+      }
+    } else accRev
+  };
+  listRev(outRev)
+}
+
+/// Highlight `code` into per-line `List TextSpan`s with automatic 64 KiB boundary-aware chunking
+/// so arbitrarily large files never hit single-pass lexer size limits.
+pub def highlightCodeLinesWith(
+  lang: String,
+  code: String,
+  colorFor: HlTok -> Option Color
+): List (List TextSpan) = {
+  let total = strLen(code);
+  if (total == 0) {
+    Nil
+  } else if (lang == "markdown" || lang == "md") {
+    highlightMarkdownLinesWith(code, colorFor)
+  } else {
+    let maxChunk = 65536;
+    let outLinesRev: Cell (List (List TextSpan)) = cell Nil;
+    if (total <= maxChunk) {
+      appendHighlightedChunkLinesRev(lang, code, colorFor, false, outLinesRev);
+      listRev(@outLinesRev)
+    } else {
+      for (pos = 0, mergeNext = false) {
+        if (pos < total) {
+          let hardEnd = syntaxChunkHardEnd(pos, total, maxChunk);
+          let (nextPos, endedOnNl) = findChunkSplitPoint(code, pos, hardEnd);
+          appendHighlightedChunkLinesRev(lang, strSlice(code, pos, nextPos), colorFor, mergeNext, outLinesRev);
+          continue(nextPos, !endedOnNl)
+        }
+      };
+      listRev(@outLinesRev)
+    }
   }
 }
 

@@ -5,8 +5,8 @@ version = 2
 name = "carafe"
 url = "github.com/sidra-lang/carafe"
 version = "0.2.1"
-rev = "c46118b570906dad203c56e58077c44f93c5d8bd"
-sha256 = "239d6f6f096a58d61a902657046c310e533da0a75ccf14cd37be1748337f6b16"
+rev = "396846ba5a47c6282e11a9448806e11b172977ff"
+sha256 = "6343114c3ebdac258d74e80aa37e7214bb8c2ff009a212e6098db9f4936a670c"
 
 [[pkg]]
 name = "objc"

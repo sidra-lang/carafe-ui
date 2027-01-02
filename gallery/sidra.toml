@@ -7,7 +7,7 @@ effect-l3 = "deny"
 effect-accidental-l3 = "deny"
 
 [deps]
-carafe = { git = "github.com/sidra-lang/carafe", rev = "c46118b570906dad203c56e58077c44f93c5d8bd" }
+carafe = { git = "github.com/sidra-lang/carafe", rev = "396846ba5a47c6282e11a9448806e11b172977ff" }
 carafe_ui = { path = ".." }
 
 [target.wasm-gc]

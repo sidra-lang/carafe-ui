@@ -932,3 +932,23 @@ pub def iconCarafe(): IconSpec =
     iconPath("M8 4H16 M8 4L10 9.4C10.2 10 10.1 10.7 9.7 11.2L5.7 16.8C4.8 18.1 5.7 20 7.3 20H16.7C18.3 20 19.2 18.1 18.3 16.8L14.3 11.2C13.9 10.7 13.8 10 14 9.4L16 4 M7.1 15.2H16.9"),
     1.75
   )
+
+// Additional universal utility icons shared across apps
+pub def iconWrapText(): IconSpec =
+  iconPath("M3 6H21 M3 12H17.5Q20.5 12 20.5 15Q20.5 18 17.5 18H13 M15.5 15.5L13 18L15.5 20.5 M3 18H9")
+pub def iconUnplugged(): IconSpec =
+  iconPath("M19 5L22 2 M2 22L5 19 M12 18L6 12L3.7 14.3A2.4 2.4 0 0 0 3.7 17.7L6.3 20.3A2.4 2.4 0 0 0 9.7 20.3Z M7.5 13.5L10 11 M10.5 16.5L13 14 M12 6L18 12L20.3 9.7A2.4 2.4 0 0 0 20.3 6.3L17.7 3.7A2.4 2.4 0 0 0 14.3 3.7Z")
+pub def iconCornerDownRight(): IconSpec =
+  iconPath("M4.5 5.5V12.5Q4.5 14.5 6.5 14.5H19 M15 10.5L19 14.5L15 18.5")
+pub def iconGitDiff(): IconSpec =
+  iconPath("M12 4.5V11.5 M8.5 8H15.5 M8.5 17.5H15.5")
+pub def iconListChecks(): IconSpec =
+  iconPath("M3.5 7L5.2 8.7L8.5 5.3 M11 7H20 M3.5 13.5L5.2 15.2L8.5 11.8 M11 13.5H20 M11 19H20 M4.5 19H7")
+pub def iconAudio(): IconSpec =
+  iconPath("M5 10.5V13.5 M8.5 7.5V16.5 M12 5V19 M15.5 8V16 M19 10.5V13.5")
+pub def iconImageOff(): IconSpec =
+  iconPath("M3.5 3.5L20.5 20.5 M9.5 4.5H18.5Q20 4.5 20 6V15 M4 8.5V18Q4 19.5 5.5 19.5H15.5 M4.5 16.2L8.8 12.3L11.8 15 M15.2 13.1L16.5 12L19.5 14.8")
+pub def iconPlayFilled(): IconSpec =
+  iconFilled("M8 6.4Q8 5.1 9.1 5.8L18.4 11.3Q19.5 12 18.4 12.7L9.1 18.2Q8 18.9 8 17.6Z")
+pub def iconFileTable(): IconSpec =
+  iconPath("M5.5 4.5Q5.5 3.5 6.5 3.5H17.5Q18.5 3.5 18.5 4.5V19.5Q18.5 20.5 17.5 20.5H6.5Q5.5 20.5 5.5 19.5Z M5.5 9.5H18.5 M5.5 14.5H18.5 M11 9.5V20.5")

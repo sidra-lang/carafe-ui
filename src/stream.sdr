@@ -344,7 +344,7 @@ pub def scrollLatestPillView(
   ariaLblFn: () -> String,
   tid: String
 ): View / { Build, Env } =
-  presence(showFn, dockMotionSpec(), _p -> {
+  col([presence(showFn, dockMotionSpec(), _p -> {
     let t = Build.tree();
     let wasRD = treeRootPaintDirty(t);
     let szTok = tok(th -> if (isTouchScale(th)) 36.0 else 32.0);
@@ -377,7 +377,7 @@ pub def scrollLatestPillView(
     let res = if (strLen(tid) > 0) base |> testId(tid) else base;
     if (!wasRD) { setTreeRootPaintDirty(t, false) };
     res
-  }) |> layer
+  })]) |> layer
 
 /// Pipeable builder spec for a bottom-right vertical floating scroll dock capsule:
 /// optional top action button (e.g. outline/directory) + optional middle action button
@@ -467,7 +467,7 @@ pub def scrollDockTestId(tid: String): ScrollDockSpec -> ScrollDockSpec = sp -> 
 /// Runs in an isolated GPU compositor layer so appearing during wheel/flick scroll causes 0 Base repaints.
 pub def scrollDockView(sp: ScrollDockSpec): View / { Build, Env } = {
   let anyShow = () -> (sp.showTopFn)() || (sp.showMidFn)() || (sp.showLatestFn)();
-  presence(anyShow, dockMotionSpec(), _p -> {
+  col([presence(anyShow, dockMotionSpec(), _p -> {
     let t = Build.tree();
     let wasRD = treeRootPaintDirty(t);
     let th0 = useTheme();
@@ -600,5 +600,5 @@ pub def scrollDockView(sp: ScrollDockSpec): View / { Build, Env } = {
     let res = if (strLen(sp.dockTid) > 0) capsule |> testId(sp.dockTid) else capsule;
     if (!wasRD) { setTreeRootPaintDirty(t, false) };
     res
-  }) |> layer
+  })]) |> layer
 }

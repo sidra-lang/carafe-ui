@@ -40,7 +40,9 @@ pub use carafe_ui.icon.{
   iconWifi, iconWifiOff, iconCloud, iconCloudUpload, iconCloudDownload,
   iconServer, iconMonitor, iconSmartphone,
   iconClock, iconCalendar, iconTimer, iconHourglass, iconCalendarDays, iconHistory,
-  iconCarafe
+  iconCarafe,
+  iconWrapText, iconUnplugged, iconCornerDownRight, iconGitDiff, iconListChecks,
+  iconAudio, iconImageOff, iconPlayFilled, iconFileTable
 }
 pub use carafe_ui.theme.{
   Theme, ThemeColors, ThemeSurfaces, ThemeFloating, ThemeMetrics, ThemeTypography, ThemeMotion, ThemeStyle,
@@ -248,6 +250,7 @@ pub use carafe_ui.syntax.{
   HlTok, HtPlain, HtComment, HtKeyword, HtType, HtFn, HtString, HtNumber, HtOp, HtProp, HtDiffAdd, HtDiffDel,
   normalizeHighlightLang, highlightTokens, tokensToSpansWith, tokensToSyntaxSpans,
   SyntaxPalette, syntaxPaletteForTheme, syntaxClampSlice, syntaxLineCount, normalizeSyntaxLang, highlightCode,
+  syntaxChunkHardEnd, highlightCodeLinesWith,
   copyButtonStyled, copyChipEx, copyButton, copyChip, copyButtonDyn, renderFramelessCodeBlock, renderCodeBlockStyled,
   CodeBlockSpec, codeBlock, codeBlockTitle, codeBlockCopyable, codeBlockLineNumbers, codeBlockHighlight,
   codeBlockMaxH, codeBlockTestId, codeBlockCopyTestId,
@@ -258,7 +261,7 @@ pub use carafe_ui.syntax.{
 }
 pub use carafe_ui.diff.{
   DiffLineKind, DiffContext, DiffAdd, DiffDel, DiffHunk, DiffHeader, DiffLine, DiffFile,
-  diffAdvanceLineNos, diffClampFoldLines, diffLineStats, parseUnifiedDiffLines, parseUnifiedDiff,
+  diffAdvanceLineNos, diffClampFoldLines, diffLineStats, diffTextLines, parseUnifiedDiffLines, parseUnifiedDiff,
   DiffViewSpec, diffView, diffViewFiles, diffFoldAfter, diffDefaultExpanded, diffShowLineNumbers, diffShowCopy, diffTestId,
   renderFramelessDiff
 }

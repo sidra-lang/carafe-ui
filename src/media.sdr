@@ -17,14 +17,14 @@ use std.str.{strStartsWith, intToStr}
 use carafe.geom.{CursorPointer, PinchEvent, PinchMove, minFloat, maxFloat, clampFloat}
 use carafe.color.{hex, rgba, transparent}
 use carafe.paint.{FitContain, FitCover}
-use carafe.reactive.{Env, reactorEnvFrame, withEnvFrameInReactor}
-use carafe.signal.{Signal, signal, get, peek, batch, compatReactor, untracked, (:=)}
+use carafe.reactive.Env
+use carafe.signal.{Signal, signal, get, peek, batch, (:=)}
 use carafe.anim.{Anim, Instant, easeOut, reducedMotion}
 use carafe.focus.{keyChord, scopedShortcut}
-use carafe.tree.{TreeNode, nodeEnsureOwner}
-use carafe.dsl.{Build, empty, emptyBox, spacer, col, row, stack, text, image, when, switchView, buildList, emit, runBuildViewAndAttach}
+use carafe.dsl.{Build, empty, emptyBox, spacer, col, row, stack, text, image, when, switchView, buildList, emit}
+use carafe.overlay.presentOverlayWithPriority
 use carafe.view.{
-  View, withNode, withBuildScope, presentOverlayWithPriority, imageFit,
+  View, imageFit,
   fill, fillW, growW, growH, width, height, minWidth, minHeight, maxWidth, padXY, padTRBL, gap,
   alignStart, alignMid, alignEnd, alignStretch, justifyStart, justifyMid, clip, minHitTarget,
   bg, hoverBg, activeBg, border, radius, opacity, scale, offsetX, offsetY, layer,
@@ -477,201 +477,181 @@ def lightboxIconBtn(
 /// Mount the GPU-composited full-screen Lightbox overlay from `LightboxOverlaySpec`.
 pub def lightboxOverlayView(sp: LightboxOverlaySpec): View / { Build, Env } = {
   let ctrl = sp.ctrl;
-  let capturedEnv = reactorEnvFrame(compatReactor());
-  let anchorSlot = emptyBox() |> width(0.0) |> height(0.0);
-  withNode(anchorSlot, (an: TreeNode) -> {
-    let own = nodeEnsureOwner(an);
-    withBuildScope(anchorSlot.tree, anchorSlot.id, own, () -> {
-      let red = reducedMotion() || themeReducedMotion();
-      let enterM = if (red) Instant else easeOut(165.0);
-      let exitM = if (red) Instant else easeOut(140.0);
-      let _ = presentOverlayWithPriority(
-        () -> strLen(get(ctrl.url)) > 0,
-        sp.priority,
-        () -> lightboxClose(ctrl),
-        enterM,
-        exitM,
-        (p: Anim Float) -> {
-          let root = carafe.view.emptyBox() |> fill;
-          let _ = withNode(root, (rn: TreeNode) -> {
-            let rnOwn = nodeEnsureOwner(rn);
-            let _ = untracked(() ->
-              withEnvFrameInReactor(compatReactor(), capturedEnv, () ->
-                runBuildViewAndAttach(root.tree, root.id, rnOwn, true, false, () -> {
-                  let mobile = (sp.mobileFn)();
-                  let galleryCountFn = () -> len(get(ctrl.gallery));
-                  let vpMetricsFn = () -> {
-                    let (winW, winH) = (sp.viewportFn)();
-                    let (st, sr, sb, sl) = (sp.safeAreaFn)();
-                    lightboxViewportSize(winW, winH, sl, sr, st, sb, mobile, galleryCountFn())
-                  };
-                  let natDimFn = () -> match (sp.lookupDimFn)(get(ctrl.url)) {
-                    Some(d) -> d,
-                    None -> (0.0, 0.0),
-                  };
-                  let fitMetricsFn = () -> {
-                    let (vpW, vpH) = vpMetricsFn();
-                    let (nw, nh) = natDimFn();
-                    let (bw, bh, _) = lightboxFitMetrics(vpW, vpH, nw, nh);
-                    (vpW, vpH, bw, bh)
-                  };
-                  let toolbarExtra = match sp.toolbarExtraOpt {
-                    Some(f) -> f(),
-                    None -> empty(),
-                  };
-                  let topBar = row([
-                    text(() -> get(ctrl.title))
-                    |> growW(1.0)
-                    |> minWidth(0.0)
-                    |> maxLines(1)
-                    |> size(13.5)
-                    |> weight(500)
-                    |> ink(rgba(244, 244, 245, 232)),
-                    when(() -> galleryCountFn() > 1, () ->
-                      text(() -> intToStr(get(ctrl.index) + 1) + " / " + intToStr(galleryCountFn()))
-                      |> maxLines(1)
-                      |> size(12.0)
-                      |> tabularNums
-                      |> ink(rgba(244, 244, 245, 175))
-                    ),
-                    row([
-                      lightboxIconBtn(28.0, iconZoomOut(), 13.5, () -> "Zoom out", () -> {
-                        let (vpW, vpH) = vpMetricsFn();
-                        let (nw, nh) = natDimFn();
-                        lightboxZoomAround(ctrl, vpW, vpH, nw, nh, peek(ctrl.zoom) / 1.4, vpW * 0.5, vpH * 0.5, 0.0, 0.0)
-                      }, false, "btn-lightbox-zoom-out"),
-                      text(() -> formatLightboxZoomLabel(get(ctrl.zoom)))
-                      |> maxLines(1)
-                      |> size(12.0)
-                      |> weight(500)
-                      |> tabularNums
-                      |> ink(rgba(244, 244, 245, 224))
-                      |> padXY(4.0, 0.0)
-                      |> cursor(CursorPointer)
-                      |> onClick(() -> {
-                        let (vpW, vpH) = vpMetricsFn();
-                        let (nw, nh) = natDimFn();
-                        lightboxZoomAround(ctrl, vpW, vpH, nw, nh, 1.0, vpW * 0.5, vpH * 0.5, 0.0, 0.0)
-                      }),
-                      lightboxIconBtn(28.0, iconZoomIn(), 13.5, () -> "Zoom in", () -> {
-                        let (vpW, vpH) = vpMetricsFn();
-                        let (nw, nh) = natDimFn();
-                        lightboxZoomAround(ctrl, vpW, vpH, nw, nh, peek(ctrl.zoom) * 1.4, vpW * 0.5, vpH * 0.5, 0.0, 0.0)
-                      }, false, "btn-lightbox-zoom-in"),
-                    ])
-                    |> height(32.0)
-                    |> padXY(4.0, 0.0)
-                    |> gap(2.0)
-                    |> alignMid
-                    |> bg(rgba(28, 28, 32, 224))
-                    |> border(1.0, rgba(255, 255, 255, 28))
-                    |> radius(16.0),
-                    toolbarExtra,
-                    lightboxIconBtn(34.0, iconClose(), 16.0, sp.closeLabelFn, () -> lightboxClose(ctrl), true, "btn-close-lightbox"),
-                  ])
-                    |> fillW
-                    |> padTRBL(if (mobile) 10.0 else 16.0, if (mobile) 14.0 else 20.0, 8.0, if (mobile) 14.0 else 20.0)
-                    |> gap(8.0)
-                    |> alignMid
-                    |> onClick(() -> ())
-                    |> testId("lightbox-toolbar");
+  let red = reducedMotion() || themeReducedMotion();
+  let enterM = if (red) Instant else easeOut(165.0);
+  let exitM = if (red) Instant else easeOut(140.0);
+  presentOverlayWithPriority(
+    () -> strLen(get(ctrl.url)) > 0,
+    sp.priority,
+    () -> lightboxClose(ctrl),
+    enterM,
+    exitM,
+    (p: Anim Float) -> {
+      let mobile = (sp.mobileFn)();
+      let galleryCountFn = () -> len(get(ctrl.gallery));
+      let vpMetricsFn = () -> {
+        let (winW, winH) = (sp.viewportFn)();
+        let (st, sr, sb, sl) = (sp.safeAreaFn)();
+        lightboxViewportSize(winW, winH, sl, sr, st, sb, mobile, galleryCountFn())
+      };
+      let natDimFn = () -> match (sp.lookupDimFn)(get(ctrl.url)) {
+        Some(d) -> d,
+        None -> (0.0, 0.0),
+      };
+      let fitMetricsFn = () -> {
+        let (vpW, vpH) = vpMetricsFn();
+        let (nw, nh) = natDimFn();
+        let (bw, bh, _) = lightboxFitMetrics(vpW, vpH, nw, nh);
+        (vpW, vpH, bw, bh)
+      };
+      let toolbarExtra = match sp.toolbarExtraOpt {
+        Some(f) -> f(),
+        None -> empty(),
+      };
+      let topBar = row([
+        text(() -> get(ctrl.title))
+        |> growW(1.0)
+        |> minWidth(0.0)
+        |> maxLines(1)
+        |> size(13.5)
+        |> weight(500)
+        |> ink(rgba(244, 244, 245, 232)),
+        when(() -> galleryCountFn() > 1, () ->
+          text(() -> intToStr(get(ctrl.index) + 1) + " / " + intToStr(galleryCountFn()))
+          |> maxLines(1)
+          |> size(12.0)
+          |> tabularNums
+          |> ink(rgba(244, 244, 245, 175))
+        ),
+        row([
+          lightboxIconBtn(28.0, iconZoomOut(), 13.5, () -> "Zoom out", () -> {
+            let (vpW, vpH) = vpMetricsFn();
+            let (nw, nh) = natDimFn();
+            lightboxZoomAround(ctrl, vpW, vpH, nw, nh, peek(ctrl.zoom) / 1.4, vpW * 0.5, vpH * 0.5, 0.0, 0.0)
+          }, false, "btn-lightbox-zoom-out"),
+          text(() -> formatLightboxZoomLabel(get(ctrl.zoom)))
+          |> maxLines(1)
+          |> size(12.0)
+          |> weight(500)
+          |> tabularNums
+          |> ink(rgba(244, 244, 245, 224))
+          |> padXY(4.0, 0.0)
+          |> cursor(CursorPointer)
+          |> onClick(() -> {
+            let (vpW, vpH) = vpMetricsFn();
+            let (nw, nh) = natDimFn();
+            lightboxZoomAround(ctrl, vpW, vpH, nw, nh, 1.0, vpW * 0.5, vpH * 0.5, 0.0, 0.0)
+          }),
+          lightboxIconBtn(28.0, iconZoomIn(), 13.5, () -> "Zoom in", () -> {
+            let (vpW, vpH) = vpMetricsFn();
+            let (nw, nh) = natDimFn();
+            lightboxZoomAround(ctrl, vpW, vpH, nw, nh, peek(ctrl.zoom) * 1.4, vpW * 0.5, vpH * 0.5, 0.0, 0.0)
+          }, false, "btn-lightbox-zoom-in"),
+        ])
+        |> height(32.0)
+        |> padXY(4.0, 0.0)
+        |> gap(2.0)
+        |> alignMid
+        |> bg(rgba(28, 28, 32, 224))
+        |> border(1.0, rgba(255, 255, 255, 28))
+        |> radius(16.0),
+        toolbarExtra,
+        lightboxIconBtn(34.0, iconClose(), 16.0, sp.closeLabelFn, () -> lightboxClose(ctrl), true, "btn-close-lightbox"),
+      ])
+        |> fillW
+        |> padTRBL(if (mobile) 10.0 else 16.0, if (mobile) 14.0 else 20.0, 8.0, if (mobile) 14.0 else 20.0)
+        |> gap(8.0)
+        |> alignMid
+        |> onClick(() -> ())
+        |> testId("lightbox-toolbar");
 
-                  let imgLayer = image(() -> (sp.resolveUrlFn)(get(ctrl.url)))
-                    |> imageFit(FitContain)
-                    |> width(() -> { let (_, _, bw, _) = fitMetricsFn(); bw })
-                    |> height(() -> { let (_, _, _, bh) = fitMetricsFn(); bh })
-                    |> scale(() -> maxFloat(1.0, get(ctrl.zoom)))
-                    |> offsetX(() -> {
-                      let (vpW, vpH, bw, bh) = fitMetricsFn();
-                      let z = maxFloat(1.0, get(ctrl.zoom));
-                      let (px, _) = clampLightboxPan(vpW, vpH, bw * z, bh * z, get(ctrl.panX), get(ctrl.panY));
-                      px + bw * 0.5 * (z - 1.0)
-                    })
-                    |> offsetY(() -> {
-                      let (vpW, vpH, bw, bh) = fitMetricsFn();
-                      let z = maxFloat(1.0, get(ctrl.zoom));
-                      let (_, py) = clampLightboxPan(vpW, vpH, bw * z, bh * z, get(ctrl.panX), get(ctrl.panY));
-                      py + bh * 0.5 * (z - 1.0)
-                    })
-                    |> layer
-                    |> pointerEvents(false)
-                    |> testId("lightbox-image");
+      let imgLayer = image(() -> (sp.resolveUrlFn)(get(ctrl.url)))
+        |> imageFit(FitContain)
+        |> width(() -> { let (_, _, bw, _) = fitMetricsFn(); bw })
+        |> height(() -> { let (_, _, _, bh) = fitMetricsFn(); bh })
+        |> scale(() -> maxFloat(1.0, get(ctrl.zoom)))
+        |> offsetX(() -> {
+          let (vpW, vpH, bw, bh) = fitMetricsFn();
+          let z = maxFloat(1.0, get(ctrl.zoom));
+          let (px, _) = clampLightboxPan(vpW, vpH, bw * z, bh * z, get(ctrl.panX), get(ctrl.panY));
+          px + bw * 0.5 * (z - 1.0)
+        })
+        |> offsetY(() -> {
+          let (vpW, vpH, bw, bh) = fitMetricsFn();
+          let z = maxFloat(1.0, get(ctrl.zoom));
+          let (_, py) = clampLightboxPan(vpW, vpH, bw * z, bh * z, get(ctrl.panX), get(ctrl.panY));
+          py + bh * 0.5 * (z - 1.0)
+        })
+        |> layer
+        |> pointerEvents(false)
+        |> testId("lightbox-image");
 
-                  let stageViewport = stack([imgLayer])
-                    |> width(() -> { let (vpW, _) = vpMetricsFn(); vpW })
-                    |> height(() -> { let (_, vpH) = vpMetricsFn(); vpH })
-                    |> alignStart
-                    |> justifyStart
-                    |> clip
-                    |> cursor(CursorPointer)
-                    |> onClick(() -> ())
-                    |> onDoubleTap((lx, ly) -> {
-                      let (vpW, vpH) = vpMetricsFn();
-                      let (nw, nh) = natDimFn();
-                      lightboxDoubleTapAt(ctrl, vpW, vpH, nw, nh, lx, ly)
-                    })
-                    |> onPinch((ev: PinchEvent) -> match ev.phase {
-                      PinchMove -> {
-                        let (vpW, vpH) = vpMetricsFn();
-                        let (nw, nh) = natDimFn();
-                        lightboxZoomAround(ctrl, vpW, vpH, nw, nh, peek(ctrl.zoom) * ev.scaleDelta, ev.localX, ev.localY, ev.panDx, ev.panDy)
-                      },
-                      _ -> (),
-                    })
-                    |> onDrag(
-                      (_sx, _sy) -> lightboxPanStart(ctrl),
-                      (sx, sy, cx, cy) -> {
-                        let (vpW, vpH) = vpMetricsFn();
-                        let (nw, nh) = natDimFn();
-                        lightboxPanMove(ctrl, vpW, vpH, nw, nh, cx - sx, cy - sy)
-                      }
-                    )
-                    |> onWheel((_lx, _ly, dx, dy) -> {
-                      let (vpW, vpH) = vpMetricsFn();
-                      let (nw, nh) = natDimFn();
-                      lightboxWheelPan(ctrl, vpW, vpH, nw, nh, dx, dy)
-                    })
-                    |> testId("lightbox-viewport");
+      let stageViewport = stack([imgLayer])
+        |> width(() -> { let (vpW, _) = vpMetricsFn(); vpW })
+        |> height(() -> { let (_, vpH) = vpMetricsFn(); vpH })
+        |> alignStart
+        |> justifyStart
+        |> clip
+        |> cursor(CursorPointer)
+        |> onClick(() -> ())
+        |> onDoubleTap((lx, ly) -> {
+          let (vpW, vpH) = vpMetricsFn();
+          let (nw, nh) = natDimFn();
+          lightboxDoubleTapAt(ctrl, vpW, vpH, nw, nh, lx, ly)
+        })
+        |> onPinch((ev: PinchEvent) -> match ev.phase {
+          PinchMove -> {
+            let (vpW, vpH) = vpMetricsFn();
+            let (nw, nh) = natDimFn();
+            lightboxZoomAround(ctrl, vpW, vpH, nw, nh, peek(ctrl.zoom) * ev.scaleDelta, ev.localX, ev.localY, ev.panDx, ev.panDy)
+          },
+          _ -> (),
+        })
+        |> onDrag(
+          (_sx, _sy) -> lightboxPanStart(ctrl),
+          (sx, sy, cx, cy) -> {
+            let (vpW, vpH) = vpMetricsFn();
+            let (nw, nh) = natDimFn();
+            lightboxPanMove(ctrl, vpW, vpH, nw, nh, cx - sx, cy - sy)
+          }
+        )
+        |> onWheel((_lx, _ly, dx, dy) -> {
+          let (vpW, vpH) = vpMetricsFn();
+          let (nw, nh) = natDimFn();
+          lightboxWheelPan(ctrl, vpW, vpH, nw, nh, dx, dy)
+        })
+        |> testId("lightbox-viewport");
 
-                  let navArrows = when(() -> !mobile && galleryCountFn() > 1, () ->
-                    row([
-                      lightboxIconBtn(40.0, iconArrowLeft(), 18.0, () -> "Previous", () -> lightboxStep(ctrl, -1), true, "btn-lightbox-prev"),
-                      spacer(),
-                      lightboxIconBtn(40.0, iconArrowRight(), 18.0, () -> "Next", () -> lightboxStep(ctrl, 1), true, "btn-lightbox-next"),
-                    ]) |> fill |> padXY(20.0, 0.0) |> alignMid |> pointerPassThrough
-                  );
-
-                  let stage = stack([
-                    row([stageViewport]) |> fill |> alignMid |> justifyMid |> pointerPassThrough,
-                    navArrows,
-                  ]) |> fillW |> growH(1.0) |> minHeight(0.0) |> alignMid |> justifyMid |> pointerPassThrough;
-
-                  let scrimBg = emptyBox() |> fill |> bg(hex(0x09090B)) |> opacity(p) |> pointerEvents(false);
-                  let bodyCol = col([
-                    emptyBox() |> fillW |> height(() -> { let (st, _, _, _) = (sp.safeAreaFn)(); st }) |> pointerEvents(false),
-                    topBar,
-                    stage,
-                    emptyBox() |> fillW |> height(() -> { let (_, _, sb, _) = (sp.safeAreaFn)(); sb }) |> pointerEvents(false),
-                  ])
-                    |> fill
-                    |> alignStretch
-                    |> opacity(p)
-                    |> scopedShortcut(keyChord("ArrowLeft"), () -> { lightboxStep(ctrl, -1); true })
-                    |> scopedShortcut(keyChord("ArrowRight"), () -> { lightboxStep(ctrl, 1); true })
-                    |> onClick(() -> lightboxClose(ctrl))
-                    |> testId("lightbox-scrim");
-                  stack([scrimBg, bodyCol]) |> fill
-                })
-              )
-            );
-            ()
-          });
-          ()
-        }
+      let navArrows = when(() -> !mobile && galleryCountFn() > 1, () ->
+        row([
+          lightboxIconBtn(40.0, iconArrowLeft(), 18.0, () -> "Previous", () -> lightboxStep(ctrl, -1), true, "btn-lightbox-prev"),
+          spacer(),
+          lightboxIconBtn(40.0, iconArrowRight(), 18.0, () -> "Next", () -> lightboxStep(ctrl, 1), true, "btn-lightbox-next"),
+        ]) |> fill |> padXY(20.0, 0.0) |> alignMid |> pointerPassThrough
       );
-      ()
-    })
-  })
+
+      let stage = stack([
+        row([stageViewport]) |> fill |> alignMid |> justifyMid |> pointerPassThrough,
+        navArrows,
+      ]) |> fillW |> growH(1.0) |> minHeight(0.0) |> alignMid |> justifyMid |> pointerPassThrough;
+
+      let scrimBg = emptyBox() |> fill |> bg(hex(0x09090B)) |> opacity(p) |> pointerEvents(false);
+      let bodyCol = col([
+        emptyBox() |> fillW |> height(() -> { let (st, _, _, _) = (sp.safeAreaFn)(); st }) |> pointerEvents(false),
+        topBar,
+        stage,
+        emptyBox() |> fillW |> height(() -> { let (_, _, sb, _) = (sp.safeAreaFn)(); sb }) |> pointerEvents(false),
+      ])
+        |> fill
+        |> alignStretch
+        |> opacity(p)
+        |> scopedShortcut(keyChord("ArrowLeft"), () -> { lightboxStep(ctrl, -1); true })
+        |> scopedShortcut(keyChord("ArrowRight"), () -> { lightboxStep(ctrl, 1); true })
+        |> onClick(() -> lightboxClose(ctrl))
+        |> testId("lightbox-scrim");
+      stack([scrimBg, bodyCol]) |> fill
+    }
+  )
 }
 
 // ============================================================================

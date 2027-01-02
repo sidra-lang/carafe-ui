@@ -29,13 +29,13 @@ use carafe.tree.{
   nodeHasRichText, nodeHasText, nodeIdOf, nodeLayoutRect, nodePad, nodeRadius,
   nodeTag, nodeTextColor, nodeEnsureOwner, treeClearChildren, treeFocusedId, treeGet, treeNodes
 }
-use carafe.dsl.{Build, empty as dslEmpty, emptyBox as dslEmptyBox, col as dslCol, row as dslRow, stack as dslStack, scrollBox as dslScrollBox, text as dslText, runBuildViewAndAttach}
+use carafe.dsl.{Build, empty as dslEmpty, emptyBox as dslEmptyBox, col as dslCol, row as dslRow, stack as dslStack, scrollBox as dslScrollBox, text as dslText, switchView as dslSwitchView}
 use carafe.view.{
   View, scrollController, scrollToY, scrollOffsetY, focusController, bindFocus, focusInput, focusInputEnd,
   inputIsComposing, inputSelection,
-  col, row, emptyBox, scrollBox, text, switchView, withNode,
+  withNode,
   fill, fillW, width, height, minWidth, pad, padXY, gap, alignMid, alignStretch, bindScroll,
-  bg, radius, size, ink, layer, selectable, presentOverlay, testId
+  bg, radius, size, ink, layer, selectable, testId
 }
 use carafe.app.{runtimeDispose, runtimeBlur, runtimeTouchStart, runtimeTouchMove, runtimeTouchEnd}
 use carafe.overlay.{ToastItem, ToastNeutral, ToastSuccess, ToastDanger, toastController}
@@ -261,24 +261,6 @@ data DomainPaletteSample {
   tagBg: Color,
 } : Eq
 
-def mountDslTest(build: () -> View / { Build, Env }): View = {
-  let slot = emptyBox() |> fillW;
-  let _ = withNode(slot, (n: TreeNode) -> {
-    let own = nodeEnsureOwner(n);
-    match carafe.view.currentBuildTree() {
-      Some(t) -> {
-        let r = compatReactor();
-        let _ = withEnvFrameInReactor(r, reactorEnvFrame(r), () ->
-          runBuildViewAndAttach(t, slot.id, own, false, false, build)
-        );
-        ()
-      },
-      None -> (),
-    }
-  });
-  slot
-}
-
 // ============================================================================
 // 1. Generic Choice & Form Tests
 // ============================================================================
@@ -296,27 +278,16 @@ def testGenericTabsAndForm(): Void = {
     accent: Cobalt,
   });
 
-  let t = testerNew(640.0, 480.0, () -> {
-    let _ = col(() -> {
-      let _ = mountDslTest(() -> tabs(activeTab));
-      let _ = switchView(activeTab, tab -> match tab {
-        Overview -> {
-          let _ = text("OVERVIEW_PAGE");
-          ()
-        },
-        Controls -> {
-          let _ = text("CONTROLS_PAGE");
-          ()
-        },
-        Settings -> {
-          let _ = mountDslTest(() -> form(prefs));
-          ()
-        },
-      }) |> fill;
-      ()
-    }) |> fill |> pad(16.0) |> gap(12.0);
-    ()
-  });
+  let t = testerNew(640.0, 480.0, () ->
+    dslCol([
+      tabs(activeTab),
+      dslSwitchView(activeTab, tab -> match tab {
+        Overview -> dslText("OVERVIEW_PAGE"),
+        Controls -> dslText("CONTROLS_PAGE"),
+        Settings -> form(prefs),
+      }) |> fill,
+    ]) |> fill |> pad(16.0) |> gap(12.0)
+  );
 
   assert(testerHasDrawnText(t, "OVERVIEW_PAGE"));
   assert(testerClickTag(t, "tab:Settings"));
@@ -579,9 +550,8 @@ def testMarkdownParserAndRenderer(): Void = {
     |> withCustomBlock((kind: String, payload: String) -> {
       if (kind == "math") {
         blockMathCalls <- Cons(payload, @blockMathCalls);
-        let _ = text("BLOCK:" + payload) |> testId("test-display-math");
-        true
-      } else false
+        Some(dslText("BLOCK:" + payload) |> testId("test-display-math"))
+      } else None
     })
     |> withInlineMath((expr: String) -> {
       inlineMathCalls <- Cons(expr, @inlineMathCalls);
@@ -1200,10 +1170,9 @@ def testOverlayHelpersAndBridge(): Void = {
   assert(match m2 { MenuAction { menuLabel: "Delete", menuIconSpec: Some(_), menuShortcutText: "", menuIsDisabled: true, menuIsDanger: true, menuItemTestId: "", menuOnSelect: _ } -> true, _ -> false });
   assert(match m3 { MenuDivider -> true, _ -> false });
 
-  let t = testerNew(360.0, 200.0, () -> {
-    let _ = emptyBox() |> width(120.0) |> height(60.0) |> themeFloatingSurface |> testId("ov-surf");
-    ()
-  });
+  let t = testerNew(360.0, 200.0, () ->
+    dslEmptyBox() |> width(120.0) |> height(60.0) |> themeFloatingSurface |> testId("ov-surf")
+  );
   let _ = testerStep(t);
   assert(match testerFindTag(t, "ov-surf") { Some(_) -> true, None -> false });
   setDarkTheme(true);
@@ -3829,6 +3798,7 @@ def main(): Void = {
   testOptimalMarkdownTableLayout();
   testCraftTop10Upgrades();
   testMarkdownCacheEvictionAndOptsKey();
+  testWave6Upstreams();
   printLn("ALL carafe_ui tests passed.")
 }
 
@@ -3878,4 +3848,30 @@ def testMarkdownCacheEvictionAndOptsKey(): Void = {
   let lastBs = carafe_ui.markdown.cachedParseMarkdownWith("Stream paragraph 419", baseOpts);
   assert(carafe_ui.markdown.blocksPlainText(lastBs) == "Stream paragraph 419");
   printLn("[PASS] carafe_ui.markdown bounded 2-gen cache rotation & full Options key isolation")
+}
+
+def testWave6Upstreams(): Void = {
+  // 1. LCS line diff (`diffTextLines`)
+  let (dLines, added, removed) = carafe_ui.diff.diffTextLines("a\nb\nc\nd", "a\nb2\nc\ne\nf", 2);
+  assert(added == 3 && removed == 2);
+  assert(len(dLines) == 7);
+  // 2. Chunked syntax highlighter (`highlightCodeLinesWith` + verified `syntaxChunkHardEnd`)
+  assert(carafe_ui.syntax.syntaxChunkHardEnd(0, 100000, 65536) == 65536);
+  assert(carafe_ui.syntax.syntaxChunkHardEnd(65536, 100000, 65536) == 100000);
+  let sp = carafe_ui.syntax.syntaxPaletteForTheme(defaultThemeLight());
+  let colorFor = (tk: carafe_ui.syntax.HlTok) ->
+    if (tk == carafe_ui.syntax.HtPlain) None
+    else if (tk == carafe_ui.syntax.HtComment) Some(sp.comment)
+    else if (tk == carafe_ui.syntax.HtKeyword) Some(sp.keyword)
+    else Some(sp.plain);
+  let hLines = carafe_ui.syntax.highlightCodeLinesWith("sidra", "let x = 1\n// hi\nlet y = 2", colorFor);
+  assert(len(hLines) == 3);
+  let mdLines = carafe_ui.syntax.highlightCodeLinesWith("md", "# Title\n> quote\nplain", colorFor);
+  assert(len(mdLines) == 3);
+  // 3. Universal icons added in Wave 6
+  assert(strLen((carafe_ui.icon.iconWrapText()).path) > 0);
+  assert(strLen((carafe_ui.icon.iconGitDiff()).path) > 0);
+  assert(strLen((carafe_ui.icon.iconListChecks()).path) > 0);
+  assert(strLen((carafe_ui.icon.iconImageOff()).path) > 0);
+  printLn("[PASS] carafe_ui.wave6_upstreams (diffTextLines, highlightCodeLinesWith, universal icons)")
 }

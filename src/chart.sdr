@@ -502,57 +502,54 @@ pub def dotMatrixChart(
 // 2. Native GPU Bar / Line / Area Charts (with Live Hover Crosshair & Tooltip)
 // ============================================================================
 
+/// Closed category chart kind ADT (replaces integer magic dispatch).
+data CategoryChartKind {
+  ChartKindBar,
+  ChartKindLine,
+  ChartKindArea,
+} : Eq
+
 def computeCategoryYMax(seriesVals: Vec (Vec Float), nCats: Int, stacked: Bool): Float = {
-  let maxVal = cell 0.0;
   let nSer = vecLen(seriesVals);
-  if (stacked) {
-    let ci = cell 0;
-    for () {
-      if (@ci < nCats) {
-        let sum = cell 0.0;
-        let si = cell 0;
-        for () {
-          if (@si < nSer) {
-            match vecGet(seriesVals, @si) {
-              Some(vs) -> { sum <- @sum + maxFloat(0.0, vecGetOr(vs, @ci, 0.0)) },
-              None -> (),
+  let maxVal = if (stacked) {
+    for (ci = 0, best = 0.0) {
+      if (ci < nCats) {
+        let sum = for (si = 0, acc = 0.0) {
+          if (si < nSer) {
+            let add = match vecGet(seriesVals, si) {
+              Some(vs) -> maxFloat(0.0, vecGetOr(vs, ci, 0.0)),
+              None -> 0.0,
             };
-            si <- @si + 1
-            continue()
-          } else { () }
+            continue(si + 1, acc + add)
+          } else acc
         };
-        if (@sum > @maxVal) { maxVal <- @sum };
-        ci <- @ci + 1
-        continue()
-      } else { () }
+        continue(ci + 1, if (sum > best) sum else best)
+      } else best
     }
   } else {
-    let si = cell 0;
-    for () {
-      if (@si < nSer) {
-        match vecGet(seriesVals, @si) {
+    for (si = 0, best = 0.0) {
+      if (si < nSer) {
+        let serBest = match vecGet(seriesVals, si) {
           Some(vs) -> {
             let vn = vecLen(vs);
-            for (ci = 0) {
+            for (ci = 0, sb = best) {
               if (ci < vn) {
                 let v = vecGetOr(vs, ci, 0.0);
-                if (v > @maxVal) { maxVal <- v };
-                continue(ci + 1)
-              } else { () }
+                continue(ci + 1, if (v > sb) v else sb)
+              } else sb
             }
           },
-          None -> (),
+          None -> best,
         };
-        si <- @si + 1
-        continue()
-      } else { () }
+        continue(si + 1, serBest)
+      } else best
     }
   };
-  if (@maxVal <= 0.0) 10.0 else @maxVal * 1.14
+  if (maxVal <= 0.0) 10.0 else maxVal * 1.14
 }
 
 def renderCategoryChart(
-  kind: Int, // 0 = bar, 1 = line, 2 = area
+  kind: CategoryChartKind,
   labels: List String,
   series: List ChartSeries,
   stacked: Bool,
@@ -573,7 +570,7 @@ def renderCategoryChart(
   let padT = 12.0 + legendH;
   let padB = 26.0;
   let totalH = maxFloat(120.0, minFloat(360.0, heightPx)) + legendH + 22.0;
-  let yMax = computeCategoryYMax(seriesVals, nCats, stacked && kind == 0);
+  let yMax = computeCategoryYMax(seriesVals, nCats, stacked && kind == ChartKindBar);
 
   let hoverCat: Signal Int = signal(-1);
   let hoverY: Signal Float = signal(0.0);
@@ -640,7 +637,7 @@ def renderCategoryChart(
       // Hover category band / vertical crosshair
       let hIdx = peek(hoverCat);
       if (hIdx >= 0 && hIdx < nCats) {
-        if (kind == 0) {
+        if (kind == ChartKindBar) {
           let hx = plotX + intToFloat(hIdx) * slotW;
           drawFillRect(p, rect(hx + 2.0, plotY, maxFloat(4.0, slotW - 4.0), plotH), withAlpha(th.ink, 14))
         } else {
@@ -662,7 +659,7 @@ def renderCategoryChart(
       };
 
       // Series geometry
-      if (kind == 0) {
+      if (kind == ChartKindBar) {
         if (stacked) {
           let barW = minFloat(44.0, slotW * 0.56);
           for (ci = 0) {
@@ -727,7 +724,7 @@ def renderCategoryChart(
         }
       } else {
         // Line (1) or Area (2)
-        let isArea = kind == 2;
+        let isArea = kind == ChartKindArea;
         for (si = 0) {
           if (si < nSer) {
             match (vecGet(seriesVec, si), vecGet(seriesVals, si)) {
@@ -839,15 +836,15 @@ def renderCategoryChart(
 
 /// Native GPU vertical bar chart (grouped or stacked) with hover/tap inspection tooltip.
 pub def barChart(labels: List String, series: List ChartSeries, stacked: Bool, unit: String, heightPx: Float): View / Build =
-  renderCategoryChart(0, labels, series, stacked, unit, heightPx)
+  renderCategoryChart(ChartKindBar, labels, series, stacked, unit, heightPx)
 
 /// Native GPU multi-series line chart with hover/tap vertical crosshair and value tooltip.
 pub def lineChart(labels: List String, series: List ChartSeries, unit: String, heightPx: Float): View / Build =
-  renderCategoryChart(1, labels, series, false, unit, heightPx)
+  renderCategoryChart(ChartKindLine, labels, series, false, unit, heightPx)
 
 /// Native GPU multi-series area chart (flat translucent fill bands, zero gradients) with crosshair tooltip.
 pub def areaChart(labels: List String, series: List ChartSeries, unit: String, heightPx: Float): View / Build =
-  renderCategoryChart(2, labels, series, false, unit, heightPx)
+  renderCategoryChart(ChartKindArea, labels, series, false, unit, heightPx)
 
 // ============================================================================
 // 3. Native GPU Horizontal Ranked Bar Chart (`hbarChart`)

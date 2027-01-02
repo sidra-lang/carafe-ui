@@ -46,7 +46,7 @@ use carafe.tree.{
 }
 use carafe.dsl.{Build, empty, emptyBox, spacer, col, row, scrollBoxX, text, richText, image, switchView, buildList, emit, runBuildViewAndAttach}
 use carafe.view.{
-  View, withNode, withBuildScope, imageFit,
+  View, withNode, imageFit,
   fillW, width, height, maxWidth, padXY, padTRBL, gap,
   alignStart, alignMid, alignEnd, alignStretch, justifyStart, justifyMid, justifyEnd, clip,
   bg, hoverBg, activeBg, border, borderTRBL, radius,
@@ -327,8 +327,8 @@ pub def useMdStyleMemo(): Memo MdStyle / Env = {
 /// Extension slots allowing host applications to render custom blocks (math, mermaid, svg, viz, custom code blocks),
 /// configure wide-stage table bleed geometry, and resolve/handle custom inline links.
 pub data MdHooks {
-  renderCustom: (String, String) -> Bool,
-  renderCode: Option ((String, String) -> Void),
+  renderCustom: (String, String) -> Option View / { Build, Env },
+  renderCode: Option ((String, String) -> View / { Build, Env }),
   resolveLink: Option ((String, String) -> Option TextSpan),
   onLinkClick: Option (String -> Bool),
   inlineCodeFg: Option (() -> Color),
@@ -341,7 +341,7 @@ pub data MdHooks {
 
 /// Default extension hooks (no custom blocks, link resolvers, or math formatters; uses built-in flat code block).
 pub def defaultMdHooks(): MdHooks = MdHooks {
-  renderCustom: (_: String, _: String) -> false,
+  renderCustom: (_: String, _: String) -> None,
   renderCode: None,
   resolveLink: None,
   onLinkClick: None,
@@ -354,13 +354,13 @@ pub def defaultMdHooks(): MdHooks = MdHooks {
 }
 
 /// Fluent builder: attach a custom fenced/math block renderer to `MdHooks`.
-pub def withCustomBlock(cb: (String, String) -> Bool): MdHooks -> MdHooks = (h: MdHooks) -> MdHooks {
+pub def withCustomBlock(cb: (String, String) -> Option View / { Build, Env }): MdHooks -> MdHooks = (h: MdHooks) -> MdHooks {
   ..h,
   renderCustom: cb,
 }
 
 /// Fluent builder: attach a custom code block renderer to `MdHooks`.
-pub def withCodeBlock(cb: (String, String) -> Void): MdHooks -> MdHooks = (h: MdHooks) -> MdHooks {
+pub def withCodeBlock(cb: (String, String) -> View / { Build, Env }): MdHooks -> MdHooks = (h: MdHooks) -> MdHooks {
   ..h,
   renderCode: Some(cb),
 }
@@ -1357,7 +1357,7 @@ def renderMdList(
   styleFn: () -> MdStyle,
   hooks: MdHooks,
   inQuote: Bool
-): View / Build = {
+): View / { Build, Env } = {
   let totalItems = len(items);
   let maxNum = startNum + (if (totalItems > 0) totalItems - 1 else 0);
   let orderedMarkerW = if (maxNum >= 100) 34.0 else if (maxNum >= 10) 27.0 else 22.0;
@@ -1491,18 +1491,6 @@ def headingMetrics(hs: MdHeadingScale, bodySz: Float, level: Int): (Float, Int) 
   else if (level == 5) (bodySz + hs.h5Delta, hs.h4Weight)
   else (bodySz + hs.h6Delta, hs.h4Weight)
 
-def runLegacyHookHost(runLegacy: () -> Bool): (View, Bool) / Build = {
-  let host = emptyBox() |> fillW |> alignStretch;
-  let handled = cell false;
-  let attached = withNode(host, (n: TreeNode) -> {
-    let _ = withBuildScope(host.tree, host.id, nodeEnsureOwner(n), () -> {
-      handled <- runLegacy()
-    });
-    ()
-  });
-  (attached, @handled)
-}
-
 def renderMdBlockList(
   blocks: List Block,
   styleFn: () -> MdStyle,
@@ -1511,7 +1499,7 @@ def renderMdBlockList(
   mutedBody: Bool,
   firstParaRole: Option TextBlockRole,
   quoteDepth: Int
-): List View / Build = {
+): List View / { Build, Env } = {
   let initS = styleFn();
   let bodySz = initS.bodySize;
   let m = initS.margins;
@@ -1640,24 +1628,19 @@ def renderMdBlockList(
               },
               CodeBlock { info: _, lang, code } -> {
                 let cbV = match hooks.renderCode {
-                  Some(customCodeFn) -> {
-                    let (hv, _) = runLegacyHookHost(() -> { customCodeFn(lang, code); true });
-                    hv
-                  },
+                  Some(customCodeFn) -> customCodeFn(lang, code),
                   None -> renderCodeBlock(lang, code, styleFn),
                 };
                 wrapProseStage(cbV, false)
               },
               Custom { kind, payload } -> {
-                let (hv, handled) = runLegacyHookHost(() -> (hooks.renderCustom)(kind, payload));
-                let cuV = if (handled) hv
-                  else match hooks.renderCode {
-                    Some(customCodeFn) -> {
-                      let (cv, _) = runLegacyHookHost(() -> { customCodeFn(kind, payload); true });
-                      cv
-                    },
+                let cuV = match (hooks.renderCustom)(kind, payload) {
+                  Some(hv) -> hv,
+                  None -> match hooks.renderCode {
+                    Some(customCodeFn) -> customCodeFn(kind, payload),
                     None -> renderCodeBlock(kind, payload, styleFn),
-                  };
+                  },
+                };
                 wrapProseStage(cuV, false)
               },
             };
@@ -1676,7 +1659,8 @@ pub def renderMarkdownBlocks(
   blocks: List Block,
   styleFn: () -> MdStyle,
   hooks: MdHooks
-): View / Build = {
+): View / { Build, Env } = {
+  let capturedEnv = Env.frame();
   let host = emptyBox() |> fillW |> alignStretch;
   withNode(host, (n: TreeNode) -> {
     let own = nodeEnsureOwner(n);
@@ -1688,12 +1672,14 @@ pub def renderMarkdownBlocks(
       });
       let sharedStyleFn = () -> getMemo(styleMemo);
       let hasBleedStage = hooks.tableProseW > 0.0 && hooks.tableBleedMaxW > hooks.tableProseW + 1.0;
-      let _ = carafe.dsl.runBuildViewAndAttach(host.tree, host.id, own, false, false, () -> {
-        let rootCol = col(renderMdBlockList(blocks, sharedStyleFn, hooks, 0, false, None, 0))
-          |> fillW
-          |> gap(0.0);
-        if (hasBleedStage) rootCol |> alignMid else rootCol |> alignStretch
-      });
+      let _ = withEnvFrameInReactor(compatReactor(), capturedEnv, () ->
+        carafe.dsl.runBuildViewAndAttach(host.tree, host.id, own, false, false, () -> {
+          let rootCol = col(renderMdBlockList(blocks, sharedStyleFn, hooks, 0, false, None, 0))
+            |> fillW
+            |> gap(0.0);
+          if (hasBleedStage) rootCol |> alignMid else rootCol |> alignStretch
+        })
+      );
       ()
     });
     ()
@@ -1705,7 +1691,7 @@ pub def renderMarkdown(
   doc: Document,
   styleFn: () -> MdStyle,
   hooks: MdHooks
-): View / Build =
+): View / { Build, Env } =
   renderMarkdownBlocks(doc.blocks, styleFn, hooks)
 
 /// Parse and render `raw` Markdown with custom reactive styling, `markdown.Options`, and extension hooks.
@@ -1714,12 +1700,12 @@ pub def markdownViewWith(
   styleFn: () -> MdStyle,
   opts: Options,
   hooks: MdHooks
-): View / Build =
+): View / { Build, Env } =
   renderMarkdown(parseWith(raw, opts), styleFn, hooks)
 
 /// Parse and render `raw` Markdown using a per-instance `memoEq` owned by the Markdown root node.
 /// Completely isolated across concurrent instances and disposes all theme subscriptions on subtree unmount.
-pub def markdownView(raw: String): View / Build =
+pub def markdownView(raw: String): View / { Build, Env } =
   markdownViewWith(raw, () -> mdStyleForTheme(useTheme()), defaultOptions(), defaultMdHooks())
 
 // ============================================================================
@@ -1992,7 +1978,7 @@ pub data MdRichExtensions {
   renderInlineMath: Option (String -> List TextSpan),
   renderMermaidBlock: Option ((String, Bool) -> Option RenderedSvgAsset),
   renderSvgBlock: Option (String -> Option RenderedSvgAsset),
-  renderVizBlock: Option (String -> Bool),
+  renderVizBlock: Option (String -> Option View / { Build, Env }),
   linkResolver: Option ((String, String) -> Option TextSpan),
   onLinkClick: Option (String -> Bool),
   onExpandImage: Option ((String, String, Float, Float) -> Void),
@@ -2044,7 +2030,7 @@ pub def withRichMathBlock(cb: (String, Bool) -> Option RenderedSvgAsset): MdRich
 pub def withRichInlineMath(cb: String -> List TextSpan): MdRichExtensions -> MdRichExtensions = e -> MdRichExtensions { ..e, renderInlineMath: Some(cb) }
 pub def withRichMermaidBlock(cb: (String, Bool) -> Option RenderedSvgAsset): MdRichExtensions -> MdRichExtensions = e -> MdRichExtensions { ..e, renderMermaidBlock: Some(cb) }
 pub def withRichSvgBlock(cb: String -> Option RenderedSvgAsset): MdRichExtensions -> MdRichExtensions = e -> MdRichExtensions { ..e, renderSvgBlock: Some(cb) }
-pub def withRichVizBlock(cb: String -> Bool): MdRichExtensions -> MdRichExtensions = e -> MdRichExtensions { ..e, renderVizBlock: Some(cb) }
+pub def withRichVizBlock(cb: String -> Option View / { Build, Env }): MdRichExtensions -> MdRichExtensions = e -> MdRichExtensions { ..e, renderVizBlock: Some(cb) }
 pub def withRichLinkResolver(cb: (String, String) -> Option TextSpan): MdRichExtensions -> MdRichExtensions = e -> MdRichExtensions { ..e, linkResolver: Some(cb) }
 pub def withRichLinkClick(cb: String -> Bool): MdRichExtensions -> MdRichExtensions = e -> MdRichExtensions { ..e, onLinkClick: Some(cb) }
 pub def withRichExpandImage(cb: (String, String, Float, Float) -> Void): MdRichExtensions -> MdRichExtensions = e -> MdRichExtensions { ..e, onExpandImage: Some(cb) }
@@ -2165,104 +2151,78 @@ pub def inlineSvgFrameView(
   ) |> fillW
 }
 
-def mountMdDsl(build: () -> View / { Build, Env }): Void = {
-  let slot = carafe.view.emptyBox() |> fillW;
-  let capturedEnv = reactorEnvFrame(compatReactor());
-  let _ = withNode(slot, (sn: TreeNode) -> {
-    let snOwn = nodeEnsureOwner(sn);
-    let _ = untracked(() ->
-      withEnvFrameInReactor(compatReactor(), capturedEnv, () ->
-        runBuildViewAndAttach(slot.tree, slot.id, snOwn, false, false, build)
-      )
-    );
-    ()
-  });
-  ()
-}
-
 /// Lower `MdRichExtensions` into `MdHooks` wired to `math`, `mermaid`, `svg`, and `viz` blocks
 /// plus host-supplied link resolvers and inline math handlers.
 pub def richMarkdownHooks(ext: MdRichExtensions): MdHooks = {
   let h0 = defaultMdHooks()
     |> withCodeBlock((lang: String, code: String) ->
-      mountMdDsl(() -> renderRichCodeFallback(ext, lang, code))
+      renderRichCodeFallback(ext, lang, code)
     )
     |> withCustomBlock((kind: String, payload: String) -> {
       if (kind == "math") {
         match ext.renderMathBlock {
-          Some(renderMath) -> {
-            mountMdDsl(() ->
-              switchView(() -> (useTheme()).colors.isDark, (isDark: Bool) ->
-                match renderMath(payload, isDark) {
-                  Some(r) -> {
-                    let img0 = image(r.dataUrl) |> imageFit(FitContain) |> width(r.svgW) |> height(r.svgH);
-                    let img = match ext.onExpandImage {
-                      Some(cb) -> img0 |> cursor(CursorPointer) |> onClick(() -> cb(r.dataUrl, (ext.formulaTitleFn)(), r.svgW, r.svgH)),
-                      None -> img0,
-                    };
-                    scrollBoxX([row([img]) |> padXY(4.0, 4.0) |> alignMid |> justifyMid])
-                      |> fillW
-                      |> testId("math-block")
-                  },
-                  None -> renderRichCodeFallback(ext, "latex", payload),
-                }
-              ) |> fillW
-            );
-            true
-          },
-          None -> false,
+          Some(renderMath) -> Some(
+            switchView(() -> (useTheme()).colors.isDark, (isDark: Bool) ->
+              match renderMath(payload, isDark) {
+                Some(r) -> {
+                  let img0 = image(r.dataUrl) |> imageFit(FitContain) |> width(r.svgW) |> height(r.svgH);
+                  let img = match ext.onExpandImage {
+                    Some(cb) -> img0 |> cursor(CursorPointer) |> onClick(() -> cb(r.dataUrl, (ext.formulaTitleFn)(), r.svgW, r.svgH)),
+                    None -> img0,
+                  };
+                  scrollBoxX([row([img]) |> padXY(4.0, 4.0) |> alignMid |> justifyMid])
+                    |> fillW
+                    |> testId("math-block")
+                },
+                None -> renderRichCodeFallback(ext, "latex", payload),
+              }
+            ) |> fillW
+          ),
+          None -> None,
         }
       } else if (kind == "mermaid") {
         match ext.renderMermaidBlock {
-          Some(renderM) -> {
-            mountMdDsl(() -> inlineSvgFrameView(
-              ext.diagramTitleFn,
-              payload,
-              ext.maxDiagramW,
-              ext.maxDiagramH,
-              ext.isMobile,
-              ext.sourceLabelFn,
-              ext.visualLabelFn,
-              ext.expandLabelFn,
-              ext.onExpandImage,
-              src -> renderRichCodeFallback(ext, "", src),
-              isDark -> renderM(payload, isDark)
-            ));
-            true
-          },
-          None -> false,
+          Some(renderM) -> Some(inlineSvgFrameView(
+            ext.diagramTitleFn,
+            payload,
+            ext.maxDiagramW,
+            ext.maxDiagramH,
+            ext.isMobile,
+            ext.sourceLabelFn,
+            ext.visualLabelFn,
+            ext.expandLabelFn,
+            ext.onExpandImage,
+            src -> renderRichCodeFallback(ext, "", src),
+            isDark -> renderM(payload, isDark)
+          )),
+          None -> None,
         }
       } else if (kind == "svg") {
         match ext.renderSvgBlock {
-          Some(renderS) -> {
-            mountMdDsl(() -> inlineSvgFrameView(
-              () -> "SVG",
-              payload,
-              ext.maxDiagramW,
-              ext.maxSvgH,
-              ext.isMobile,
-              ext.sourceLabelFn,
-              ext.visualLabelFn,
-              ext.expandLabelFn,
-              ext.onExpandImage,
-              src -> renderRichCodeFallback(ext, "", src),
-              _ -> renderS(payload)
-            ));
-            true
-          },
-          None -> false,
+          Some(renderS) -> Some(inlineSvgFrameView(
+            () -> "SVG",
+            payload,
+            ext.maxDiagramW,
+            ext.maxSvgH,
+            ext.isMobile,
+            ext.sourceLabelFn,
+            ext.visualLabelFn,
+            ext.expandLabelFn,
+            ext.onExpandImage,
+            src -> renderRichCodeFallback(ext, "", src),
+            _ -> renderS(payload)
+          )),
+          None -> None,
         }
       } else if (kind == "viz") {
         match ext.renderVizBlock {
-          Some(renderV) -> {
-            if (!renderV(payload)) {
-              mountMdDsl(() -> renderRichCodeFallback(ext, "json", payload))
-            };
-            true
+          Some(renderV) -> match renderV(payload) {
+            Some(v) -> Some(v),
+            None -> Some(renderRichCodeFallback(ext, "json", payload)),
           },
-          None -> false,
+          None -> None,
         }
-      } else false
+      } else None
     });
   let h1 = match ext.linkResolver { Some(f) -> h0 |> withLinkResolver(f), None -> h0 };
   let h2 = match ext.onLinkClick { Some(f) -> h1 |> withLinkClick(f), None -> h1 };

@@ -16,10 +16,10 @@ use carafe.geom.{CursorPointer, CursorNotAllowed, minFloat, maxFloat, clampFloat
 use carafe.color.{rgba, transparent}
 use carafe.paint.{Shadow, shadow}
 use carafe.elevation.sheetShadows
-use carafe.reactive.{Env, EnvFrame, reactorEnvFrame, withEnvFrameInReactor}
+use carafe.reactive.Env
 use carafe.signal.{
   Signal, SlotKey, compatReactor, slotKeyNew, reactorSlot, signal, get, peek, setEq,
-  withOwner, onCleanup, untracked, bindLive
+  withOwner, onCleanup, bindLive
 }
 use carafe.anim.{Anim, Motion, Instant, CubicBezier, tween, easeOut, springSnappy, motionSpring, getAnim, reducedMotion, animNowMs}
 use carafe.async.{setTimeout, clearTimer}
@@ -31,15 +31,15 @@ use carafe.overlay.{
   ToastController, toastHost,
   PopoverSpec, popoverSpec, popover,
   ModalSpec, modalSpec, modal,
-  popoverPanelWInt, popoverClampXInt, popoverFlipBelowInt, popoverRightPadInt
+  popoverPanelWInt, popoverClampXInt, popoverFlipBelowInt, popoverRightPadInt,
+  presentOverlayWithPriority, presentPassiveOverlay
 }
 use carafe.motion.{TransitionSpec, scaleTransition}
 use carafe.tree.{TreeNode, nodeEnsureOwner, setNodeFocusable, setTreeFocusedId, treeViewportW, treeViewportH}
-use carafe.dsl.{Build, empty as dslEmpty, emptyBox as dslEmptyBox, col as dslCol, row as dslRow, stack as dslStack, scrollBox as dslScrollBox, text as dslText, buildList, emit, runBuildViewAndAttach}
+use carafe.dsl.{Build, empty as dslEmpty, emptyBox as dslEmptyBox, col as dslCol, row as dslRow, stack as dslStack, scrollBox as dslScrollBox, text as dslText, buildList, emit}
 use carafe.view.{
   View, PopoverAnchor, PopoverAlign, PopoverStart,
-  anchorRect, bindAnchor, popoverAnchor, withBuildScope,
-  presentOverlayWithPriority, presentPassiveOverlay, withNode,
+  anchorRect, bindAnchor, popoverAnchor, withNode,
   fill, fillW, fillH, growW, width, height, minWidth, minHeight, maxWidth, maxHeight,
   pad, padXY, padTRBL, gap, alignStart, alignMid, alignStretch, justifyStart, justifyMid, justifyEnd,
   bg, hoverBg, activeBg, border, borderTRBL, focusBorder, radius, shadows, clip,
@@ -358,40 +358,6 @@ pub def popoverFieldTrigger(
     ()
   });
   if (strLen(tid) > 0) t1 |> testId(tid) else t1
-}
-
-def attachEnvOverlayView(root: View, capturedEnv: EnvFrame, bodyFn: () -> View / { Build, Env }): Void = {
-  let _ = withNode(root, (rn: TreeNode) -> {
-    let rnOwn = nodeEnsureOwner(rn);
-    let _ = untracked(() ->
-      withEnvFrameInReactor(compatReactor(), capturedEnv, () ->
-        runBuildViewAndAttach(root.tree, root.id, rnOwn, true, false, bodyFn)
-      )
-    );
-    ()
-  });
-  ()
-}
-
-def mountOverlayPortal(
-  openFn: () -> Bool,
-  priority: Int,
-  onClose: () -> Void,
-  enterM: Motion,
-  exitM: Motion,
-  buildRoot: (Anim Float, EnvFrame) -> Void
-): View / { Build, Env } = {
-  let capturedEnv = reactorEnvFrame(compatReactor());
-  let anchorSlot = dslEmptyBox() |> width(0.0) |> height(0.0);
-  withNode(anchorSlot, (an: TreeNode) -> {
-    let own = nodeEnsureOwner(an);
-    withBuildScope(anchorSlot.tree, anchorSlot.id, own, () -> {
-      let _ = presentOverlayWithPriority(openFn, priority, onClose, enterM, exitM, prog ->
-        buildRoot(prog, capturedEnv)
-      );
-      ()
-    })
-  })
 }
 
 /// Compute whether a tooltip should be placed below its anchor when preferring top vs bottom.
@@ -1471,7 +1437,7 @@ instance IntoView ContextMenuSpec {
       closeContextMenu(sp.ctrl)
     };
     let hostTree = Build.tree();
-    mountOverlayPortal(() -> get(sp.ctrl.openSig), 20, close, springSnappy(), easeOut(120.0), (prog, capturedEnv) -> {
+    presentOverlayWithPriority(() -> get(sp.ctrl.openSig), 20, close, springSnappy(), easeOut(120.0), prog -> {
       let (px, py) = peek(sp.ctrl.posSig);
       let vpW = clampInt0(treeViewportW(hostTree), 1000000);
       let vpH = clampInt0(treeViewportH(hostTree), 1000000);
@@ -1488,17 +1454,9 @@ instance IntoView ContextMenuSpec {
       let topI = if (flipAbove) marginI else clampIntRange(py, marginI, maxTopI);
       let botI = if (flipAbove) clampIntRange(intToFloat(vpH) - py, marginI, maxTopI) else marginI;
       let availH = maxFloat(80.0, intToFloat(vpH - topI - botI));
-      let root = carafe.view.emptyBox()
-        |> fill
-        |> alignStart
-        |> (if (flipAbove) justifyEnd else justifyStart)
-        |> padTRBL(intToFloat(topI), intToFloat(rightI), intToFloat(botI), intToFloat(leftI))
-        |> onClick(close)
-        |> testId(sp.scrimTid);
-      attachEnvOverlayView(root, capturedEnv, () ->
-        dslCol([
-          buildMenuPanel(sp.items, close, sp.closeOnSelect, activeIdx, subOpt, subLabelSig, subActiveIdx, sp.panelTid, availH)
-        ])
+      let panel = dslCol([
+        buildMenuPanel(sp.items, close, sp.closeOnSelect, activeIdx, subOpt, subLabelSig, subActiveIdx, sp.panelTid, availH)
+      ])
         |> width(intToFloat(effWI))
         |> maxHeight(availH)
         |> alignStretch
@@ -1506,8 +1464,14 @@ instance IntoView ContextMenuSpec {
         |> clip
         |> onClick(() -> ())
         |> opacity(() -> clampFloat(0.0, 1.0, getAnim(prog)))
-        |> scale(() -> 0.97 + 0.03 * clampFloat(0.0, 1.0, getAnim(prog)))
-      )
+        |> scale(() -> 0.97 + 0.03 * clampFloat(0.0, 1.0, getAnim(prog)));
+      dslCol([panel])
+        |> fill
+        |> alignStart
+        |> (if (flipAbove) justifyEnd else justifyStart)
+        |> padTRBL(intToFloat(topI), intToFloat(rightI), intToFloat(botI), intToFloat(leftI))
+        |> onClick(close)
+        |> testId(sp.scrimTid)
     })
   }
 }
@@ -1642,90 +1606,72 @@ instance IntoView TooltipSpec {
       onCleanup(cancelPending)
     }));
     let hostTree = Build.tree();
-    let overlayLayer = dslEmptyBox() |> width(0.0) |> height(0.0);
-    let _ = withNode(overlayLayer, (on: TreeNode) -> {
-      let own = nodeEnsureOwner(on);
-      withBuildScope(overlayLayer.tree, overlayLayer.id, own, () -> {
-        let _ = presentPassiveOverlay(
-          openSig,
-          easeOut(120.0),
-          easeOut(90.0),
-          (prog: Anim Float) -> {
-            match anchorRect(anchor) {
-              Some(ar) -> {
-                let vpW = clampInt0(treeViewportW(hostTree), 1000000);
-                let vpH = clampInt0(treeViewportH(hostTree), 1000000);
-                let marginI = 8;
-                let gapI = clampInt0(sp.gapPx, 10000);
-                let bridgeH = maxFloat(8.0, intToFloat(gapI));
-                let estH = 30;
-                let tipFontPx = (useTheme()).typography.fontXs;
-                let estW = clampInt0(tooltipEstimateWidthPx((sp.contentFn)(), tipFontPx, sp.maxW), 1000000);
-                let effW = popoverPanelWInt(estW, vpW, marginI, marginI);
-                let axI = clampIntRange(ar.x, -1000000, 1000000);
-                let awI = clampInt0(ar.w, 1000000);
-                let ayI = clampIntRange(ar.y, -1000000, 1000000);
-                let ahI = clampInt0(ar.h, 1000000);
-                let leftI = popoverClampXInt(axI, awI, effW, vpW, marginI, marginI, 1);
-                let preferTop = sp.placement == TooltipTop;
-                let placeBelow = tooltipPlaceBelowInt(preferTop, ayI, ahI, vpH, marginI, gapI, estH);
-                let topI = tooltipTopInt(placeBelow, ayI, ahI, vpH, marginI, gapI, estH);
-                let rootTop = if (placeBelow) maxFloat(0.0, intToFloat(topI) - bridgeH) else intToFloat(topI);
-                let tipRoot = carafe.view.emptyBox()
-                  |> fill
-                  |> alignStart
-                  |> justifyStart
-                  |> padTRBL(rootTop, intToFloat(marginI), intToFloat(marginI), intToFloat(leftI))
-                  |> pointerPassThrough;
-                let _ = withNode(tipRoot, (trn: TreeNode) -> {
-                  let trnOwn = nodeEnsureOwner(trn);
-                  let _ = untracked(() ->
-                    runBuildViewAndAttach(tipRoot.tree, tipRoot.id, trnOwn, true, false, () -> {
-                      let bubble = dslRow([
-                        dslText(sp.contentFn)
-                        |> maxWidth(intToFloat(effW) - 18.0)
-                        |> wrap
-                        |> size(() -> (useTheme()).typography.fontXs)
-                        |> weight(500)
-                        |> ink(() -> (useTheme()).surfaces.inkInverse),
-                      ])
-                        |> maxWidth(intToFloat(effW))
-                        |> padXY(9.0, 5.0)
-                        |> alignMid
-                        |> bg(() -> (useTheme()).colors.ink)
-                        |> border(0.75, () -> (useTheme()).floating.panelBorder)
-                        |> radius(() -> (useTheme()).metrics.radiusSm)
-                        |> shadows(() -> (useTheme()).floating.panelShadows)
-                        |> opacity(() -> clampFloat(0.0, 1.0, getAnim(prog)))
-                        |> pointerEvents(false)
-                        |> ariaRole("tooltip")
-                        |> testId(sp.tid);
-                      let hoverBridge = dslEmptyBox()
-                        |> width(intToFloat(effW))
-                        |> height(bridgeH)
-                        |> onHover(bh -> {
-                          bridgeHoveredCell <- bh;
-                          if (!bh && !(@hoveredCell) && !(@focusedCell)) hideNow()
-                        })
-                        |> testId(sp.tid + "-bridge");
-                      if (placeBelow) {
-                        dslCol([hoverBridge, bubble]) |> alignStart |> pointerPassThrough
-                      } else {
-                        dslCol([bubble, hoverBridge]) |> alignStart |> pointerPassThrough
-                      }
-                    })
-                  );
-                  ()
-                });
-                ()
-              },
-              None -> (),
-            }
-          }
-        );
-        ()
-      })
-    });
+    let overlayLayer = presentPassiveOverlay(
+      openSig,
+      easeOut(120.0),
+      easeOut(90.0),
+      (prog: Anim Float) -> match anchorRect(anchor) {
+        Some(ar) -> {
+          let vpW = clampInt0(treeViewportW(hostTree), 1000000);
+          let vpH = clampInt0(treeViewportH(hostTree), 1000000);
+          let marginI = 8;
+          let gapI = clampInt0(sp.gapPx, 10000);
+          let bridgeH = maxFloat(8.0, intToFloat(gapI));
+          let estH = 30;
+          let tipFontPx = (useTheme()).typography.fontXs;
+          let estW = clampInt0(tooltipEstimateWidthPx((sp.contentFn)(), tipFontPx, sp.maxW), 1000000);
+          let effW = popoverPanelWInt(estW, vpW, marginI, marginI);
+          let axI = clampIntRange(ar.x, -1000000, 1000000);
+          let awI = clampInt0(ar.w, 1000000);
+          let ayI = clampIntRange(ar.y, -1000000, 1000000);
+          let ahI = clampInt0(ar.h, 1000000);
+          let leftI = popoverClampXInt(axI, awI, effW, vpW, marginI, marginI, 1);
+          let preferTop = sp.placement == TooltipTop;
+          let placeBelow = tooltipPlaceBelowInt(preferTop, ayI, ahI, vpH, marginI, gapI, estH);
+          let topI = tooltipTopInt(placeBelow, ayI, ahI, vpH, marginI, gapI, estH);
+          let rootTop = if (placeBelow) maxFloat(0.0, intToFloat(topI) - bridgeH) else intToFloat(topI);
+          let bubble = dslRow([
+            dslText(sp.contentFn)
+            |> maxWidth(intToFloat(effW) - 18.0)
+            |> wrap
+            |> size(() -> (useTheme()).typography.fontXs)
+            |> weight(500)
+            |> ink(() -> (useTheme()).surfaces.inkInverse),
+          ])
+            |> maxWidth(intToFloat(effW))
+            |> padXY(9.0, 5.0)
+            |> alignMid
+            |> bg(() -> (useTheme()).colors.ink)
+            |> border(0.75, () -> (useTheme()).floating.panelBorder)
+            |> radius(() -> (useTheme()).metrics.radiusSm)
+            |> shadows(() -> (useTheme()).floating.panelShadows)
+            |> opacity(() -> clampFloat(0.0, 1.0, getAnim(prog)))
+            |> pointerEvents(false)
+            |> ariaRole("tooltip")
+            |> testId(sp.tid);
+          let hoverBridge = dslEmptyBox()
+            |> width(intToFloat(effW))
+            |> height(bridgeH)
+            |> onHover(bh -> {
+              bridgeHoveredCell <- bh;
+              if (!bh && !(@hoveredCell) && !(@focusedCell)) hideNow()
+            })
+            |> testId(sp.tid + "-bridge");
+          let content = if (placeBelow) {
+            dslCol([hoverBridge, bubble]) |> alignStart |> pointerPassThrough
+          } else {
+            dslCol([bubble, hoverBridge]) |> alignStart |> pointerPassThrough
+          };
+          dslCol([content])
+            |> fill
+            |> alignStart
+            |> justifyStart
+            |> padTRBL(rootTop, intToFloat(marginI), intToFloat(marginI), intToFloat(leftI))
+            |> pointerPassThrough
+        },
+        None -> dslEmpty(),
+      }
+    );
     dslStack([bound, overlayLayer])
   }
 }
@@ -1795,70 +1741,65 @@ instance IntoView DrawerSpec {
     let red = reducedMotion() || themeReducedMotion();
     let enterM = if (red) Instant else motionSpring(0.26, 0.0);
     let exitM = if (red) Instant else motionSpring(0.22, 0.0);
-    mountOverlayPortal(sp.openFn, 15, sp.onCloseFn, enterM, exitM, (prog, capturedEnv) -> {
-      let root = carafe.view.emptyBox()
+    presentOverlayWithPriority(sp.openFn, 15, sp.onCloseFn, enterM, exitM, prog -> {
+      let scrim0 = dslEmptyBox()
         |> fill
-        |> pointerEvents(() -> sp.openFn());
-      attachEnvOverlayView(root, capturedEnv, () -> {
-        let scrim0 = dslEmptyBox()
-          |> fill
-          |> bg(() -> (useTheme()).floating.scrim)
-          |> opacity(() -> clampFloat(0.0, 1.0, getAnim(prog)))
-          |> pointerEvents(() -> sp.openFn())
-          |> ariaLabel("Close drawer");
-        let scrim1 = if (sp.dismissOnBackdrop) scrim0 |> onClick(sp.onCloseFn) else scrim0;
-        let scrim = if (strLen(sp.scrimTid) > 0) scrim1 |> testId(sp.scrimTid) else scrim1;
+        |> bg(() -> (useTheme()).floating.scrim)
+        |> opacity(() -> clampFloat(0.0, 1.0, getAnim(prog)))
+        |> pointerEvents(() -> sp.openFn())
+        |> ariaLabel("Close drawer");
+      let scrim1 = if (sp.dismissOnBackdrop) scrim0 |> onClick(sp.onCloseFn) else scrim0;
+      let scrim = if (strLen(sp.scrimTid) > 0) scrim1 |> testId(sp.scrimTid) else scrim1;
 
-        let panelInner = (sp.bodyFn)();
-        let panelBase0 = dslCol([panelInner])
-          |> alignStretch
-          |> bg(() -> (useTheme()).colors.canvas)
-          |> shadows(() -> sheetShadows((useTheme()).isDark))
-          |> clip
-          |> pointerEvents(() -> sp.openFn())
-          |> onClick(() -> ())
-          |> ariaRole("dialog");
-        let panelBase = if (strLen(sp.panelTid) > 0) panelBase0 |> testId(sp.panelTid) else panelBase0;
+      let panelInner = (sp.bodyFn)();
+      let panelBase0 = dslCol([panelInner])
+        |> alignStretch
+        |> bg(() -> (useTheme()).colors.canvas)
+        |> shadows(() -> sheetShadows((useTheme()).isDark))
+        |> clip
+        |> pointerEvents(() -> sp.openFn())
+        |> onClick(() -> ())
+        |> ariaRole("dialog");
+      let panelBase = if (strLen(sp.panelTid) > 0) panelBase0 |> testId(sp.panelTid) else panelBase0;
 
-        let positioned = match sp.side {
-          DrawerLeft -> {
-            let p = panelBase
-              |> width(sp.sizePx)
-              |> fillH
-              |> borderTRBL(0.0, 0.75, 0.0, 0.0, () -> (useTheme()).floating.panelBorder)
-              |> offsetX(() -> (clampFloat(0.0, 1.0, getAnim(prog)) - 1.0) * sp.sizePx);
-            dslRow([p]) |> fill |> alignStretch |> justifyStart |> pointerPassThrough
-          },
-          DrawerRight -> {
-            let p = panelBase
-              |> width(sp.sizePx)
-              |> fillH
-              |> borderTRBL(0.0, 0.0, 0.0, 0.75, () -> (useTheme()).floating.panelBorder)
-              |> offsetX(() -> (1.0 - clampFloat(0.0, 1.0, getAnim(prog))) * sp.sizePx);
-            dslRow([p]) |> fill |> alignStretch |> justifyEnd |> pointerPassThrough
-          },
-          DrawerBottom -> {
-            let p = panelBase
-              |> fillW
-              |> height(sp.sizePx)
-              |> borderTRBL(0.75, 0.0, 0.0, 0.0, () -> (useTheme()).floating.panelBorder)
-              |> offsetY(() -> (1.0 - getAnim(prog)) * sp.sizePx);
-            let skirt = dslEmptyBox()
-              |> fillW
-              |> height(64.0)
-              |> bg(() -> (useTheme()).colors.canvas)
-              |> offsetY(() -> 64.0 + (1.0 - getAnim(prog)) * sp.sizePx)
-              |> opacity(() -> if (getAnim(prog) > 1.001) 1.0 else 0.0)
-              |> pointerPassThrough
-              |> testId("ui-drawer-bottom-skirt");
-            dslStack([
-              dslCol([skirt]) |> fill |> alignStretch |> justifyEnd |> pointerPassThrough,
-              dslCol([p]) |> fill |> alignStretch |> justifyEnd |> pointerPassThrough,
-            ]) |> fill |> pointerPassThrough
-          },
-        };
-        dslStack([scrim, positioned]) |> fill
-      })
+      let positioned = match sp.side {
+        DrawerLeft -> {
+          let p = panelBase
+            |> width(sp.sizePx)
+            |> fillH
+            |> borderTRBL(0.0, 0.75, 0.0, 0.0, () -> (useTheme()).floating.panelBorder)
+            |> offsetX(() -> (clampFloat(0.0, 1.0, getAnim(prog)) - 1.0) * sp.sizePx);
+          dslRow([p]) |> fill |> alignStretch |> justifyStart |> pointerPassThrough
+        },
+        DrawerRight -> {
+          let p = panelBase
+            |> width(sp.sizePx)
+            |> fillH
+            |> borderTRBL(0.0, 0.0, 0.0, 0.75, () -> (useTheme()).floating.panelBorder)
+            |> offsetX(() -> (1.0 - clampFloat(0.0, 1.0, getAnim(prog))) * sp.sizePx);
+          dslRow([p]) |> fill |> alignStretch |> justifyEnd |> pointerPassThrough
+        },
+        DrawerBottom -> {
+          let p = panelBase
+            |> fillW
+            |> height(sp.sizePx)
+            |> borderTRBL(0.75, 0.0, 0.0, 0.0, () -> (useTheme()).floating.panelBorder)
+            |> offsetY(() -> (1.0 - getAnim(prog)) * sp.sizePx);
+          let skirt = dslEmptyBox()
+            |> fillW
+            |> height(64.0)
+            |> bg(() -> (useTheme()).colors.canvas)
+            |> offsetY(() -> 64.0 + (1.0 - getAnim(prog)) * sp.sizePx)
+            |> opacity(() -> if (getAnim(prog) > 1.001) 1.0 else 0.0)
+            |> pointerPassThrough
+            |> testId("ui-drawer-bottom-skirt");
+          dslStack([
+            dslCol([skirt]) |> fill |> alignStretch |> justifyEnd |> pointerPassThrough,
+            dslCol([p]) |> fill |> alignStretch |> justifyEnd |> pointerPassThrough,
+          ]) |> fill |> pointerPassThrough
+        },
+      };
+      dslStack([scrim, positioned]) |> fill |> pointerEvents(() -> sp.openFn())
     })
   }
 }
